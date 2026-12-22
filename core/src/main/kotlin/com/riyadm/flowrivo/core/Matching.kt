@@ -32,21 +32,35 @@ object Matching {
         return if (out.size > 1 && out.first().isEmpty()) listOf(p.replace("/", "\\/")) else out
     }
 
+    private const val ANY = -1
+    private const val RUN = -2
+
+    /** Walks the text once, going back only to the latest `*`. A regex would try every split, which never ends on long text. */
     private fun matchesOne(p: String, text: String): Boolean {
-        val rx = StringBuilder()
+        val want = ArrayList<Int>(p.length + 4)
         var i = 0
         while (i < p.length) {
             when (val c = p[i]) {
-                '\\' -> if (i + 1 < p.length) { rx.append(Regex.escape(p[i + 1].toString())); i++ } else rx.append("\\\\")
-                '*' -> rx.append(".*")
-                '+' -> rx.append(".+")
-                else -> rx.append(Regex.escape(c.toString()))
+                '\\' -> if (i + 1 < p.length) want += p[++i].code else want += c.code
+                '*' -> want += RUN
+                '+' -> { want += ANY; want += RUN }
+                else -> want += c.code
             }
             i++
         }
-        val opts = mutableSetOf(RegexOption.DOT_MATCHES_ALL)
-        if (p.none { it.isUpperCase() }) opts += RegexOption.IGNORE_CASE
-        return Regex(rx.toString(), opts).matches(text)
+        val anyCase = p.none { it.isUpperCase() }
+        var at = 0; var w = 0; var run = -1; var mark = 0
+        while (at < text.length) {
+            val x = if (w < want.size) want[w] else null
+            when {
+                x == ANY || x != null && x >= 0 && x.toChar().equals(text[at], anyCase) -> { at++; w++ }
+                x == RUN -> { run = w++; mark = at }
+                run >= 0 -> { w = run + 1; at = ++mark }
+                else -> return false
+            }
+        }
+        while (w < want.size && want[w] == RUN) w++
+        return w == want.size
     }
 }
 
@@ -63,6 +77,18 @@ object Conditions {
         mode == GroupMode.ANY -> items.any { it() }
         mode == GroupMode.ONE -> items.count { it() } == 1
         else -> items.none { it() }
+    }
+
+    /** [combine] when some answers aren't known yet: null unless the rest already settle it. */
+    fun combineKnown(mode: GroupMode, items: List<Boolean?>): Boolean? {
+        val yes = items.count { it == true }; val unknown = items.any { it == null }
+        return when {
+            items.isEmpty() -> true
+            mode == GroupMode.ALL -> if (items.any { it == false }) false else if (unknown) null else true
+            mode == GroupMode.ANY -> if (yes > 0) true else if (unknown) null else false
+            mode == GroupMode.ONE -> if (yes > 1) false else if (unknown) null else yes == 1
+            else -> if (yes > 0) false else if (unknown) null else true
+        }
     }
 
     private fun test(t: Cond.Test, expand: (String) -> String): Boolean {

@@ -25,6 +25,11 @@ class VariablesTest {
         t("36,29", "%csv.Age"); t("Go,Stop", "%html[a]"); t("x.html,y.html", "%html[a]=:=href")
         t("""{"id":1}.txt""", "%json[items(1)].txt")
     }
+    @Test fun unsetReferencesStayAsWritten() { t("%zz(2) and %zz(#x)", "%zz(%i) and %zz(#x)"); t("%name(2)", "%name(%i)"); t("%Ada", "%%name"); t("Ada[2].x", "%name[%i].x"); t("Ada[2]", "%%ptr[%i]"); t("%%zz(2)", "%%zz(%i)") }
+    @Test(timeout = 5000) fun nestingNeverTakesForever() {
+        for (open in listOf("%zz(", "%name[", "%%zz(", "%%name[", "%json[")) { val close = if ('(' in open) ")" else "]"; x.expand(open.repeat(60) + "%name" + close.repeat(60)); x.expand(open.repeat(3000)) }
+        x.expand("%".repeat(20_000)); v.set("Bomb", "%Bomb ".repeat(200)); assertTrue(x.expandDeep("%Bomb").length < 50_000_000)
+    }
     @Test fun arrayElementsAreScalars() { v.set("list4", "x"); t("4", "%list(#)"); v.set("list4", null); t("3", "%list(#)") }
 }
 
@@ -33,6 +38,7 @@ class MathsTest {
     @Test fun basics() { t(7.0, "1+2*3"); t(9.0, "(1+2)*3"); t(-4.0, "-2^2"); t(512.0, "2^3^2"); t(1.0, "10%3"); t(0.5, "1/2"); t(3.0, "max(1,3,2)"); t(1.0, "2>1 && 3!=4"); t(8.0, "2 ^ 3"); t(2.5, "round(2.46,1)") }
     @Test fun format() { assertEquals("0.1", Maths.format(0.1)); assertEquals("3", Maths.format(3.0)); assertEquals("0.333", Maths.format(1 / 3.0)); assertEquals("0", Maths.format(-0.0001)) }
     @Test(expected = Maths.MathError::class) fun divZero() { Maths.eval("1/0") }
+    @Test fun deepNestingIsRefused() { for (s in listOf("(".repeat(50_000) + "1", "-".repeat(50_000) + "1", "2" + "^2".repeat(50_000))) assertThrows(Maths.MathError::class.java) { Maths.eval(s) }; t(1.0, "(".repeat(100) + "1" + ")".repeat(100)) }
     @Test(expected = Maths.MathError::class) fun junk() { Maths.eval("2 apples") }
 }
 
@@ -40,6 +46,18 @@ class MatchingTest {
     @Test fun globs() {
         assertTrue(Matching.matches("hello*", "Hello there")); assertFalse(Matching.matches("Hello*", "hello there")); assertTrue(Matching.matches("cat/dog", "dog")); assertTrue(Matching.matches("!cat", "dog"))
         assertTrue(Matching.matches("a+", "ab")); assertFalse(Matching.matches("a+", "a")); assertTrue(Matching.matches("/sdcard/*", "/sdcard/x.txt")); assertTrue(Matching.matches("1\\*2", "1*2")); assertTrue(Matching.matches("(x)", "(x)"))
+    }
+    @Test fun globEdges() {
+        fun y(p: String, s: String) = assertTrue("$p should match $s", Matching.matches(p, s))
+        fun n(p: String, s: String) = assertFalse("$p shouldn't match $s", Matching.matches(p, s))
+        y("*", ""); y("*", "a\nb"); n("+", ""); y("+", "x"); y("a*b*c", "aXbbYc"); n("a*b*c", "abcd"); y("*ab", "aab"); y("*a+b", "xaab"); n("a+b", "ab"); y("+b", "ab"); y("a\\", "a\\"); y("a\\+", "a+"); n("a\\+", "ab"); y("**a**", "a"); y("été", "ÉTÉ"); n("!a*", "abc"); y("a.c", "a.c"); n("a.c", "abc")
+    }
+    @Test(timeout = 5000) fun globsStayQuickOnLongText() { assertFalse(Matching.matches("*a*a*a*a*a*b", "a".repeat(20_000))) }
+    @Test fun unknownAnswersStayUnknown() {
+        fun c(m: GroupMode, vararg b: Boolean?) = Conditions.combineKnown(m, b.toList())
+        assertEquals(false, c(GroupMode.ALL, false, null)); assertNull(c(GroupMode.ALL, true, null)); assertEquals(true, c(GroupMode.ANY, true, null)); assertNull(c(GroupMode.ANY, false, null))
+        assertNull(c(GroupMode.NONE, null)); assertEquals(false, c(GroupMode.NONE, true, null)); assertEquals(false, c(GroupMode.ONE, true, true, null)); assertNull(c(GroupMode.ONE, true, null))
+        for (m in GroupMode.entries) for (l in listOf(listOf(), listOf(true), listOf(false), listOf(true, false), listOf(true, true), listOf(false, false))) assertEquals("$m $l", Conditions.combine(m, l.map { { it } }), Conditions.combineKnown(m, l))
     }
     @Test fun conditionText() {
         val x = Expander(MemoryVarStore(mapOf("a" to "5", "b" to "hi")))
@@ -147,3 +165,8 @@ class ImportTest {
     @Test fun workspaceRoundTrips() { val w = Workspace(flows = listOf(FlowDef(name = "a", trigger = TriggerNode.Group(children = listOf(TriggerNode.Leaf(type = "x", args = mapOf("k" to "v")))))), tasks = listOf(TaskDef(name = "t", steps = listOf(Step(type = "var.set", cond = Cond.Test("%a", Op.SET)))))); val s = FlowrivoJson.encodeToString(Workspace.serializer(), w); assertEquals(w, FlowrivoJson.decodeFromString(Workspace.serializer(), s)) }
     @Test fun renameLeavesLongerNamesAlone() = assertEquals("%b %abc %b(1) %b2", Refactor.rename("%a %abc %a(1) %a2", "a", "b"))
 }
+    @Test fun alarmsAcrossClockChanges() {
+        val z = java.time.ZoneId.of("Europe/Berlin"); val half = java.time.LocalTime.of(2, 30); fun next(from: java.time.ZonedDateTime) = Dates.next(half, emptySet(), from)
+        val spring = next(java.time.ZonedDateTime.of(2026, 3, 28, 12, 0, 0, 0, z)); assertEquals("2026-03-29T03:30+02:00[Europe/Berlin]", "$spring"); assertEquals("2026-03-30T02:30+02:00[Europe/Berlin]", "${next(spring)}")
+        val autumn = next(java.time.ZonedDateTime.of(2026, 10, 24, 12, 0, 0, 0, z)); assertEquals("2026-10-25T02:30+02:00[Europe/Berlin]", "$autumn"); assertEquals("once, not twice", "2026-10-26T02:30+01:00[Europe/Berlin]", "${next(autumn)}")
+    }
