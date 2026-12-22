@@ -36,13 +36,9 @@ object Explain {
     /** What sets a flow off, as the words that follow "When". */
     fun trigger(node: TriggerNode, spec: (String) -> TriggerSpec?, names: (FieldType, String) -> String? = { _, _ -> null }): String = Phrases(spec, names).of(node)
 
-    /** The whole flow in one line: "When it's between 22:30 and 07:00, every day, quiet nights". */
-    fun sentence(node: TriggerNode, task: String?, spec: (String) -> TriggerSpec?, names: (FieldType, String) -> String? = { _, _ -> null }): String {
-        val name = task?.trim().orEmpty()
-        // Names that start with initials, such as "HTTP ping", keep their capitals.
-        val then = if (name.getOrNull(1)?.isUpperCase() == true) name else name.replaceFirstChar { it.lowercaseChar() }
-        return "When " + trigger(node, spec, names) + if (then.isEmpty()) "" else ", $then"
-    }
+    /** The whole flow in one line: "When it's between 22:30 and 07:00, every day, run Dim the lights". */
+    fun sentence(node: TriggerNode, task: String?, spec: (String) -> TriggerSpec?, names: (FieldType, String) -> String? = { _, _ -> null }): String =
+        "When " + trigger(node, spec, names) + task?.trim().orEmpty().let { if (it.isEmpty()) "" else ", run $it" }
 
     /** One trigger as a full sentence, or nothing when its title already says it all. */
     fun detail(l: TriggerNode.Leaf, spec: (String) -> TriggerSpec?, names: (FieldType, String) -> String? = { _, _ -> null }): String =

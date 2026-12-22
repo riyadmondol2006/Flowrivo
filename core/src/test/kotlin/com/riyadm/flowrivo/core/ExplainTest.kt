@@ -29,9 +29,9 @@ class ExplainTest {
     private fun says(want: String, n: TriggerNode, task: String? = null) = assertEquals(want, Explain.sentence(n, task, specs::get, names))
 
     @Test fun times() {
-        says("When it's between 22:30 and 07:00, every day, quiet nights", all(l("time.between", "from" to "22:30", "to" to "07:00"), l("time.day", "days" to "1,2,3,4,5,6,7")), "Quiet nights")
+        says("When it's between 22:30 and 07:00, every day, run Quiet nights", all(l("time.between", "from" to "22:30", "to" to "07:00"), l("time.day", "days" to "1,2,3,4,5,6,7")), "Quiet nights")
         says("When it's between 22:00 and 07:00 on weekdays", all(l("time.day"), l("time.between")))
-        says("When it's 07:30 on Monday and Friday, HTTP ping", all(l("time.at", "at" to "07:30", "days" to "1,5")), "HTTP ping")
+        says("When it's 07:30 on Monday and Friday, run HTTP ping", all(l("time.at", "at" to "07:30", "days" to "1,5")), "HTTP ping")
         says("When it's 08:00 or 13:30", all(l("time.at", "at" to "08:00, 13:30")))
         says("When it's a weekday", all(l("time.day")))
         says("When it's the 1st or the last day of the month", all(l("time.day", "days" to "", "dates" to "1,last")))
@@ -40,7 +40,7 @@ class ExplainTest {
         says("When it's 30 minutes before sunset", all(l("time.sun", "event" to "sunset", "offset" to "-30")))
     }
     @Test fun battery() {
-        says("When the battery is at 20% or less and the phone isn't charging, low battery", all(l("power.level"), l("power.plugged", not = true)), "Low battery")
+        says("When the battery is at 20% or less and the phone isn't charging, run Low battery", all(l("power.level"), l("power.plugged", not = true)), "Low battery")
         says("When the battery is at 80% or more", all(l("power.level", "from" to "80", "to" to "100")))
         says("When the battery isn't between 20 and 80%", all(l("power.level", "from" to "20", "to" to "80", not = true)))
         says("When the phone is charging wirelessly for 5 minutes", all(l("power.plugged", "source" to "wireless", hold = 300)))

@@ -25,7 +25,7 @@ import com.riyadm.flowrivo.ui.*
 import com.riyadm.flowrivo.ui.widgets.*
 import kotlinx.coroutines.launch
 
-fun sentence(hub: Hub, f: FlowDef): String = if (f.trigger.leaves().isEmpty()) "No trigger yet" else Explain.sentence(f.trigger, hub.store.now.task(f.enterTaskId)?.name, { hub.triggers.find(it)?.spec }, ::displayNames)
+fun sentence(hub: Hub, f: FlowDef): String = if (f.trigger.leaves().isEmpty()) "No trigger yet" else Explain.sentence(f.trigger, hub.store.now.task(f.enterTaskId)?.name?.takeIf { !it.equals(f.name, true) }, { hub.triggers.find(it)?.spec }, ::displayNames)
 
 /** Project switcher in the title bar, shared by the three list pages. */
 @Composable private fun ListPage(hub: Hub, title: String, fab: @Composable () -> Unit, body: @Composable (Project?, PaddingValues, SnackbarHostState) -> Unit) {
