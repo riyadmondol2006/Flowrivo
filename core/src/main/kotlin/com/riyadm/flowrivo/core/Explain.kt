@@ -46,7 +46,7 @@ object Explain {
 
     /** One trigger as a full sentence, or nothing when its title already says it all. */
     fun detail(l: TriggerNode.Leaf, spec: (String) -> TriggerSpec?, names: (FieldType, String) -> String? = { _, _ -> null }): String =
-        if (Phrases.isPlain(l.type) && !l.invert && l.holdSec == 0) "" else Phrases(spec, names).of(l).replaceFirstChar { it.uppercaseChar() }
+        if (Phrases.isPlain(l.type) && !l.invert && l.holdSec == 0) "" else Phrases(spec, names).alone(l).replaceFirstChar { it.uppercaseChar() }
 
     fun span(sec: Int): String {
         fun part(n: Int, w: String) = if (n == 0) null else "$n $w${if (n == 1) "" else "s"}"
@@ -60,6 +60,9 @@ private class Phrases(val spec: (String) -> TriggerSpec?, val names: (FieldType,
     private data class Words(val full: String, val tail: String? = null)
 
     fun of(node: TriggerNode): String = when (node) { is TriggerNode.Leaf -> leaf(node).full; is TriggerNode.Group -> group(node, true) }
+
+    /** In a row of its own a day reads better as "On weekdays" than "It's a weekday". */
+    fun alone(l: TriggerNode.Leaf): String = leaf(l).let { it.tail?.trim(',', ' ') ?: it.full }
 
     private fun group(g: TriggerNode.Group, top: Boolean): String {
         val kids = g.children.filter { it !is TriggerNode.Group || it.leaves().isNotEmpty() }

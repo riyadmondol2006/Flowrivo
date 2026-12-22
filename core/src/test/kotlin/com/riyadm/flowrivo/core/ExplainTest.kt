@@ -68,6 +68,7 @@ class ExplainTest {
         assertFalse("—" in Explain.trigger(l("nope"), specs::get))
     }
     @Test fun details() {
+        assertEquals("Every day", Explain.detail(l("time.day", "days" to ""), specs::get)); assertEquals("On weekdays", Explain.detail(l("time.day"), specs::get)); assertEquals("It's not a weekday", Explain.detail(l("time.day", not = true), specs::get))
         assertEquals("It's between 22:00 and 07:00", Explain.detail(l("time.between"), specs::get)); assertEquals("", Explain.detail(l("net.airplane"), specs::get)); assertEquals("Airplane mode is off", Explain.detail(l("net.airplane", not = true), specs::get))
     }
     @Test fun spans() { assertEquals("30 seconds", Explain.span(30)); assertEquals("1 minute 30 seconds", Explain.span(90)); assertEquals("1 hour", Explain.span(3600)); assertEquals("0 seconds", Explain.span(0)) }
