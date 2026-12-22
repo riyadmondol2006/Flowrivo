@@ -1,0 +1,108 @@
+package com.riyadm.flowrivo.system
+
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.*
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.riyadm.flowrivo.Hub
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.*
+import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
+
+data class FrontApp(val pkg: String, val activity: String = "", val at: Long = System.currentTimeMillis())
+data class NoteEvent(val kind: Kind, val key: String, val pkg: String, val title: String, val text: String, val sub: String, val big: String, val channel: String, val category: String, val ongoing: Boolean, val isNew: Boolean, val actions: List<String>, val at: Long, val redacted: Boolean = false) {
+    enum class Kind { POSTED, REMOVED, CLICKED }
+    fun vars() = mapOf("nkey" to key, "napp" to pkg, "ntitle" to title, "ntext" to text, "nsub" to sub, "nbig" to big, "nchannel" to channel, "ncategory" to category, "nongoing" to "$ongoing", "ntime" to "${at / 1000}", "nactions" to actions.joinToString(","))
+}
+data class WindowEvent(val pkg: String, val label: String, val cls: String, val dialog: Boolean, val fullScreen: Boolean)
+data class ClickEvent(val pkg: String, val text: String, val cls: String, val id: String, val long: Boolean)
+data class KeyPress(val code: Int, val name: String, val down: Boolean, val long: Boolean)
+data class TileEvent(val slot: Int, val kind: String)
+data class HttpHit(val id: String, val port: Int, val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: String, val file: String, val reply: CompletableDeferred<HttpReply>)
+data class HttpReply(val status: Int = 200, val headers: Map<String, String> = emptyMap(), val body: String? = null, val file: String? = null, val mime: String = "text/plain")
+data class ScreenEvent(val screen: String, val element: String, val event: String, val value: String)
+
+/** In-process events from our services to the triggers that watch for them. */
+class Signals {
+    private fun <T> bus() = MutableSharedFlow<T>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val frontApp = MutableStateFlow<FrontApp?>(null)
+    val notes = bus<NoteEvent>()
+    val activeNotes = MutableStateFlow<Map<String, NoteEvent>>(emptyMap())
+    val windows = bus<WindowEvent>()
+    val clicks = bus<ClickEvent>()
+    val keys = bus<KeyPress>()
+    val volumeLong = bus<String>()
+    val mediaButtons = bus<KeyPress>()
+    val fingerprint = bus<String>()
+    val tiles = bus<TileEvent>()
+    val commands = bus<Pair<String, String>>()
+    val shares = bus<Map<String, String>>()
+    val assists = bus<Map<String, String>>()
+    val nfc = bus<Map<String, String>>()
+    val calls = bus<Map<String, String>>()
+    val unlockFailed = bus<Int>()
+    val controls = bus<Map<String, String>>()
+    val widgetClicks = bus<String>()
+    val screenEvents = bus<ScreenEvent>()
+    val http = bus<HttpHit>()
+    val secondary = bus<Unit>()
+    val timers = bus<String>()
+    val extra = bus<Map<String, String>>()
+    val started = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val booted = MutableSharedFlow<Long>(replay = 1, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val keyboardOpen = MutableStateFlow(false)
+    val dreaming = MutableStateFlow(false)
+    val pendingHttp = ConcurrentHashMap<String, CompletableDeferred<HttpReply>>()
+
+    private var top = WeakReference<Activity>(null)
+    fun resumed(a: Activity) { top = WeakReference(a) }
+    val activity: Activity? get() = top.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+    fun monitorStarted() { started.tryEmit(Unit) }
+}
+
+/** System broadcasts as a flow, for as long as someone is listening. */
+fun Context.broadcasts(vararg actions: String, filter: IntentFilter.() -> Unit = {}): Flow<Intent> = callbackFlow {
+    val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { trySend(i) } }
+    ContextCompat.registerReceiver(this@broadcasts, r, IntentFilter().apply { actions.forEach(::addAction); filter() }, ContextCompat.RECEIVER_EXPORTED)
+    awaitClose { runCatching { unregisterReceiver(r) } }
+}
+fun Context.sticky(action: String): Intent? = ContextCompat.registerReceiver(this, null, IntentFilter(action), ContextCompat.RECEIVER_EXPORTED)
+
+/** Exact wake-ups. Survives the process being killed: a late alarm is handed to whoever asks for its key next. */
+class Alarms(private val ctx: Context, private val hub: Hub) {
+    private val am = ctx.getSystemService(AlarmManager::class.java)
+    private val waiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    private val missed = ConcurrentHashMap<String, Long>()
+
+    fun canBeExact() = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+    private fun intent(key: String) = PendingIntent.getBroadcast(ctx, key.hashCode(), Intent(ctx, AlarmReceiver::class.java).setAction("alarm:$key").putExtra("key", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    suspend fun until(key: String, at: Long) {
+        missed.remove(key)?.let { if (System.currentTimeMillis() - it < 180_000) return }
+        if (at <= System.currentTimeMillis()) return
+        val d = CompletableDeferred<Unit>()
+        waiting.put(key, d)?.cancel()
+        try {
+            set(key, at)
+            d.await()
+        } finally { if (waiting.remove(key, d)) am.cancel(intent(key)) }
+    }
+    private fun set(key: String, at: Long) {
+        val pi = intent(key)
+        when {
+            hub.prefs.reliableAlarms && canBeExact() -> am.setAlarmClock(AlarmManager.AlarmClockInfo(at, PendingIntent.getActivity(ctx, 0, ctx.packageManager.getLaunchIntentForPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE)), pi)
+            canBeExact() -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+    fun fire(key: String) { waiting[key]?.complete(Unit) ?: run { missed[key] = System.currentTimeMillis() } }
+}
+
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) { i.getStringExtra("key")?.let { Hub.orNull?.alarms?.fire(it) }; if (Hub.orNull?.prefs?.engineOn == true) MonitorService.start(c) }
+}

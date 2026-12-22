@@ -1,0 +1,1056 @@
+[
+[
+"vars+maths",
+[
+[
+"var.set",
+{
+"name": "a",
+"to": "5"
+}
+],
+[
+"var.set",
+{
+"name": "b",
+"to": "%a*2+1",
+"maths": "true"
+}
+]
+],
+[
+"11"
+]
+],
+[
+"builtins",
+[
+[
+"var.set",
+{
+"name": "x",
+"to": "%BATT|%TIME|%WIFI|%SSID|%NETWORK|%DARK|%DEVMOD|%SDK|%SCREEN|%VOLM|%MEMF|%APPVER"
+}
+]
+],
+[
+"35"
+]
+],
+[
+"flash",
+[
+[
+"alert.flash",
+{
+"text": "Hello from a test"
+}
+]
+],
+[]
+],
+[
+"notify",
+[
+[
+"alert.notify",
+{
+"title": "Test",
+"text": "Body %BATT",
+"buttons": "Go = Nothing",
+"progress": "40"
+}
+]
+],
+[]
+],
+[
+"cancel",
+[
+[
+"alert.cancel",
+{
+"title": "Test",
+"warn": "true"
+}
+]
+],
+[]
+],
+[
+"volume",
+[
+[
+"vol.media",
+{
+"level": "30%"
+}
+]
+],
+[
+"5 of 15"
+]
+],
+[
+"volume nudge",
+[
+[
+"vol.media",
+{
+"level": "+2"
+}
+]
+],
+[
+"7 of 15"
+]
+],
+[
+"brightness",
+[
+[
+"disp.brightness",
+{
+"level": "50%"
+}
+]
+],
+[
+"of 255"
+]
+],
+[
+"timeout",
+[
+[
+"disp.timeout",
+{
+"m": "3",
+"s": "0"
+}
+]
+],
+[]
+],
+[
+"rotate",
+[
+[
+"disp.rotate",
+{
+"set": "toggle"
+}
+]
+],
+[]
+],
+[
+"dark",
+[
+[
+"disp.dark",
+{
+"mode": "yes"
+}
+]
+],
+[]
+],
+[
+"file roundtrip",
+[
+[
+"file.write",
+{
+"file": "~/a/t.txt",
+"text": "one\ntwo\n\nthree"
+}
+],
+[
+"file.read",
+{
+"file": "~/a/t.txt",
+"var": "t"
+}
+],
+[
+"file.read_line",
+{
+"file": "~/a/t.txt",
+"n": "2",
+"var": "l"
+}
+],
+[
+"file.info",
+{
+"file": "~/a/t.txt"
+}
+],
+[
+"file.zip",
+{
+"file": "~/a"
+}
+],
+[
+"file.unzip",
+{
+"file": "~/a.zip",
+"to": "~/b"
+}
+],
+[
+"file.list",
+{
+"folder": "~/b",
+"sub": "true",
+"var": "f"
+}
+],
+[
+"file.delete_folder",
+{
+"folder": "~/b",
+"all": "true"
+}
+]
+],
+[
+"two",
+"t.txt",
+"text/plain"
+]
+],
+[
+"shared file",
+[
+[
+"file.write",
+{
+"file": "Documents/flw.txt",
+"text": "x"
+}
+],
+[
+"file.read",
+{
+"file": "Documents/flw.txt",
+"var": "t"
+}
+],
+[
+"file.delete",
+{
+"file": "Documents/flw.txt"
+}
+]
+],
+[
+"x"
+]
+],
+[
+"shell",
+[
+[
+"code.shell",
+{
+"cmd": "getprop ro.product.model",
+"out": "o"
+}
+]
+],
+[
+"sdk"
+]
+],
+[
+"shell fails",
+[
+[
+"code.shell",
+{
+"cmd": "ls /nope"
+},
+{
+"onError": {
+"mode": "CONTINUE"
+}
+}
+],
+[
+"var.set",
+{
+"name": "z",
+"to": "%errmsg"
+}
+]
+],
+[
+"No such file"
+]
+],
+[
+"js",
+[
+[
+"var.set",
+{
+"name": "n",
+"to": "4"
+}
+],
+[
+"code.js",
+{
+"code": "var sq = n*n; fl.set('sq', sq); n = 9; fl.log('hi')"
+}
+]
+],
+[
+"16",
+"\"9\""
+]
+],
+[
+"js error",
+[
+[
+"code.js",
+{
+"code": "foo.bar()"
+},
+{
+"onError": {
+"mode": "CONTINUE"
+}
+}
+],
+[
+"var.set",
+{
+"name": "z",
+"to": "%errmsg"
+}
+]
+],
+[
+"foo is not defined"
+]
+],
+[
+"js action",
+[
+[
+"code.js",
+{
+"code": "var r = fl.action('var.convert',{name:'q'}); fl.set('ok', r.ok)"
+}
+]
+],
+[
+"false"
+]
+],
+[
+"java",
+[
+[
+"code.java",
+{
+"code": "vars.set(\"up\", String.valueOf(android.os.Build.VERSION.SDK_INT + 1)); return context.getPackageName();"
+}
+]
+],
+[
+"36",
+"com.riyadm.Flowrivo"
+]
+],
+[
+"json",
+[
+[
+"var.set",
+{
+"name": "j",
+"to": "{\"a\":{\"b\":[1,2]}}"
+}
+],
+[
+"json.read",
+{
+"data": "%j",
+"path": "a.b(2)",
+"var": "v"
+}
+],
+[
+"json.format",
+{
+"json": "%j",
+"var": "p"
+}
+]
+],
+[
+"\"2\""
+]
+],
+[
+"http",
+[
+[
+"net.request",
+{
+"url": "http://localhost:8765/"
+}
+]
+],
+[
+"200"
+]
+],
+[
+"http 401",
+[
+[
+"net.request",
+{
+"url": "http://localhost:8765/api/status"
+},
+{
+"onError": {
+"mode": "CONTINUE"
+}
+}
+],
+[
+"var.set",
+{
+"name": "z",
+"to": "%err %errmsg"
+}
+]
+],
+[
+"401"
+]
+],
+[
+"info",
+[
+[
+"sys.info"
+],
+[
+"sys.battery"
+],
+[
+"net.info"
+],
+[
+"disp.info"
+],
+[
+"sys.sensor_info"
+],
+[
+"snd.info"
+],
+[
+"phone.info"
+],
+[
+"sys.next_alarm"
+]
+],
+[
+"sys_android"
+]
+],
+[
+"apps",
+[
+[
+"app.list",
+{
+"system": "true",
+"match": "*settings*",
+"var": "a"
+}
+],
+[
+"app.info",
+{
+"app": "com.android.settings"
+}
+],
+[
+"app.test",
+{
+"what": "installed",
+"app": "com.nope",
+"var": "r"
+}
+]
+],
+[
+"Settings",
+"false"
+]
+],
+[
+"launch app",
+[
+[
+"app.launch",
+{
+"app": "com.android.settings"
+}
+],
+[
+"flow.wait",
+{
+"s": "2"
+}
+],
+[
+"app.home"
+]
+],
+[]
+],
+[
+"clipboard",
+[
+[
+"sys.clip_set",
+{
+"text": "copied!"
+}
+],
+[
+"sys.clip_get",
+{
+"var": "c"
+}
+]
+],
+[
+"copied!"
+]
+],
+[
+"location",
+[
+[
+"loc.last"
+]
+],
+[]
+],
+[
+"sun",
+[
+[
+"loc.sun",
+{
+"lat": "23.8",
+"lon": "90.4",
+"date": "2026-12-23"
+}
+]
+],
+[
+"06:3"
+]
+],
+[
+"distance",
+[
+[
+"loc.distance",
+{
+"a": "23.81,90.41",
+"b": "23.82,90.42"
+}
+]
+],
+[
+"150"
+]
+],
+[
+"crypto",
+[
+[
+"crypt.key_set",
+{
+"password": "pw"
+}
+],
+[
+"crypt.text",
+{
+"text": "secret",
+"var": "e"
+}
+],
+[
+"crypt.text_open",
+{
+"text": "%e",
+"var": "d"
+}
+]
+],
+[
+"\"secret\""
+]
+],
+[
+"crypto bad key",
+[
+[
+"crypt.text",
+{
+"text": "secret",
+"password": "a",
+"var": "e"
+}
+],
+[
+"crypt.text_open",
+{
+"text": "%e",
+"password": "b"
+},
+{
+"onError": {
+"mode": "CONTINUE"
+}
+}
+],
+[
+"var.set",
+{
+"name": "z",
+"to": "%errmsg"
+}
+]
+],
+[
+"Wrong key"
+]
+],
+[
+"image",
+[
+[
+"img.load",
+{
+"image": "star"
+}
+],
+[
+"img.filter",
+{
+"how": "invert"
+}
+],
+[
+"img.rotate"
+],
+[
+"img.resize",
+{
+"w": "64"
+}
+],
+[
+"img.text",
+{
+"text": "hi"
+}
+],
+[
+"img.save",
+{
+"file": "~/i.png"
+}
+],
+[
+"img.load",
+{
+"image": "~/i.png"
+}
+],
+[
+"img.colors",
+{
+"points": "1,1"
+}
+]
+],
+[
+"64"
+]
+],
+[
+"qr",
+[
+[
+"media.make_code",
+{
+"text": "https://example.com/x",
+"size": "400"
+}
+],
+[
+"media.scan_code",
+{
+"image": "%qr"
+}
+]
+],
+[
+"https://example.com/x",
+"qr_code"
+]
+],
+[
+"beep+vibrate",
+[
+[
+"alert.beep",
+{
+"ms": "50"
+}
+],
+[
+"alert.vibrate",
+{
+"ms": "50"
+}
+]
+],
+[]
+],
+[
+"say",
+[
+[
+"alert.say",
+{
+"text": "hi"
+}
+]
+],
+[]
+],
+[
+"sensors",
+[
+[
+"sys.sensor_read",
+{
+"type": "1"
+}
+]
+],
+[
+"9."
+]
+],
+[
+"secure setting",
+[
+[
+"set.custom",
+{
+"type": "secure",
+"name": "icon_blacklist",
+"value": "rotate",
+"read": "old"
+}
+],
+[
+"disp.icons",
+{
+"icons": ""
+}
+]
+],
+[]
+],
+[
+"wifi off/on",
+[
+[
+"net.wifi",
+{
+"set": "off"
+}
+]
+],
+[]
+],
+[
+"dnd",
+[
+[
+"snd.dnd",
+{
+"mode": "priority"
+}
+],
+[
+"snd.dnd",
+{
+"mode": "all"
+}
+]
+],
+[]
+],
+[
+"sms",
+[
+[
+"phone.sms",
+{
+"to": "5554",
+"text": "hello"
+}
+]
+],
+[]
+],
+[
+"contacts",
+[
+[
+"phone.history"
+],
+[
+"phone.sms_list"
+]
+],
+[]
+],
+[
+"calendar",
+[
+[
+"cal.list"
+]
+],
+[]
+],
+[
+"wallpaper",
+[
+[
+"disp.colors"
+]
+],
+[
+"#"
+]
+],
+[
+"provider",
+[
+[
+"sys.provider",
+{
+"uri": "content://settings/system",
+"cols": "name,value"
+}
+]
+],
+[
+"rows"
+]
+],
+[
+"timer",
+[
+[
+"wid.timer",
+{
+"name": "t",
+"s": "60",
+"m": "0"
+}
+],
+[
+"wid.timer",
+{
+"name": "t",
+"do": "cancel"
+}
+]
+],
+[]
+],
+[
+"tile",
+[
+[
+"fl.tile",
+{
+"slot": "2",
+"label": "Test",
+"state": "on"
+}
+],
+[
+"fl.tile_clear",
+{
+"slot": "2"
+}
+]
+],
+[]
+],
+[
+"mqtt none",
+[
+[
+"home.mqtt",
+{
+"topic": "a"
+},
+{
+"onError": {
+"mode": "CONTINUE"
+}
+}
+],
+[
+"var.set",
+{
+"name": "z",
+"to": "%errmsg"
+}
+]
+],
+[
+"broker"
+]
+],
+[
+"ping",
+[
+[
+"net.ping",
+{
+"host": "127.0.0.1",
+"count": "1"
+}
+]
+],
+[
+"ping"
+]
+],
+[
+"udp",
+[
+[
+"net.wake",
+{
+"mac": "AA:BB:CC:DD:EE:FF",
+"host": "127.0.0.1"
+}
+]
+],
+[]
+],
+[
+"mic record",
+[
+[
+"media.record",
+{
+"sec": "1"
+}
+],
+[
+"file.info",
+{
+"file": "%recording"
+}
+]
+],
+[
+"file_size"
+]
+],
+[
+"torch",
+[
+[
+"alert.torch",
+{
+"set": "on"
+}
+],
+[
+"alert.torch",
+{
+"set": "off"
+}
+]
+],
+[]
+],
+[
+"photo",
+[
+[
+"media.photo",
+{
+"gallery": "false"
+}
+],
+[
+"file.info",
+{
+"file": "%photo"
+}
+]
+],
+[
+"image/jpeg"
+]
+],
+[
+"screenshot",
+[
+[
+"disp.screenshot",
+{
+"gallery": "false"
+}
+]
+],
+[
+"png"
+]
+],
+[
+"read screen",
+[
+[
+"ui.read"
+]
+],
+[
+"scr_app"
+]
+]
+]

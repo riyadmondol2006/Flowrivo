@@ -1,0 +1,106 @@
+package com.riyadm.flowrivo
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import android.util.Log
+import com.riyadm.flowrivo.actions.AllActions
+import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.data.*
+import com.riyadm.flowrivo.engine.*
+import com.riyadm.flowrivo.shell.Shell
+import com.riyadm.flowrivo.system.*
+import kotlinx.coroutines.*
+
+/** One place that owns every long-lived object. Created once per process. */
+class Hub(val app: Application) : TaskLookup {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("Flowrivo", "background", e) })
+    val prefs = Prefs(app)
+    val vault = Vault(app)
+    val store = WorkspaceStore(app, scope)
+    val globals = GlobalsStore(app, scope)
+    val log = RunLog(app, prefs, scope)
+    val shell = Shell(app, prefs, scope)
+    val signals = Signals()
+    val alarms = Alarms(app, this)
+    val builtins = BuiltIns(app, this)
+    val notices = Notices(app, this)
+    val screens by lazy { com.riyadm.flowrivo.screens.ScreenHost(app, this) }
+    val backups by lazy { Backups(app, this) }
+    val debugger = Debugger()
+    val actions: ActionRegistry = AllActions.registry
+    val triggers = TriggerRegistry
+
+    val runner = TaskRunner(actions, { store.now }, globals, this, builtins::get, object : RunListener {
+        override fun onStart(trace: RunTrace) { log.started(trace) }
+        override fun onStep(runId: Long, step: StepTrace) { log.step(runId, step) }
+        override fun onEnd(trace: RunTrace) {
+            log.ended(trace, keep = trace.flowId?.let { store.now.flow(it)?.logRuns } ?: true)
+            if (trace.status == RunStatus.FAILED && prefs.notifyErrors && !trace.dryRun && !AppState.visible) notices.taskFailed(trace)
+        }
+    })
+    val engine = Engine(this)
+
+    override fun workspace() = store.now
+    override fun launchTask(request: RunRequest) { launch(request) }
+    fun launch(request: RunRequest): Job = scope.launch { execute(request) }
+
+    suspend fun execute(request: RunRequest): RunTrace {
+        val wake = if (request.task.keepAwake) app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "flowrivo:task").apply { acquire(6 * 3_600_000L) } else null
+        try {
+            if (request.debug) debugger.begin()
+            return runner.run(request, if (request.debug) debugger else null)
+        } finally { if (request.debug) debugger.end(); runCatching { wake?.release() } }
+    }
+    fun runTask(ref: String, inputs: Map<String, String> = emptyMap(), source: String): Boolean {
+        val t = store.now.findTask(ref) ?: return false
+        launch(RunRequest(t, inputs, source)); return true
+    }
+
+    companion object {
+        @Volatile private var instance: Hub? = null
+        val get: Hub get() = instance ?: error("Hub used before Application.onCreate")
+        val orNull: Hub? get() = instance
+        fun create(app: Application) = Hub(app).also { instance = it }
+    }
+}
+
+/** Which of our own windows is showing; background-start rules depend on it. */
+object AppState { @Volatile var visible = false }
+
+class FlowrivoApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // The Shizuku and IME helper processes don't need the engine.
+        if (Build.VERSION.SDK_INT >= 28 && getProcessName() != packageName) return
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e -> runCatching { SafeMode.recordCrash(this, e) }; previous?.uncaughtException(t, e) }
+        val hub = Hub.create(this)
+        SafeMode.check(hub)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(a: android.app.Activity) { AppState.visible = ++started > 0 }
+            override fun onActivityStopped(a: android.app.Activity) { AppState.visible = --started > 0 }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) { signals.resumed(a) }
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+            private val signals get() = Hub.get.signals
+        })
+        if (hub.prefs.engineOn) MonitorService.start(this)
+        hub.backups.schedule()
+    }
+}
+
+/** Three crashes in five minutes pauses every flow, so a bad automation can't lock someone out of their phone. */
+object SafeMode {
+    fun recordCrash(ctx: Context, e: Throwable) {
+        val sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE); val now = System.currentTimeMillis()
+        val times = sp.getString("crashTimes", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.filter { now - it < 300_000 } + now
+        sp.edit().putString("crashTimes", times.joinToString(",")).putString("lastCrash", Log.getStackTraceString(e).take(6000)).apply { if (times.size >= 3) putLong("safeModeUntil", now + 600_000) }.commit()
+    }
+    fun check(hub: Hub) { if (active(hub)) hub.notices.safeMode() }
+    fun active(hub: Hub) = hub.prefs.safeModeUntil > System.currentTimeMillis()
+    fun leave(hub: Hub) { hub.prefs.safeModeUntil = 0; hub.prefs.crashTimes = ""; hub.engine.sync() }
+}

@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name" translatable="false">Flowrivo</string>
+    <string name="go_name">Flowrivo Go</string>
+    <string name="ch_monitor">Running in the background</string>
+    <string name="ch_ask">Ask before running</string>
+    <string name="ch_error">Problems</string>
+    <string name="ch_timer">Timers and recording</string>
+    <plurals name="watching"><item quantity="one">Watching %d flow</item><item quantity="other">Watching %d flows</item></plurals>
+    <string name="ask_run">Run %s?</string>
+    <string name="run">Run</string>
+    <string name="skip">Skip</string>
+    <string name="stop">Stop</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="cancel">Cancel</string>
+    <string name="reply">Reply</string>
+    <string name="recording">Recording audio</string>
+    <string name="failed">%s didn\'t finish</string>
+    <string name="paused_left">Paused, %s left</string>
+    <string name="safe_mode">Flows are paused</string>
+    <string name="safe_mode_short">Paused after repeated crashes</string>
+    <string name="safe_mode_text">Flowrivo crashed several times in a row, so every flow is paused for ten minutes. Tap to see why.</string>
+    <string name="tile_n">Tile %d</string>
+    <string name="dream_empty">Design a screen and set it to Screen saver to see it here</string>
+    <string name="access_label">Flowrivo touch and screen reading</string>
+    <string name="access_text">Lets your own flows tap, type, read the screen, notice which app is open and lock the phone. Flowrivo uses this only for steps you add, and nothing it reads leaves your phone unless a flow of yours sends it.</string>
+    <string name="keyboard_label">Flowrivo keyboard</string>
+    <string name="notes_label">Flowrivo notification access</string>
+    <string name="widget_text">Your tasks, or a widget you designed</string>
+    <string name="perm_run">run Flowrivo tasks</string>
+</resources>

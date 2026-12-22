@@ -1,0 +1,2 @@
+<!-- Plain HTTP stays allowed because home devices and local servers rarely have certificates. -->
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system" /><certificates src="user" /></trust-anchors></base-config></network-security-config>

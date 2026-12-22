@@ -1,0 +1,1 @@
+<full-backup-content><exclude domain="sharedpref" path="vault.xml" /><exclude domain="sharedpref" path="engine.xml" /><exclude domain="file" path="runs" /></full-backup-content>

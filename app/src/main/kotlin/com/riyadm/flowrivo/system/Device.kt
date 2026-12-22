@@ -1,0 +1,163 @@
+package com.riyadm.flowrivo.system
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.*
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.location.*
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.os.Build
+import android.os.CancellationSignal
+import android.os.Looper
+import android.provider.ContactsContract
+import android.telephony.*
+import androidx.core.content.ContextCompat
+import com.riyadm.flowrivo.Hub
+import com.riyadm.flowrivo.core.Need
+import com.riyadm.flowrivo.core.StepFailure
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.net.Inet4Address
+import kotlin.coroutines.resume
+
+fun Context.has(vararg p: String) = p.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+object Net { fun localIp(ctx: Context): String = ctx.getSystemService(ConnectivityManager::class.java).let { cm -> cm.getLinkProperties(cm.activeNetwork)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address?.hostAddress }.orEmpty() }
+object ActivityMem { fun freeMb(ctx: Context) = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.availMem / 1048576 }
+
+object Clip {
+    fun read(ctx: Context): String? = runCatching { ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString() }.getOrNull()
+}
+
+data class AppInfo(val pkg: String, val label: String, val system: Boolean, val launchable: Boolean)
+object Apps {
+    @Volatile private var cache: List<AppInfo>? = null
+    fun forget() { cache = null }
+    fun all(ctx: Context): List<AppInfo> = cache ?: run {
+        val pm = ctx.packageManager
+        val launch = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+        pm.getInstalledApplications(0).map { AppInfo(it.packageName, it.loadLabel(pm).toString(), it.flags and ApplicationInfo.FLAG_SYSTEM != 0, it.packageName in launch) }.sortedBy { it.label.lowercase() }.also { cache = it }
+    }
+    fun label(ctx: Context, pkg: String): String = runCatching { ctx.packageManager.let { it.getApplicationInfo(pkg, 0).loadLabel(it).toString() } }.getOrDefault(pkg)
+    /** Accepts a package name, an app's label, or `package/activity`. */
+    fun resolve(ctx: Context, ref: String): String {
+        val r = ref.trim().substringBefore('/')
+        if (runCatching { ctx.packageManager.getPackageInfo(r, 0) }.isSuccess) return r
+        return all(ctx).let { l -> l.firstOrNull { it.label.equals(r, true) && it.launchable } ?: l.firstOrNull { it.label.equals(r, true) } }?.pkg ?: throw StepFailure("\"$ref\" isn't installed")
+    }
+    fun launcher(ctx: Context) = ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
+    fun matches(ctx: Context, filter: String, pkg: String): Boolean = filter.isBlank() || filter.split(',').map { it.trim().substringBefore('/') }.any { it == pkg || com.riyadm.flowrivo.core.Matching.matches(it, pkg) || com.riyadm.flowrivo.core.Matching.matches(it, label(ctx, pkg)) }
+}
+
+/** Which app is in front: accessibility when it's on, usage history otherwise. */
+object FrontApps {
+    fun canUsage(ctx: Context) = ctx.getSystemService(android.app.AppOpsManager::class.java).let { @Suppress("DEPRECATION") it.checkOpNoThrow("android:get_usage_stats", android.os.Process.myUid(), ctx.packageName) } == android.app.AppOpsManager.MODE_ALLOWED || ctx.has(Manifest.permission.PACKAGE_USAGE_STATS)
+    private var seen: FrontApp? = null
+    private var from = 0L
+    @Synchronized fun usage(ctx: Context): FrontApp? {
+        if (!canUsage(ctx)) return null
+        val now = System.currentTimeMillis(); val since = if (from == 0L) now - 3_600_000 else from - 2_000
+        val ev = ctx.getSystemService(UsageStatsManager::class.java).queryEvents(since, now) ?: return seen
+        val e = UsageEvents.Event()
+        while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) seen = FrontApp(e.packageName, e.className.orEmpty(), e.timeStamp) }
+        from = now
+        return seen
+    }
+    private fun byAccessibility(hub: Hub) = hub.prefs.appCheck != "usage" && Access.service != null
+    fun current(ctx: Context, hub: Hub): FrontApp? = if (byAccessibility(hub)) hub.signals.frontApp.value ?: usage(ctx) else usage(ctx) ?: hub.signals.frontApp.value
+    fun watch(ctx: Context, hub: Hub): Flow<FrontApp> = flow {
+        if (Access.service == null && !canUsage(ctx)) throw StepFailure("Flowrivo can't see which app is open", Need.USAGE_ACCESS)
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        while (true) {
+            if (byAccessibility(hub)) current(ctx, hub)?.let { emit(it) } else if (pm.isInteractive) usage(ctx)?.let { emit(it) }
+            if (byAccessibility(hub)) kotlinx.coroutines.withTimeoutOrNull(15_000) { val was = hub.signals.frontApp.value; hub.signals.frontApp.first { it != was } } else delay(hub.prefs.appCheckMs.coerceAtLeast(500).toLong())
+        }
+    }.distinctUntilChangedBy { it.pkg + it.activity }
+}
+
+object Places {
+    private fun lm(ctx: Context) = ctx.getSystemService(LocationManager::class.java)
+    fun allowed(ctx: Context) = ctx.has(Manifest.permission.ACCESS_FINE_LOCATION) || ctx.has(Manifest.permission.ACCESS_COARSE_LOCATION)
+    @SuppressLint("MissingPermission")
+    fun last(ctx: Context): Location? = if (!allowed(ctx)) null else runCatching { lm(ctx).let { m -> m.getProviders(true).mapNotNull { m.getLastKnownLocation(it) }.maxByOrNull { it.time } } }.getOrNull()
+    fun provider(ctx: Context, precise: Boolean): String {
+        val on = lm(ctx).getProviders(true)
+        val want = if (precise) listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        return want.firstOrNull { it in on } ?: throw StepFailure("Location is switched off", Need.LOCATION)
+    }
+    fun need(ctx: Context) { if (!allowed(ctx)) throw StepFailure("Flowrivo doesn't have permission to use your location", Need.LOCATION) }
+
+    @SuppressLint("MissingPermission")
+    suspend fun fix(ctx: Context, provider: String? = null, precise: Boolean = true): Location? {
+        need(ctx)
+        val p = provider?.takeIf { lm(ctx).isProviderEnabled(it) } ?: provider(ctx, precise)
+        return suspendCancellableCoroutine { c ->
+            val stop = CancellationSignal(); c.invokeOnCancellation { stop.cancel() }
+            if (Build.VERSION.SDK_INT >= 30) lm(ctx).getCurrentLocation(p, stop, ctx.mainExecutor) { if (c.isActive) c.resume(it) }
+            else { val l = object : LocationListener { override fun onLocationChanged(x: Location) { lm(ctx).removeUpdates(this); if (c.isActive) c.resume(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
+                @Suppress("DEPRECATION") lm(ctx).requestSingleUpdate(p, l, Looper.getMainLooper()); c.invokeOnCancellation { lm(ctx).removeUpdates(l) } }
+        }
+    }
+    @SuppressLint("MissingPermission")
+    fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false): Flow<Location> = callbackFlow {
+        need(ctx)
+        val l = object : LocationListener { override fun onLocationChanged(x: Location) { trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
+        last(ctx)?.let { trySend(it) }
+        lm(ctx).requestLocationUpdates(provider(ctx, precise), everyMs, metres, l, Looper.getMainLooper())
+        awaitClose { lm(ctx).removeUpdates(l) }
+    }
+    fun parse(s: String): Pair<Double, Double>? = s.split(',').let { p -> (p.getOrNull(0)?.trim()?.toDoubleOrNull() ?: return null) to (p.getOrNull(1)?.trim()?.toDoubleOrNull() ?: return null) }
+    fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>): Float = FloatArray(1).also { Location.distanceBetween(a.first, a.second, b.first, b.second, it) }[0]
+}
+
+object Cells {
+    @SuppressLint("MissingPermission")
+    fun current(ctx: Context): List<String> {
+        if (!ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) return emptyList()
+        return ctx.getSystemService(TelephonyManager::class.java).allCellInfo.orEmpty().filter { it.isRegistered }.mapNotNull { i -> when (i) {
+            is CellInfoLte -> "LTE:${i.cellIdentity.ci}"; is CellInfoGsm -> "GSM:${i.cellIdentity.cid}"; is CellInfoWcdma -> "WCDMA:${i.cellIdentity.cid}"; is CellInfoCdma -> "CDMA:${i.cellIdentity.basestationId}"
+            else -> if (Build.VERSION.SDK_INT >= 29 && i is CellInfoNr) "NR:${(i.cellIdentity as CellIdentityNr).nci}" else null
+        } }
+    }
+}
+
+data class NowPlaying(val pkg: String, val title: String, val artist: String, val album: String, val duration: Long, val position: Long, val playing: Boolean)
+object Media {
+    fun sessions(ctx: Context): List<MediaController> = runCatching { ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(ctx, NoteListener::class.java)) }.getOrDefault(emptyList())
+    fun now(ctx: Context): NowPlaying? = sessions(ctx).let { l -> l.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: l.firstOrNull() }?.let(::describe)
+    fun describe(c: MediaController): NowPlaying { val m = c.metadata; fun s(k: String) = m?.getString(k).orEmpty()
+ return NowPlaying(c.packageName, s(MediaMetadata.METADATA_KEY_TITLE).ifEmpty { s(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) }, s(MediaMetadata.METADATA_KEY_ARTIST), s(MediaMetadata.METADATA_KEY_ALBUM), m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0, c.playbackState?.position ?: 0, c.playbackState?.state == PlaybackState.STATE_PLAYING) }
+    fun changes(ctx: Context): Flow<NowPlaying?> = callbackFlow {
+        if (NoteListener.live == null) throw StepFailure("Flowrivo needs notification access to see what's playing", Need.NOTIFICATION_ACCESS)
+        val msm = ctx.getSystemService(MediaSessionManager::class.java); val me = ComponentName(ctx, NoteListener::class.java); val h = android.os.Handler(Looper.getMainLooper())
+        val held = HashMap<MediaController, MediaController.Callback>()
+        fun hook(l: List<MediaController>) { held.forEach { (c, k) -> c.unregisterCallback(k) }; held.clear(); l.forEach { c -> val k = object : MediaController.Callback() { override fun onMetadataChanged(m: MediaMetadata?) { trySend(now(ctx)) } override fun onPlaybackStateChanged(s: PlaybackState?) { trySend(now(ctx)) } }; c.registerCallback(k, h); held[c] = k }; trySend(now(ctx)) }
+        val lis = MediaSessionManager.OnActiveSessionsChangedListener { hook(it.orEmpty()) }
+        msm.addOnActiveSessionsChangedListener(lis, me, h); hook(msm.getActiveSessions(me))
+        awaitClose { msm.removeOnActiveSessionsChangedListener(lis); held.forEach { (c, k) -> c.unregisterCallback(k) } }
+    }
+}
+
+object People {
+    fun name(ctx: Context, number: String): String? {
+        if (number.isBlank() || !ctx.has(Manifest.permission.READ_CONTACTS)) return null
+        val uri = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number))
+        return runCatching { ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
+    }
+    /** Empty accepts anyone; otherwise a name or number pattern. */
+    fun matches(ctx: Context, filter: String, number: String): Boolean {
+        if (filter.isBlank()) return true
+        val bare = number.filter { it.isDigit() || it == '+' }
+        return filter.split(',').map { it.trim() }.any { f -> com.riyadm.flowrivo.core.Matching.matches(f, number) || com.riyadm.flowrivo.core.Matching.matches(f, bare) || PhoneNumberUtils.compare(f, number) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(f, it) } == true }
+    }
+}

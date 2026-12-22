@@ -1,0 +1,1 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android" android:sessionService="com.riyadm.flowrivo.system.AssistantSessions" android:recognitionService="com.riyadm.flowrivo.system.AssistantRecognizer" android:supportsAssist="true" />

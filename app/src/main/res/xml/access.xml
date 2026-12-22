@@ -1,0 +1,6 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeViewClicked|typeViewLongClicked"
+    android:accessibilityFeedbackType="feedbackGeneric" android:notificationTimeout="50"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents|flagRequestFingerprintGestures"
+    android:canRetrieveWindowContent="true" android:canPerformGestures="true" android:canRequestFilterKeyEvents="true" android:canRequestFingerprintGestures="true" android:canTakeScreenshot="true"
+    android:description="@string/access_text" android:settingsActivity="com.riyadm.flowrivo.ui.MainActivity" />

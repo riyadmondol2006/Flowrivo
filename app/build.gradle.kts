@@ -1,0 +1,59 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+
+android {
+    namespace = "com.riyadm.flowrivo"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    defaultConfig {
+        applicationId = "com.riyadm.Flowrivo"
+        minSdk = 27
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+        // -PidSuffix=.test installs next to the normal app
+        (findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
+    }
+    signingConfigs {
+        if (signing.isNotEmpty()) create("release") {
+            storeFile = rootProject.file(signing.getProperty("storeFile")); storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias"); keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    buildFeatures { compose = true; aidl = true; buildConfig = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17; isCoreLibraryDesugaringEnabled = false }
+    packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/versions/**") }
+    testOptions { unitTests.isReturnDefaultValues = true }
+    lint { checkReleaseBuilds = false; abortOnError = false }
+}
+
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17); freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi", "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi", "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi", "-opt-in=kotlinx.coroutines.FlowPreview") } }
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.coroutines.android)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.icons)
+    implementation(libs.compose.tooling.preview); debugImplementation(libs.compose.tooling)
+    implementation(libs.activity.compose); implementation(libs.lifecycle.compose); implementation(libs.lifecycle.viewmodel.compose); implementation(libs.lifecycle.service)
+    implementation(libs.core.ktx); implementation(libs.glance); implementation(libs.okhttp); implementation(libs.jsoup)
+    implementation(libs.shizuku.api); implementation(libs.shizuku.provider); implementation(libs.dadb); implementation(libs.beanshell)
+    implementation(libs.osmdroid); implementation(libs.coil.compose); implementation(libs.zxing); implementation(libs.biometric)
+    implementation(libs.camera.camera2); implementation(libs.camera.lifecycle); implementation(libs.camera.view); implementation(libs.reorderable); implementation(libs.navigation.compose)
+    testImplementation(libs.junit)
+}

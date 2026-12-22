@@ -1,0 +1,104 @@
+package com.riyadm.flowrivo.core
+
+/**
+ * Glob-style matching: `*` is any run of characters, `+` is one or more, `/` separates alternatives,
+ * and a leading `!` negates. Case is ignored unless the pattern itself contains a capital letter.
+ */
+object Matching {
+    fun matches(pattern: String, text: String): Boolean {
+        if (pattern.isEmpty()) return text.isEmpty()
+        if (pattern.startsWith("!") && pattern.length > 1) return !matches(pattern.drop(1), text)
+        return splitAlternatives(pattern).any { matchesOne(it, text) }
+    }
+
+    /** An empty filter accepts everything; used for optional trigger fields. */
+    fun accepts(filter: String, text: String?): Boolean =
+        filter.isBlank() || matches(filter, text.orEmpty())
+
+    private fun splitAlternatives(p: String): List<String> {
+        val out = ArrayList<String>()
+        val cur = StringBuilder()
+        var i = 0
+        while (i < p.length) {
+            when {
+                p[i] == '\\' && i + 1 < p.length -> { cur.append(p[i]).append(p[i + 1]); i++ }
+                p[i] == '/' -> { out += cur.toString(); cur.clear() }
+                else -> cur.append(p[i])
+            }
+            i++
+        }
+        out += cur.toString()
+        // "/" on its own or a path such as "/sdcard" is a literal, not an alternation of blanks.
+        return if (out.size > 1 && out.first().isEmpty()) listOf(p.replace("/", "\\/")) else out
+    }
+
+    private fun matchesOne(p: String, text: String): Boolean {
+        val rx = StringBuilder()
+        var i = 0
+        while (i < p.length) {
+            when (val c = p[i]) {
+                '\\' -> if (i + 1 < p.length) { rx.append(Regex.escape(p[i + 1].toString())); i++ } else rx.append("\\\\")
+                '*' -> rx.append(".*")
+                '+' -> rx.append(".+")
+                else -> rx.append(Regex.escape(c.toString()))
+            }
+            i++
+        }
+        val opts = mutableSetOf(RegexOption.DOT_MATCHES_ALL)
+        if (p.none { it.isUpperCase() }) opts += RegexOption.IGNORE_CASE
+        return Regex(rx.toString(), opts).matches(text)
+    }
+}
+
+object Conditions {
+    fun eval(c: Cond?, expand: (String) -> String): Boolean = when (c) {
+        null -> true
+        is Cond.Test -> test(c, expand)
+        is Cond.Group -> combine(c.mode, c.items.map { { eval(it, expand) } })
+    }
+
+    fun combine(mode: GroupMode, items: List<() -> Boolean>): Boolean = when {
+        items.isEmpty() -> true
+        mode == GroupMode.ALL -> items.all { it() }
+        mode == GroupMode.ANY -> items.any { it() }
+        mode == GroupMode.ONE -> items.count { it() } == 1
+        else -> items.none { it() }
+    }
+
+    private fun test(t: Cond.Test, expand: (String) -> String): Boolean {
+        val l = expand(t.left)
+        if (t.op == Op.SET) return isSet(t.left, l)
+        if (t.op == Op.NOT_SET) return !isSet(t.left, l)
+        val r = expand(t.right)
+        return when (t.op) {
+            Op.MATCHES -> Matching.matches(r, l)
+            Op.NOT_MATCHES -> !Matching.matches(r, l)
+            Op.EQ -> compare(l, r)?.let { it == 0 } ?: (l == r)
+            Op.NEQ -> !(compare(l, r)?.let { it == 0 } ?: (l == r))
+            Op.LT -> ordered(l, r) < 0
+            Op.GT -> ordered(l, r) > 0
+            Op.LTE -> ordered(l, r) <= 0
+            Op.GTE -> ordered(l, r) >= 0
+            Op.CONTAINS -> l.contains(r, ignoreCase = r.none { it.isUpperCase() })
+            Op.REGEX -> Regex(r).containsMatchIn(l)
+            Op.NOT_REGEX -> !Regex(r).containsMatchIn(l)
+            Op.EVEN -> num(l)?.let { it % 2 == 0.0 } ?: false
+            Op.ODD -> num(l)?.let { it % 2 != 0.0 } ?: false
+            Op.SET, Op.NOT_SET -> error("handled above")
+        }
+    }
+
+    /** An unset variable expands to its own name. */
+    private fun isSet(raw: String, expanded: String) = expanded.isNotEmpty() && !(raw == expanded && raw.startsWith("%"))
+
+    private fun num(s: String): Double? = s.trim().toDoubleOrNull() ?: Maths.evalOrNull(s)
+    private fun compare(a: String, b: String): Int? {
+        val x = a.trim().toDoubleOrNull() ?: return null
+        val y = b.trim().toDoubleOrNull() ?: return null
+        return x.compareTo(y)
+    }
+    private fun ordered(a: String, b: String): Int {
+        val x = num(a); val y = num(b)
+        return if (x != null && y != null) x.compareTo(y) else a.compareTo(b, ignoreCase = true)
+    }
+}
