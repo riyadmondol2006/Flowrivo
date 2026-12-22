@@ -51,7 +51,7 @@ dependencies {
     implementation(libs.compose.ui); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.icons)
     implementation(libs.compose.tooling.preview); debugImplementation(libs.compose.tooling)
     implementation(libs.activity.compose); implementation(libs.lifecycle.compose); implementation(libs.lifecycle.viewmodel.compose); implementation(libs.lifecycle.service)
-    implementation(libs.core.ktx); implementation(libs.glance); implementation(libs.okhttp); implementation(libs.jsoup)
+    implementation(libs.core.ktx); implementation(libs.glance); implementation(libs.work); implementation(libs.okhttp); implementation(libs.jsoup)
     implementation(libs.shizuku.api); implementation(libs.shizuku.provider); implementation(libs.dadb); implementation(libs.beanshell)
     implementation(libs.osmdroid); implementation(libs.coil.compose); implementation(libs.zxing); implementation(libs.biometric)
     implementation(libs.camera.camera2); implementation(libs.camera.lifecycle); implementation(libs.camera.view); implementation(libs.reorderable); implementation(libs.navigation.compose)

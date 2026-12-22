@@ -14,3 +14,12 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -keepattributes *Annotation*, InnerClasses, Signature
+
+# Created by name at run time. Newer shrinkers no longer keep constructors unless told to.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class * implements androidx.startup.Initializer { <init>(); }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { <init>(); }
+# The objects that Java and JavaScript steps talk to are called by method name.
+-keep class com.riyadm.flowrivo.actions.CodeActions** { public <methods>; }
