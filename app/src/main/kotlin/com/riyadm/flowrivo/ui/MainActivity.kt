@@ -37,7 +37,7 @@ class MainActivity : FragmentActivity() {
     private val unlocked = MutableStateFlow(false)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; if (b == null) read(intent); unlocked.value = !hub.prefs.lockApp || b?.getBoolean("open") == true
-        setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else App(hub, link) } } }
+        setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else if (com.riyadm.flowrivo.export.Exported.on) com.riyadm.flowrivo.export.ExportedApp(hub, link) else App(hub, link) } } }
         if (!unlocked.value) ask()
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putBoolean("open", unlocked.value) }
