@@ -76,6 +76,7 @@ private val TABS = listOf(Tab("home", "Flows", "flow"), Tab("tasks", "Tasks", "b
         page("home") { FlowsPage(hub) }; page("tasks") { TasksPage(hub) }; page("screens") { ScreensPage(hub) }; page("activity") { ActivityPage(hub) }; page("more") { MorePage(hub) }
         page("flow/{id}") { FlowEditor(hub, it, back) }; page("task/{id}") { TaskEditor(hub, it, back) }; page("run/{id}") { RunPage(hub, it.toLongOrNull() ?: 0, back) }; page("screen/{id}") { Designer(hub, it, back) }; page("history/{id}") { HistoryPage(hub, it, back) }
         page("variables") { VariablesPage(hub, back) }; page("health") { HealthPage(hub, back) }; page("settings") { SettingsPage(hub, back) }; page("recipes") { RecipesPage(hub, back) }; page("recipe/{id}") { RecipePage(hub, it, back) }; page("backups") { BackupsPage(hub, back) }; page("tiles") { TilesPage(hub, back) }; page("draft") { DraftPage(hub, back) }; page("import") { ImportPage(hub, back) }; page("search") { SearchPage(hub, back) }; page("stats") { StatsPage(hub, back) }; page("remote") { RemotePage(hub, back) }; page("about") { AboutPage(back) }
+        page("export/{id}") { ExportAppPage(hub, it, back) } // Export hook
     }
 }
 
