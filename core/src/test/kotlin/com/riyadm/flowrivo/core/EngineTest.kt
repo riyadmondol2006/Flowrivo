@@ -213,6 +213,37 @@ class ImportTest {
     @Test fun renameLeavesLongerNamesAlone() = assertEquals("%b %abc %b(1) %b2", Refactor.rename("%a %abc %a(1) %a2", "a", "b"))
 }
 
+class WatchingTest {
+    private fun leaf(id: String, invert: Boolean = false) = TriggerNode.Leaf(id, "t", invert = invert)
+    private fun group(m: GroupMode, vararg c: TriggerNode) = TriggerNode.Group(mode = m, children = c.toList())
+
+    @Test fun truthMixesStatesAndEvents() {
+        val t = group(GroupMode.ALL, leaf("e"), group(GroupMode.ANY, leaf("s"), leaf("n", invert = true)))
+        assertEquals(false, t.truth(mapOf("s" to true, "n" to true), null)); assertEquals(true, t.truth(mapOf("s" to true, "n" to true), "e")); assertEquals(true, t.truth(mapOf("s" to false, "n" to false), "e")); assertEquals(false, t.truth(mapOf("s" to false, "n" to true), "e"))
+    }
+    @Test fun aSilentTriggerIsUnknownNotOff() {
+        assertNull(group(GroupMode.NONE, leaf("s")).truth(mapOf("s" to null), null)); assertNull(leaf("s", invert = true).truth(mapOf("s" to null), null))
+        assertEquals(false, group(GroupMode.ALL, leaf("s"), leaf("x")).truth(mapOf("s" to null, "x" to false), null)); assertEquals(false, group(GroupMode.ALL).truth(emptyMap(), null))
+    }
+    @Test fun holdCountsFromTheStart() {
+        val h = Hold(1000); assertEquals(1000L, h.left(true, 0)); assertEquals("new details don't start it over", 400L, h.left(true, 600)); assertEquals(0L, h.left(true, 1000)); assertEquals(0L, h.left(true, 1100))
+        assertEquals(0L, h.left(false, 1200)); assertEquals(1000L, h.left(true, 1300)); assertEquals(0L, h.left(false, 1400)); assertEquals(1000L, h.left(true, 1500))
+        assertEquals("already counted before a restart", 0L, Hold(1000, counted = true).left(true, 0))
+    }
+    @Test fun loopsAreNoticed() { val g = LoopGuard(5, 1000, 5000); assertTrue((0L..4L).all { g.allows(it) }); assertFalse(g.allows(5)); assertFalse(g.allows(5004)); assertTrue(g.allows(5005)); val slow = LoopGuard(5, 1000, 5000); assertTrue((0L..100L).all { slow.allows(it * 250) }) }
+
+    @Test fun settingsGoBackToTheFirstValue() {
+        val p = PutBack(); val day = mapOf("vol" to 7, "light" to 100); val night = mapOf("vol" to 0, "light" to 100)
+        p.begin("f", day); assertNull(p.finish("f", day, night)); p.begin("f", night); assertNull(p.finish("f", night, night)); assertEquals(mapOf("vol" to 7), p.kept("f")); assertEquals(mapOf("vol" to 7), p.end("f")); assertNull(p.end("f"))
+    }
+    @Test fun settingsWaitForTheTaskToFinish() {
+        val p = PutBack(); val a = mapOf("vol" to 7); val b = mapOf("vol" to 0)
+        p.begin("f", a); assertNull(p.end("f")); assertEquals(mapOf("vol" to 7), p.finish("f", a, b))
+        p.begin("f", a); assertNull(p.end("f")); p.begin("f", b); assertNull("it came back on", p.finish("f", a, b)); assertNull(p.finish("f", b, b)); assertEquals(mapOf("vol" to 7), p.end("f"))
+        p.load("g", a); assertEquals(a, p.end("g"))
+    }
+}
+
 class ReplayTest {
     private val f = FlowDef(id = "f", name = "F"); private val g = FlowDef(id = "g", name = "G"); private val h = FlowDef(id = "h", name = "H")
     private fun ws(vararg x: FlowDef) = Workspace(flows = x.toList())
