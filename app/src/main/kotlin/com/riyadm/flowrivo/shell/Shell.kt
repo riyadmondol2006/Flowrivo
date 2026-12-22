@@ -95,7 +95,7 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
         val r = scope.async(Dispatchers.IO) { s.exec(command, timeoutMs) }
         try { r.await().let { ShellResult(it[0].toInt(), it[1], it[2]) } } catch (e: android.os.RemoteException) { throw StepFailure("The shell stopped answering. Try again", Need.SHELL) }
     }
-    suspend fun root(command: String, timeoutMs: Long): ShellResult = runInterruptible(Dispatchers.IO) { if (!hasSu()) throw StepFailure("This phone isn't rooted", Need.ROOT); runProcess(arrayOf("su", "-c", command), timeoutMs) }
+    suspend fun root(command: String, timeoutMs: Long): ShellResult = runInterruptible(Dispatchers.IO) { if (!hasSu()) throw StepFailure("This phone isn't rooted", Need.ROOT); try { runProcess(arrayOf("su", "-c", command), timeoutMs) } catch (e: java.io.IOException) { throw StepFailure("This phone has root, but it won't let Flowrivo use it. Check your root manager", Need.ROOT) } }
     suspend fun plain(command: String, timeoutMs: Long): ShellResult = runInterruptible(Dispatchers.IO) { runProcess(arrayOf("sh", "-c", command), timeoutMs) }
 
     suspend fun adb(command: String, timeoutMs: Long, host: String = prefs.adbHost, port: Int = prefs.adbPort): ShellResult = withContext(Dispatchers.IO) {

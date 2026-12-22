@@ -22,6 +22,8 @@ class StorageTest {
     @After fun done() = scope.cancel()
     private fun eventually(what: String, f: () -> Boolean) { val end = System.nanoTime() + 5_000_000_000; while (!f()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(20) } }
 
+    /** Backups and made apps are offered to other apps. Everything else in the private folder must stay out of reach. */
+    @Test fun onlyWhatIsMeantToBeSharedCanBe() = assertEquals(setOf("backups/", "exports/"), Regex("<files-path [^>]*path=\"([^\"]*)\"").findAll(File("src/main/res/xml/files.xml").readText()).map { it.groupValues[1] }.toSet())
     @Test fun anUntouchedSettingKeepsItsType() {
         val p = Prefs(ctx); assertTrue(p.put("notifyErrors", "false")); assertFalse(p.notifyErrors); assertTrue(p.put("keepRuns", "50")); assertEquals(50, p.keepRuns); assertTrue(p.put("lastBackup", "9")); assertEquals(9L, p.lastBackup)
         assertFalse(p.put("keepRuns", "lots")); assertFalse(p.put("notifyErrors", "maybe")); assertFalse(p.put("noSuchSetting", "1")); assertFalse(p.put("webUiToken", "x")); assertEquals(50, p.keepRuns)

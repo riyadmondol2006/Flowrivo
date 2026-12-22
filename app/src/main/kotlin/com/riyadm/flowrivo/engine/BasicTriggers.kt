@@ -117,7 +117,6 @@ object NetTriggers {
     private fun Context.network(transport: Int, build: NetworkRequest.Builder.() -> Unit = {}): Flow<Link?> = callbackFlow {
         val up = LinkedHashMap<Network, Link>()
         fun send() { trySend(up.values.lastOrNull()) }
-        class Cb(flags: Int) : ConnectivityManager.NetworkCallback(flags)
         val cb = object {
             fun caps(n: Network, c: NetworkCapabilities) { up[n] = Link(c, up[n]?.props); send() }
             fun props(n: Network, p: LinkProperties) { up[n] = Link(up[n]?.caps, p); send() }

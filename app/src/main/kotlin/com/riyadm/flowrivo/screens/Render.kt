@@ -158,7 +158,7 @@ private fun savePaths(l: List<List<Offset>>, w: Int, h: Int, ink: Color, stroke:
 
 private const val OWN_PAGE = "https://screen.flowrivo.local/"
 /** Lets only the page the user chose send commands. Following a link elsewhere shuts the gate. */
-private class WebGate { var home: Pair<String?, String?>? = null; @Volatile var open = false; fun at(u: String) { val mine = home?.let { "${it.first}://${it.second}/" }; open = mine != null && (u.toUri().let { it.scheme to it.authority } == home || mine == OWN_PAGE && (u.startsWith("data:") || u == "about:blank")) } }
+private class WebGate { var shown = ""; var done: String? = null; var home: Pair<String?, String?>? = null; @Volatile var open = false; fun at(u: String) { val mine = home?.let { "${it.first}://${it.second}/" }; open = mine != null && (u.toUri().let { it.scheme to it.authority } == home || mine == OWN_PAGE && (u.startsWith("data:") || u == "about:blank")) } }
 @SuppressLint("SetJavaScriptEnabled")
 @Composable private fun WebElement(m: Modifier, url: String, html: String, js: Boolean, open: Boolean, cmd: String?, loaded: (String) -> Unit) {
     val hub = Hub.get; val gate = remember { WebGate() }; val home = if (html.isNotBlank()) OWN_PAGE else if ("://" in url) url else "https://$url"; gate.home = if (html.isNotBlank() || open) home.toUri().let { it.scheme to it.authority } else null
@@ -166,8 +166,8 @@ private class WebGate { var home: Pair<String?, String?>? = null; @Volatile var 
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { if (r.isForMainFrame) gate.at(r.url.toString()); return false }
             override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) = gate.at(u.orEmpty())
             override fun onPageFinished(v: WebView?, u: String?) = loaded(u.orEmpty()) }
-        addJavascriptInterface(object { @Suppress("unused") @android.webkit.JavascriptInterface fun command(s: String) { if (gate.open) hub.signals.commands.tryEmit(s to "Web element") } }, "flowrivo"); setTag(android.R.id.text1, "") } }, m, onRelease = { it.destroy() }) { v ->
-        val k = url + html; if (v.getTag(android.R.id.text1) != k) { v.setTag(android.R.id.text1, k); if (html.isNotBlank()) v.loadDataWithBaseURL(OWN_PAGE, html, "text/html", "utf-8", null) else if (url.isNotBlank()) v.loadUrl(home) }
-        if (cmd != null && v.getTag(android.R.id.text2) != cmd) { v.setTag(android.R.id.text2, cmd); val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> v.stopLoading(); "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
+        addJavascriptInterface(object { @Suppress("unused") @android.webkit.JavascriptInterface fun command(s: String) { if (gate.open) hub.signals.commands.tryEmit(s to "Web element") } }, "flowrivo") } }, m, onRelease = { it.destroy() }) { v ->
+        val k = url + html; if (gate.shown != k) { gate.shown = k; if (html.isNotBlank()) v.loadDataWithBaseURL(OWN_PAGE, html, "text/html", "utf-8", null) else if (url.isNotBlank()) v.loadUrl(home) }
+        if (cmd != null && gate.done != cmd) { gate.done = cmd; val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> v.stopLoading(); "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
     }
 }

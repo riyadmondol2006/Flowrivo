@@ -64,7 +64,7 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     }
     fun decode(bytes: ByteArray): Incoming {
         if (bytes.size > 30_000_000) throw StepFailure("That file is too large to be a Flowrivo export")
-        val text = String(bytes).trimStart('﻿', ' ', '\n', '\r')
+        val text = String(bytes).trimStart('\uFEFF', ' ', '\n', '\r')
         if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true, r.notes) }
         return Incoming(try { FlowrivoJson.decodeFromString(Pack.serializer(), text) } catch (e: Exception) { throw StepFailure("This isn't a Flowrivo or Tasker export") }, emptyMap(), false)
     }

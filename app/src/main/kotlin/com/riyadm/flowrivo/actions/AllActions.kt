@@ -13,10 +13,13 @@ import kotlinx.coroutines.withContext
 
 object AllActions {
     val registry: ActionRegistry by lazy {
-        MapRegistry(CoreActions.all + AlertActions.all + InputActions.all + AppActions.all + ScreenActions.all + AudioActions.all + MediaActions.all + DisplayActions.all + NetActions.all + PhoneActions.all +
-            CalendarActions.all + LocationActions.all + FileActions.all + ImageActions.all + ControlActions.all + SystemActions.all + SettingsActions.all + CodeActions.all + DriveActions.all + AiActions.all + CryptoActions.all + FlowrivoActions.all)
+        MapRegistry((CoreActions.all + AlertActions.all + InputActions.all + AppActions.all + ScreenActions.all + AudioActions.all + MediaActions.all + DisplayActions.all + NetActions.all + PhoneActions.all +
+            CalendarActions.all + LocationActions.all + FileActions.all + ImageActions.all + ControlActions.all + SystemActions.all + SettingsActions.all + CodeActions.all + DriveActions.all + AiActions.all + CryptoActions.all + FlowrivoActions.all).map(::onNewEnough))
     }
+    /** An action made for a newer Android says so instead of reaching for something that isn't there. */
+    private fun onNewEnough(d: ActionDef) = if (d.spec.minSdk <= Build.VERSION.SDK_INT) d else ActionDef(d.spec) { fail(tooOld(d.spec.minSdk)) }
 }
+internal fun tooOld(sdk: Int) = "Needs Android ${if (sdk == 32) "12L" else if (sdk < 32) "${sdk - 19}" else "${sdk - 20}"} or newer"
 
 internal val StepScope.hub: Hub get() = host as Hub
 internal val StepScope.ctx: Context get() = (host as Hub).app

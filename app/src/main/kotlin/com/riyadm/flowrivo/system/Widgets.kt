@@ -31,7 +31,6 @@ import com.riyadm.flowrivo.ui.MainActivity
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.util.concurrent.Flow
-import java.util.concurrent.SubmissionPublisher
 
 private val DEF = stringPreferencesKey("screen"); private val VARS = stringPreferencesKey("vars"); private val TICK = stringPreferencesKey("tick")
 private val ELEMENT = ActionParameters.Key<String>("element"); private val SCREEN = ActionParameters.Key<String>("screen"); private val VALUE = ActionParameters.Key<String>("value"); private val EVENT = ActionParameters.Key<String>("event")
@@ -89,15 +88,35 @@ class WidgetPinned : BroadcastReceiver() { override fun onReceive(c: Context, i:
 /** Switches and sliders in Android's Device controls. */
 object DeviceControls {
     data class Def(val id: String, val type: String, val title: String, val subtitle: String, val icon: String, val command: String, val on: Boolean, val min: Float, val max: Float, val value: Float, val step: Float, val locked: Boolean)
-    val pubs = java.util.concurrent.CopyOnWriteArrayList<SubmissionPublisher<Control>>()
+    val feeds = java.util.concurrent.CopyOnWriteArrayList<ControlFeed>()
     private fun sp(h: Hub) = h.app.getSharedPreferences("controls", 0)
-    fun set(h: Hub, d: Def?, id: String) { val e = sp(h).edit(); if (d == null) e.remove(id) else e.putString(id, JSONObject().put("t", d.type).put("n", d.title).put("s", d.subtitle).put("i", d.icon).put("c", d.command).put("o", d.on).put("a", d.min.toDouble()).put("b", d.max.toDouble()).put("v", d.value.toDouble()).put("p", d.step.toDouble()).put("l", d.locked).toString()); e.apply(); if (d != null && Build.VERSION.SDK_INT >= 30) pubs.forEach { it.offer(ControlsHost.build(h.app, d), null) } }
+    fun set(h: Hub, d: Def?, id: String) { val e = sp(h).edit(); if (d == null) e.remove(id) else e.putString(id, JSONObject().put("t", d.type).put("n", d.title).put("s", d.subtitle).put("i", d.icon).put("c", d.command).put("o", d.on).put("a", d.min.toDouble()).put("b", d.max.toDouble()).put("v", d.value.toDouble()).put("p", d.step.toDouble()).put("l", d.locked).toString()); e.apply(); if (d != null && Build.VERSION.SDK_INT >= 30) feeds.forEach { f -> if (id in f.ids) f.send(ControlsHost.build(h.app, d)) } }
     fun all(h: Hub): List<Def> = sp(h).all.mapNotNull { (k, v) -> runCatching { JSONObject(v as String).let { Def(k, it.getString("t"), it.getString("n"), it.getString("s"), it.getString("i"), it.getString("c"), it.getBoolean("o"), it.getDouble("a").toFloat(), it.getDouble("b").toFloat(), it.getDouble("v").toFloat(), it.getDouble("p").toFloat(), it.getBoolean("l")) } }.getOrNull() }
+}
+/** Hands controls to the system one at a time, as it asks for them. Java's own class for this only came with Android 13. */
+@androidx.annotation.RequiresApi(30)
+class ControlFeed(val ids: List<String>, private val begin: (ControlFeed) -> Unit, private val end: (ControlFeed) -> Unit = {}) : Flow.Publisher<Control>, Flow.Subscription {
+    private val todo = ArrayDeque<Control>(); private var to: Flow.Subscriber<in Control>? = null; private var asked = 0L; private var closed = false; private var busy = false
+    override fun subscribe(s: Flow.Subscriber<in Control>) { synchronized(this) { to = s }; s.onSubscribe(this); begin(this) }
+    override fun request(n: Long) { synchronized(this) { asked = if (asked + n < 0) Long.MAX_VALUE else asked + n }; pump() }
+    override fun cancel() { synchronized(this) { to = null; todo.clear() }; end(this) }
+    fun send(c: Control) { synchronized(this) { if (to == null || closed) return; todo.addLast(c) }; pump() }
+    fun close() { synchronized(this) { closed = true }; pump() }
+    private fun pump() {
+        while (true) {
+            val (s, c) = synchronized(this) {
+                val s = to; if (busy || s == null) return
+                if (todo.isNotEmpty() && asked > 0) { asked--; busy = true; s to todo.removeFirst() } else if (closed && todo.isEmpty()) { to = null; s to null } else return
+            }
+            if (c == null) { s.onComplete(); end(this); return }
+            try { s.onNext(c) } finally { synchronized(this) { busy = false } }
+        }
+    }
 }
 @androidx.annotation.RequiresApi(30)
 class ControlsHost : ControlsProviderService() {
-    override fun createPublisherForAllAvailable(): Flow.Publisher<Control> { val p = SubmissionPublisher<Control>(); Hub.orNull?.let { h -> h.scope.launch { delay(100); DeviceControls.all(h).forEach { d -> p.submit(Control.StatelessBuilder(d.id, open(this@ControlsHost)).setTitle(d.title).setSubtitle(d.subtitle).setCustomIcon(IconArt.icon(this@ControlsHost, d.icon)).build()) }; p.close() } }; return p }
-    override fun createPublisherFor(ids: MutableList<String>): Flow.Publisher<Control> { val p = SubmissionPublisher<Control>(); DeviceControls.pubs.add(p); Hub.orNull?.let { h -> h.scope.launch { delay(100); DeviceControls.all(h).filter { it.id in ids }.forEach { p.submit(build(this@ControlsHost, it)) }; do delay(30_000) while (p.hasSubscribers()); DeviceControls.pubs.remove(p); p.close() } }; return p }
+    override fun createPublisherForAllAvailable(): Flow.Publisher<Control> = ControlFeed(emptyList(), { p -> Hub.orNull?.let { h -> DeviceControls.all(h).forEach { d -> p.send(Control.StatelessBuilder(d.id, open(this)).setTitle(d.title).setSubtitle(d.subtitle).setCustomIcon(IconArt.icon(this, d.icon)).build()) } }; p.close() })
+    override fun createPublisherFor(ids: MutableList<String>): Flow.Publisher<Control> = ControlFeed(ids.toList(), { p -> DeviceControls.feeds += p; Hub.orNull?.let { h -> DeviceControls.all(h).filter { it.id in ids }.forEach { p.send(build(this, it)) } } }, { p -> DeviceControls.feeds -= p })
     override fun performControlAction(id: String, a: ControlAction, done: java.util.function.Consumer<Int>) {
         val h = Hub.orNull ?: return done.accept(ControlAction.RESPONSE_FAIL); val d = DeviceControls.all(h).firstOrNull { it.id == id } ?: return done.accept(ControlAction.RESPONSE_FAIL); done.accept(ControlAction.RESPONSE_OK)
         val (n, v) = when (a) { is BooleanAction -> d.copy(on = a.newState) to "${a.newState}"; is FloatAction -> d.copy(value = a.newValue) to Maths.format(a.newValue.toDouble()); else -> d to "tap" }; DeviceControls.set(h, n, id); h.signals.controls.tryEmit(mapOf("control_id" to id, "control_value" to v)); if (d.command.isNotBlank()) h.signals.commands.tryEmit("${d.command}=:=$v" to "Device control")

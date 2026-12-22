@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -109,10 +111,13 @@ private const val APK = "application/vnd.android.package-archive"
 @Composable private fun Finished(hub: Hub, d: Exporter.State.Done, say: (String) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); fun uri(): Uri = Files.uri(c, d.file)
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(APK)) { u -> if (u != null) scope.launch { runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(u)!!.use { o -> d.file.inputStream().use { it.copyTo(o) } } } }.onSuccess { say("Saved") }.onFailure { say("The file couldn't be saved. ${it.message.orEmpty()}") } } }
-    fun go(i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { say("No app on this phone can do that") } }
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    fun go(i: () -> Intent) { runCatching { c.startActivity(i().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { say(if (it is StepFailure) it.message.orEmpty() else "No app on this phone can do that") } }
+    val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }; var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }; val more = with(androidx.compose.ui.platform.LocalDensity.current) { 140.dp.toPx() }
+    // Past the card itself, so its buttons clear Android's own bar at the bottom.
+    LaunchedEffect(d) { kotlinx.coroutines.delay(150); here.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + more)) }
+    Column(Modifier.bringIntoViewRequester(here).onSizeChanged { size = it }.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.onPrimaryContainer); Column { Text("${d.setup.name} ${d.setup.versionName} is ready", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer); Text("%.1f MB".format(d.file.length() / 1e6), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer) } }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ go(Intent(Intent.ACTION_VIEW).setDataAndType(uri(), APK)) }) { Text("Install") }; FilledTonalButton({ go(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(APK).putExtra(Intent.EXTRA_STREAM, uri()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), d.setup.name)) }) { Text("Share") }; FilledTonalButton({ save.launch(d.file.name) }) { Text("Save") } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ go { Intent(Intent.ACTION_VIEW).setDataAndType(uri(), APK) } }) { Text("Install") }; FilledTonalButton({ go { Intent.createChooser(Intent(Intent.ACTION_SEND).setType(APK).putExtra(Intent.EXTRA_STREAM, uri()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), d.setup.name) } }) { Text("Share") }; FilledTonalButton({ save.launch(d.file.name) }) { Text("Save") } }
     }
 }
 

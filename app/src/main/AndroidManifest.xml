@@ -94,7 +94,7 @@
     <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <application android:name=".FlowrivoApp" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Flowrivo"
+    <application android:banner="@mipmap/ic_launcher" android:name=".FlowrivoApp" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Flowrivo"
         android:allowBackup="true" android:dataExtractionRules="@xml/backup_rules" android:fullBackupContent="@xml/backup_old" android:networkSecurityConfig="@xml/net" android:requestLegacyExternalStorage="true"
         android:supportsRtl="true" android:enableOnBackInvokedCallback="true" android:largeHeap="true" tools:targetApi="36">
 

@@ -121,7 +121,8 @@ class Access : AccessibilityService() {
     }
     /** The app in use first, then other apps, then the status bar and the like. */
     fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.sortedBy { w -> (if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 2) + if (w.isActive || w.isFocused) 0 else 1 }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
-    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val q = ArrayDeque(roots()); while (q.isNotEmpty()) { val n = q.removeFirst(); yield(n); for (i in 0 until n.childCount) n.getChild(i)?.let { q.addLast(it) } } }
+    /** Top to bottom, one window after the other, the way a person would read it. */
+    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
 
     companion object {
         @Volatile var service: Access? = null; private set
@@ -251,7 +252,7 @@ class AssistantRecognizer : android.speech.RecognitionService() { override fun o
 private class Session(c: Context) : VoiceInteractionSession(c) {
     private val app = c
     override fun onCreate() { super.onCreate(); setUiEnabled(false) }
-    override fun onHandleAssist(s: AssistState) {
+    @androidx.annotation.RequiresApi(29) override fun onHandleAssist(s: AssistState) {
         val out = ArrayList<String>(); val st = s.assistStructure
         fun walk(n: android.app.assist.AssistStructure.ViewNode) { n.text?.let { if (it.isNotBlank()) out += it.toString() }; for (i in 0 until n.childCount) walk(n.getChildAt(i)) }
         st?.let { for (i in 0 until it.windowNodeCount) walk(it.getWindowNodeAt(i).rootViewNode) }

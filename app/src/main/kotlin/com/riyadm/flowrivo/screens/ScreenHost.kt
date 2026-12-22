@@ -1,5 +1,6 @@
 package com.riyadm.flowrivo.screens
 
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -73,11 +74,13 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
 }
 
 /** Lifecycle pieces that Compose expects from an activity, for windows that don't have one. */
-class WindowOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+/** Everything Compose expects an activity to provide, for windows that have none. */
+class WindowOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner, androidx.activity.OnBackPressedDispatcherOwner {
     private val reg = LifecycleRegistry(this); private val saved = SavedStateRegistryController.create(this)
     override val lifecycle: Lifecycle get() = reg; override val savedStateRegistry get() = saved.savedStateRegistry; override val viewModelStore = ViewModelStore()
+    override val onBackPressedDispatcher = androidx.activity.OnBackPressedDispatcher()
     init { saved.performRestore(null); reg.currentState = Lifecycle.State.RESUMED }
-    fun attach(v: View) { v.setViewTreeLifecycleOwner(this); v.setViewTreeSavedStateRegistryOwner(this); v.setViewTreeViewModelStoreOwner(this) }
+    fun attach(v: View) { v.setViewTreeLifecycleOwner(this); v.setViewTreeSavedStateRegistryOwner(this); v.setViewTreeViewModelStoreOwner(this); v.setViewTreeOnBackPressedDispatcherOwner(this) }
     fun end() { reg.currentState = Lifecycle.State.DESTROYED; viewModelStore.clear() }
 }
 

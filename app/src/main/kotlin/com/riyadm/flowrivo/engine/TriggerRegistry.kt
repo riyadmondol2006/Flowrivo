@@ -8,7 +8,7 @@ class TriggerPack(private val cat: TriggerCategory) {
     val defs = ArrayList<TriggerDef>()
     private fun add(kind: TriggerKind, id: String, title: String, summary: String, codes: IntArray, needs: Set<Need>, minSdk: Int, keywords: String, note: String, form: Fields.() -> Unit, watch: TriggerScope.() -> Flow<Signal>) {
         val f = formOf(form)
-        defs += TriggerDef(TriggerSpec(id, title, cat, kind, summary, f.first, f.second, needs, codes.toList(), minSdk, keywords, note), { finish(watch()) })
+        defs += TriggerDef(TriggerSpec(id, title, cat, kind, summary, f.first, f.second, needs, codes.toList(), minSdk, keywords, note), { if (minSdk > android.os.Build.VERSION.SDK_INT) fail(com.riyadm.flowrivo.actions.tooOld(minSdk)); finish(watch()) })
     }
     fun state(id: String, title: String, summary: String, vararg codes: Int, needs: Set<Need> = emptySet(), minSdk: Int = 0, keywords: String = "", note: String = "", form: Fields.() -> Unit = {}, watch: TriggerScope.() -> Flow<Signal>) = add(TriggerKind.STATE, id, title, summary, codes, needs, minSdk, keywords, note, form, watch)
     fun event(id: String, title: String, summary: String, vararg codes: Int, needs: Set<Need> = emptySet(), minSdk: Int = 0, keywords: String = "", note: String = "", form: Fields.() -> Unit = {}, watch: TriggerScope.() -> Flow<Signal>) = add(TriggerKind.EVENT, id, title, summary, codes, needs, minSdk, keywords, note, form, watch)

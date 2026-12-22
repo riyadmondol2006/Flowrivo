@@ -77,10 +77,10 @@ fun setupMaps(c: Context) { Configuration.getInstance().apply { userAgentValue =
 private fun pinIcon(c: Context, col: Int) = BitmapDrawable(c.resources, IconArt.glyph("place", (44 * c.resources.displayMetrics.density).toInt(), col))
 
 @Composable fun OsmMap(modifier: Modifier, center: Pair<Double, Double>?, zoom: Double, cmd: String?, tap: (Pair<Double, Double>) -> Unit) {
-    val col = MaterialTheme.colorScheme.error.toArgb()
+    val col = MaterialTheme.colorScheme.error.toArgb(); val done = remember { object { var center: Pair<Double, Double>? = null; var cmd: String? = null } }
     AndroidView({ c -> setupMaps(c); MapView(c).apply { setTileSource(TileSourceFactory.MAPNIK); setMultiTouchControls(true); zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER); controller.setZoom(zoom); overlays.add(MapEventsOverlay(object : MapEventsReceiver { override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { tap(p.latitude to p.longitude); return true } override fun longPressHelper(p: GeoPoint) = false })); setOnTouchListener { v, e -> if (e.action == MotionEvent.ACTION_DOWN) v.parent.requestDisallowInterceptTouchEvent(true); false } } }, modifier.clipToBoundsCompat(), onRelease = { it.onDetach() }) { m ->
-        if (center != null && m.getTag(android.R.id.text1) != center) { m.setTag(android.R.id.text1, center); m.controller.setCenter(GeoPoint(center.first, center.second)) }
-        if (cmd != null && m.getTag(android.R.id.text2) != cmd) { m.setTag(android.R.id.text2, cmd); val q = cmd.split('|'); val at = Places.parse(q.getOrElse(1) { "" }); when (q[0]) { "to" -> at?.let { m.controller.animateTo(GeoPoint(it.first, it.second)) }; "zoom" -> m.controller.zoomTo(q[1].toDoubleOrNull() ?: 15.0); "pin" -> at?.let { m.overlays.add(Marker(m).apply { position = GeoPoint(it.first, it.second); title = q.getOrElse(2) { "" }; icon = pinIcon(m.context, col); setAnchor(.5f, 1f) }) }; "unpin" -> m.overlays.removeAll { it is Marker } }; m.invalidate() }
+        if (center != null && done.center != center) { done.center = center; m.controller.setCenter(GeoPoint(center.first, center.second)) }
+        if (cmd != null && done.cmd != cmd) { done.cmd = cmd; val q = cmd.split('|'); val at = Places.parse(q.getOrElse(1) { "" }); when (q[0]) { "to" -> at?.let { m.controller.animateTo(GeoPoint(it.first, it.second)) }; "zoom" -> m.controller.zoomTo(q[1].toDoubleOrNull() ?: 15.0); "pin" -> at?.let { m.overlays.add(Marker(m).apply { position = GeoPoint(it.first, it.second); title = q.getOrElse(2) { "" }; icon = pinIcon(m.context, col); setAnchor(.5f, 1f) }) }; "unpin" -> m.overlays.removeAll { it is Marker } }; m.invalidate() }
     }
 }
 private fun Modifier.clipToBoundsCompat() = this.clip(RoundedCornerShape(16.dp))

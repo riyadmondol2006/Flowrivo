@@ -1,2 +1,2 @@
 <!-- Private storage holds every flow and variable, so only backups may leave it. -->
-<paths><files-path name="backups" path="backups/" /><cache-path name="cache" path="." /><external-files-path name="ext" path="." /><external-cache-path name="extcache" path="." /><external-path name="shared" path="." /><root-path name="cards" path="/storage/" /></paths>
+<paths><files-path name="backups" path="backups/" /><files-path name="exports" path="exports/" /><cache-path name="cache" path="." /><external-files-path name="ext" path="." /><external-cache-path name="extcache" path="." /><external-path name="shared" path="." /><root-path name="cards" path="/storage/" /></paths>
