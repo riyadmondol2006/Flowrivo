@@ -39,6 +39,8 @@ data class RunRequest(
     /** Run only this step, for "try this step". */
     val onlyStep: String? = null,
     val startAt: String? = null,
+    /** This run is itself an error handler, so its own failure doesn't start another one. */
+    val handlesError: Boolean = false,
 )
 
 /** Pauses a run at breakpoints and lets the UI step through it. */
@@ -116,8 +118,6 @@ class StepScope internal constructor(
     fun fail(text: String, fix: Need? = null, code: Int = 1): Nothing = throw StepFailure(text, fix, code)
 }
 
-fun truthy(s: String) = when (s.trim().lowercase()) { "true", "on", "yes", "1" -> true; else -> (s.trim().toDoubleOrNull() ?: 0.0) != 0.0 }
-
 /** Keeps passwords, tokens and keys out of traces, and so out of the log, the browser and notifications. */
 object Redact {
     const val MASK = "••••"
@@ -132,9 +132,11 @@ object Redact {
     fun value(name: String, v: String) = if (v.isNotEmpty() && isSecret(name)) MASK else text(v.take(400))
 }
 
+fun truthy(s: String) = when (s.trim().lowercase()) { "true", "on", "yes", "1" -> true; else -> (s.trim().toDoubleOrNull() ?: 0.0) != 0.0 }
+
 class Run internal constructor(
     val id: Long, val request: RunRequest, val runner: TaskRunner, val depth: Int, val locals: MemoryVarStore,
-    internal val debugger: Debugger?, val root: Run?,
+    internal val debugger: Debugger?, val root: Run?, internal val globals: VarStore,
 ) {
     val task get() = request.task
     var result: String? = null
@@ -155,7 +157,12 @@ class TaskRunner(
 ) {
     private val ids = AtomicLong(System.currentTimeMillis())
     private val live = ConcurrentHashMap<Long, Pair<Run, Job>>()
-    private val queues = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+    private class Queue { val lock = kotlinx.coroutines.sync.Mutex(); val waiting = java.util.concurrent.atomic.AtomicInteger() }
+    private val queues = ConcurrentHashMap<String, Queue>()
+    /** Tasks let in by [Collision.SKIP_NEW] but perhaps not in [live] yet, so two triggers at once can't both get through. */
+    private val claimed = HashSet<String>()
+    /** The latest run of each [Collision.STOP_OLD] task. */
+    private val newest = ConcurrentHashMap<String, Long>()
 
     fun running(): List<Run> = live.values.map { it.first }.filter { it.depth == 0 }
     fun isRunning(taskId: String) = live.values.any { it.first.task.id == taskId }
@@ -165,26 +172,34 @@ class TaskRunner(
 
     suspend fun run(request: RunRequest, debugger: Debugger? = null): RunTrace {
         val task = request.task
-        if (request.onlyStep == null && !request.dryRun && isRunning(task.id)) when (task.collision) {
+        if (request.onlyStep != null || request.dryRun) return execute(request, debugger, null).first
+        return when (task.collision) {
+            Collision.PARALLEL -> execute(request, debugger, null).first
             Collision.SKIP_NEW -> {
-                val t = now()
-                return RunTrace(ids.incrementAndGet(), task.id, task.name, request.source, request.flowId, t, t, RunStatus.SKIPPED, request.inputs,
-                    message = "Already running").also(listener::onEnd)
+                if (!synchronized(claimed) { task.id !in claimed && !isRunning(task.id) && claimed.add(task.id) }) return skipped(request, "Already running")
+                fun release() = synchronized(claimed) { claimed.remove(task.id) }
+                try { execute(request, debugger, null) { release(); true }.first } finally { release() }
             }
-            Collision.STOP_OLD -> { val old = live.values.filter { it.first.task.id == task.id }; old.forEach { it.second.cancel(CancellationException("Replaced by a newer run")) }; old.forEach { it.second.join() } }
+            Collision.STOP_OLD -> {
+                val me = ids.incrementAndGet(); newest[task.id] = me
+                val old = live.values.filter { it.first.task.id == task.id }
+                old.forEach { it.second.cancel(CancellationException("Replaced by a newer run")) }; old.forEach { it.second.join() }
+                execute(request, debugger, null) { newest[task.id] == me }.first
+            }
             Collision.QUEUE -> {
-                val m = queues.getOrPut(task.id) { kotlinx.coroutines.sync.Mutex() }
-                m.lock()
-                try { return execute(request, debugger, null).first } finally { m.unlock() }
+                val q = queues.getOrPut(task.id) { Queue() }
+                if (q.waiting.incrementAndGet() > MAX_QUEUE) { q.waiting.decrementAndGet(); return skipped(request, "$MAX_QUEUE runs are already waiting") }
+                try { q.lock.lock() } finally { q.waiting.decrementAndGet() }
+                try { execute(request, debugger, null).first } finally { q.lock.unlock() }
             }
-            Collision.PARALLEL -> Unit
         }
-        return if (task.collision == Collision.QUEUE) {
-            val m = queues.getOrPut(task.id) { kotlinx.coroutines.sync.Mutex() }
-            m.lock()
-            try { execute(request, debugger, null).first } finally { m.unlock() }
-        } else execute(request, debugger, null).first
     }
+    private fun skipped(r: RunRequest, why: String): RunTrace {
+        val t = now()
+        return RunTrace(ids.incrementAndGet(), r.task.id, r.task.name, r.source, r.flowId, t, t, RunStatus.SKIPPED, r.inputs, message = why).also { tell { onEnd(it) } }
+    }
+    /** A listener that fails, say because the disk is full, mustn't take the run down with it. */
+    private inline fun tell(f: RunListener.() -> Unit) { runCatching { listener.f() } }
 
     /** Runs a child task inside [parent]; its steps show up in the parent's trace. */
     suspend fun runChild(parent: Run, request: RunRequest, passLocals: Map<String, String> = emptyMap()): Pair<RunTrace, MemoryVarStore> {
@@ -195,9 +210,9 @@ class TaskRunner(
 
     private class Outcome(val status: RunStatus, val message: String)
 
-    private suspend fun execute(request: RunRequest, debugger: Debugger?, parent: Run?): Pair<RunTrace, Run> = supervisorScope {
+    private suspend fun execute(request: RunRequest, debugger: Debugger?, parent: Run?, wanted: () -> Boolean = { true }): Pair<RunTrace, Run> = supervisorScope {
         val locals = MemoryVarStore(request.task.params.filter { it.default.isNotEmpty() }.associate { cleanName(it.name) to it.default } + request.inputs.mapKeys { cleanName(it.key) })
-        val run = Run(ids.incrementAndGet(), request, this@TaskRunner, (parent?.depth ?: -1) + 1, locals, debugger, parent?.top)
+        val run = Run(ids.incrementAndGet(), request, this@TaskRunner, (parent?.depth ?: -1) + 1, locals, debugger, parent?.top, parent?.globals ?: if (request.dryRun) privateCopy(globals) else globals)
         val started = now()
         var trace = RunTrace(run.id, request.task.id, request.task.name, request.source, request.flowId, started, inputs = request.inputs, dryRun = request.dryRun)
         // Every ordinary ending is a value; only real cancellation crosses the coroutine boundary as an exception.
@@ -209,10 +224,16 @@ class TaskRunner(
                 if (e.error != null) Outcome(RunStatus.FAILED, e.error) else Outcome(RunStatus.DONE, "")
             } catch (e: StepFailure) {
                 Outcome(RunStatus.FAILED, e.message.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Anything that got past here would leave the run listed as running for good.
+                Outcome(RunStatus.FAILED, explain(e))
             }
         }
         live[run.id] = run to job
-        if (parent == null) listener.onStart(trace)
+        if (!wanted()) job.cancel(CancellationException("Replaced by a newer run"))
+        if (parent == null) tell { onStart(trace) }
         var status: RunStatus
         var msg: String
         try {
@@ -225,9 +246,9 @@ class TaskRunner(
             live.remove(run.id)
         }
         trace = finish(run, trace, status, msg, parent)
-        if (status == RunStatus.FAILED && parent == null && request.task.errorTaskId != null) {
+        if (status == RunStatus.FAILED && parent == null && !request.handlesError && request.task.errorTaskId != null) {
             workspace().task(request.task.errorTaskId)?.let { handler ->
-                if (handler.id != request.task.id) execute(RunRequest(handler, mapOf("errtask" to request.task.name, "errmsg" to msg, "errstep" to (trace.steps.lastOrNull { it.status == StepStatus.FAILED }?.title ?: "")), "Error in ${request.task.name}"), null, null)
+                if (handler.id != request.task.id) execute(RunRequest(handler, mapOf("errtask" to request.task.name, "errmsg" to msg, "errstep" to (trace.steps.lastOrNull { it.status == StepStatus.FAILED }?.title ?: "")), "Error in ${request.task.name}", dryRun = request.dryRun, handlesError = true), null, null)
             }
         }
         trace to run
@@ -235,7 +256,7 @@ class TaskRunner(
 
     private fun finish(run: Run, trace: RunTrace, status: RunStatus, msg: String, parent: Run?): RunTrace {
         val done = trace.copy(endedAt = now(), status = status, message = msg, steps = synchronized(run.steps) { run.steps.toList() }, result = run.result)
-        if (parent == null) listener.onEnd(done)
+        if (parent == null) tell { onEnd(done) }
         return done
     }
 
@@ -246,10 +267,11 @@ class TaskRunner(
     private suspend fun loop(run: Run) {
         val steps = run.task.steps
         val blocks = Blocks.of(steps)
-        val vars = ScopedVars(run.locals, globals, builtin)
+        val vars = ScopedVars(run.locals, run.globals, builtin)
         val expander = Expander(vars)
         val loops = ArrayDeque<Loop>()
-        val taken = HashMap<Int, Boolean>()
+        // An Otherwise counts only when something jumped to it. Reaching one from above means the branch before it ran.
+        var jumped = -1
         var pc = run.request.startAt?.let { id -> steps.indexOfFirst { it.id == id }.coerceAtLeast(0) } ?: 0
         run.request.onlyStep?.let { id ->
             val i = steps.indexOfFirst { it.id == id }
@@ -265,23 +287,28 @@ class TaskRunner(
             run.debugger?.checkpoint(run.id, pc, s) { run.locals.snapshot() }
             val kind = Blocks.kind(s)
             val pass = if (kind == Blocks.IF || kind == Blocks.ELSE) true else condition(s, expander)
-            if (!pass) { record(run, s, pc, StepStatus.SKIPPED, now(), 0, message = "Condition wasn't met"); pc++; continue }
+            if (!pass) {
+                record(run, s, pc, StepStatus.SKIPPED, now(), 0, message = "Condition wasn't met")
+                if (kind == Blocks.END_FOR) loops.lastOrNull { it.start == blocks.head[pc] }?.let { l -> while (loops.removeLast() !== l) Unit }
+                pc = (if (kind == Blocks.FOR) blocks.end[pc] ?: pc else pc) + 1
+                continue
+            }
             when (kind) {
                 Blocks.IF -> {
                     val ok = condition(s, expander)
-                    taken[pc] = ok
                     record(run, s, pc, StepStatus.OK, now(), 0, message = if (ok) "True" else "False")
                     pc = if (ok) pc + 1 else blocks.nextBranch[pc] ?: throw StepFailure("This If has no End If")
+                    if (!ok) jumped = pc
                 }
                 Blocks.ELSE -> {
-                    // Reached by falling out of the branch above, or by jumping here because it was false.
                     val head = blocks.head[pc] ?: throw StepFailure("This Else has no If above it")
-                    if (taken[head] == true) pc = blocks.end[head]!!
+                    val end = blocks.end[head] ?: throw StepFailure("This If has no End If")
+                    if (jumped != pc) pc = end
                     else {
                         val ok = condition(s, expander)
-                        taken[head] = ok
                         record(run, s, pc, StepStatus.OK, now(), 0, message = if (ok) "True" else "False")
-                        pc = if (ok) pc + 1 else blocks.nextBranch[pc] ?: blocks.end[head]!!
+                        pc = if (ok) pc + 1 else blocks.nextBranch[pc] ?: end
+                        if (!ok) jumped = pc
                     }
                 }
                 Blocks.END_IF -> pc++
@@ -303,17 +330,18 @@ class TaskRunner(
                 }
                 Blocks.BREAK, Blocks.CONTINUE -> {
                     val l = loops.lastOrNull() ?: throw StepFailure("${if (kind == Blocks.BREAK) "Leave loop" else "Next item"} only works inside For")
-                    val end = blocks.end[l.start]!!
+                    val end = blocks.end[l.start] ?: throw StepFailure("This For has no End For")
                     if (kind == Blocks.BREAK) { loops.removeLast(); pc = end + 1 } else pc = end
                 }
                 Blocks.GOTO -> {
                     record(run, s, pc, StepStatus.OK, now(), 0)
-                    pc = Blocks.target(steps, pc, s, expander, loops.lastOrNull()?.start, blocks)
+                    pc = Blocks.target(steps, pc, s, expander, loops.lastOrNull()?.start, blocks); jumped = pc
                     while (loops.isNotEmpty() && (pc <= loops.last().start || pc > blocks.end[loops.last().start]!!)) loops.removeLast()
                 }
                 Blocks.STOP -> {
                     val other = expander.expand(s.args["task"].orEmpty())
-                    if (other.isNotBlank()) { val n = stopTask(other); record(run, s, pc, StepStatus.OK, now(), 0, message = "Stopped $n"); pc++ }
+                    if (other.isNotBlank() && run.request.dryRun) { record(run, s, pc, StepStatus.DRY, now(), 0, args = mapOf("task" to other)); pc++ }
+                    else if (other.isNotBlank()) { val n = stopTask(other); record(run, s, pc, StepStatus.OK, now(), 0, message = "Stopped $n"); pc++ }
                     else {
                         val err = truthy(expander.expand(s.args["error"].orEmpty()))
                         record(run, s, pc, StepStatus.STOPPED, now(), 0)
@@ -344,6 +372,7 @@ class TaskRunner(
             val scope = StepScope(def.spec, step.args, vars, run, host)
             val t0 = now()
             var pending: StepTrace? = null
+            var code = 1
             try {
                 if (run.request.dryRun && !def.spec.pure) {
                     def.spec.fields.forEach { scope.str(it.key) }
@@ -355,17 +384,15 @@ class TaskRunner(
                 record(run, step, index, StepStatus.OK, t0, now() - t0, scope, attempt = attempt, title = def.spec.title)
                 return
             } catch (e: CancellationException) {
-                if (e !is TimeoutCancellationException) throw e
-                pending = failure(run, step, index, t0, scope, "Timed out", null, attempt, def.spec.title)
+                // Only this run's own cancellation ends it. Something the action was waiting for may be cancelled too.
+                currentCoroutineContext().ensureActive()
+                pending = failure(run, step, index, t0, scope, if (e is TimeoutCancellationException) "Timed out" else "It was interrupted before it finished", null, attempt, def.spec.title)
             } catch (e: StepFailure) {
-                pending = failure(run, step, index, t0, scope, e.message.orEmpty(), e.fix, attempt, def.spec.title)
-                vars.set("err", e.code.toString())
-            } catch (e: Exception) {
+                pending = failure(run, step, index, t0, scope, e.message.orEmpty(), e.fix, attempt, def.spec.title); code = e.code
+            } catch (e: Throwable) {
                 pending = failure(run, step, index, t0, scope, explain(e), null, attempt, def.spec.title)
-            } catch (e: LinkageError) {
-                pending = failure(run, step, index, t0, scope, "Not supported on this Android version", null, attempt, def.spec.title)
             }
-            if (vars.get("err") == null) vars.set("err", "1")
+            vars.set("err", code.toString())
             vars.set("errmsg", pending.message)
             val policy = step.onError
             when (policy.mode) {
@@ -396,17 +423,25 @@ class TaskRunner(
         val t = StepTrace(index, s.id, s.type, title, status, at, ms, run.depth, run.task.name, a, c, Redact.text(message.take(2000)), need, attempt)
         val sink = run.top.steps
         synchronized(sink) { if (sink.size >= maxTraceSteps) sink.removeAt(0); sink.add(t) }
-        listener.onStep(run.top.id, t)
+        tell { onStep(run.top.id, t) }
         return t
     }
 
-    private fun explain(e: Exception): String = when (e) {
+    private fun explain(e: Throwable): String = when (e) {
         is SecurityException -> "Android refused: ${e.message ?: "permission missing"}"
+        is LinkageError -> "Not supported on this Android version"
+        is OutOfMemoryError -> "There wasn't enough memory for this"
+        is StackOverflowError -> "This is nested too deeply to work out"
         else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
     }
 
     companion object {
         const val CUSTOM_PREFIX = "my."
+        private const val MAX_QUEUE = 100
+        /** What a dry run writes to, so that trying a task out never changes a real variable or sets off a flow. */
+        private fun privateCopy(from: VarStore) = MemoryVarStore().also { to ->
+            from.names().forEach { n -> if (n.endsWith("()")) n.dropLast(2).let { l -> from.array(l).forEach { (i, v) -> to.set("$l$i", v) } } else to.set(n, from.get(n)) }
+        }
         fun customAction(ws: Workspace, type: String): ActionDef? {
             if (!type.startsWith(CUSTOM_PREFIX)) return null
             val t = ws.task(type.removePrefix(CUSTOM_PREFIX)) ?: return null
@@ -476,6 +511,7 @@ class Blocks private constructor(val head: Map<Int, Int>, val end: Map<Int, Int>
 
 /** `a,b,c`, `1:10`, `10:1:-2`, `%list()` or JSON arrays, for For-each. */
 object Items {
+    private const val MAX = 100_000
     private val RANGE = Regex("(-?\\d+):(-?\\d+)(?::(-?\\d+))?")
     fun parse(raw: String, vars: VarStore, x: Expander): List<String> {
         Regex("%([A-Za-z][A-Za-z0-9_]*)\\(:?\\)").matchEntire(raw.trim())?.let { m ->
@@ -488,10 +524,12 @@ object Items {
         val parts = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         return parts.flatMap { p ->
             val m = RANGE.matchEntire(p) ?: return@flatMap listOf(p)
-            val a = m.groupValues[1].toInt(); val b = m.groupValues[2].toInt()
-            val step = m.groupValues[3].toIntOrNull() ?: if (a <= b) 1 else -1
-            if (step == 0) throw StepFailure("A range can't step by 0")
-            generateSequence(a) { it + step }.takeWhile { if (step > 0) it <= b else it >= b }.take(100_000).map { it.toString() }.toList()
+            val a = m.groupValues[1].toIntOrNull()?.toLong(); val b = m.groupValues[2].toIntOrNull()?.toLong()
+            if (a == null || b == null) throw StepFailure("The range $p is too large")
+            val step = m.groupValues[3].ifEmpty { null }?.let { it.toIntOrNull()?.toLong() ?: throw StepFailure("The range $p is too large") } ?: if (a <= b) 1L else -1L
+            if (step == 0L) throw StepFailure("A range can't step by 0")
+            if ((b - a) / step >= MAX) throw StepFailure("The range $p has more than $MAX steps")
+            generateSequence(a) { it + step }.takeWhile { if (step > 0) it <= b else it >= b }.map { it.toString() }.toList()
         }
     }
 }
