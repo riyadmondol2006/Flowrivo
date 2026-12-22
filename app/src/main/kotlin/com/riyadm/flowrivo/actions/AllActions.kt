@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 object AllActions {
     val registry: ActionRegistry by lazy {
         MapRegistry(CoreActions.all + AlertActions.all + InputActions.all + AppActions.all + ScreenActions.all + AudioActions.all + MediaActions.all + DisplayActions.all + NetActions.all + PhoneActions.all +
-            CalendarActions.all + LocationActions.all + FileActions.all + ImageActions.all + ControlActions.all + SystemActions.all + SettingsActions.all + CodeActions.all + AiActions.all + CryptoActions.all + FlowrivoActions.all)
+            CalendarActions.all + LocationActions.all + FileActions.all + ImageActions.all + ControlActions.all + SystemActions.all + SettingsActions.all + CodeActions.all + DriveActions.all + AiActions.all + CryptoActions.all + FlowrivoActions.all)
     }
 }
 

@@ -49,7 +49,7 @@ object CoreActions {
             long("value", "Value", legacy = 0)
             switch("stop", "End the task here", true, legacy = 1)
         }, run = noop)
-        action("flow.anchor", "Section", "A heading that keeps long tasks readable, and a target for Go to", 300, pure = true, keywords = "anchor label comment note group", run = noop)
+        action("flow.anchor", "Section", "A heading that keeps long tasks readable, and a target for Go to", 300, 46, pure = true, keywords = "anchor label comment note group", run = noop)
         action("flow.wait", "Wait", "Pause before the next step", 30, pure = true, keywords = "delay sleep pause", form = {
             number("ms", "Milliseconds", 0, legacy = 0, advanced = true); number("s", "Seconds", 1, legacy = 1); number("m", "Minutes", 0, legacy = 2)
             number("h", "Hours", 0, legacy = 3, advanced = true); number("d", "Days", 0, legacy = 4, advanced = true)
@@ -58,7 +58,7 @@ object CoreActions {
             if (ms > 0) delay(ms.toLong())
         }
         action("flow.wait_until", "Wait until", "Pause until something becomes true", 35, pure = true, keywords = "poll", form = {
-            text("test", "Until", "", false, "For example %WIFI = on. Leave empty to use this step's condition")
+            text("test", "Until", "", false, "For example %WIFI = on")
             number("ms", "Check every (milliseconds)", 0, legacy = 0, advanced = true); number("s", "Check every (seconds)", 1, legacy = 1)
             number("m", "Check every (minutes)", 0, legacy = 2, advanced = true); number("h", "Check every (hours)", 0, legacy = 3, advanced = true); number("d", "Check every (days)", 0, legacy = 4, advanced = true)
             number("timeout", "Give up after", 0, unit = "s", hint = "0 waits forever")
@@ -74,10 +74,8 @@ object CoreActions {
         }
         action("flow.run_task", "Run task", "Run another task and wait for it to finish", 130, pure = true, keywords = "perform call sub", form = {
             task("task", "Task", legacy = 0)
-            number("priority", "Priority", null, 0, 50, legacy = 1, advanced = true)
             long("par1", "First value (%par1)", legacy = 2); long("par2", "Second value (%par2)", legacy = 3)
             variable("result", "Save returned value in", legacy = 4)
-            switch("stop", "End this task afterwards", legacy = 5, advanced = true)
             switch("pass", "Share this task's variables", legacy = 6, advanced = true)
             text("only", "Share only these", legacy = 7, advanced = true, hint = "name,other*", showIf = "pass" to setOf("true"))
             switch("clear", "Clear the result variable first", legacy = 8, advanced = true)
@@ -148,7 +146,7 @@ object CoreActions {
             val names = parts(raw("names"), str("split")).filter { it.isNotBlank() }
             val vals = raw("values").ifEmpty { null }?.let { parts(it, str("vsplit")) }
             names.forEachIndexed { i, n ->
-                val (name, inline) = if (vals == null && '=' in n) n.substringBefore('=') to n.substringAfter('=') else n to vals?.getOrNull(i)
+                val eq = str("vsplit").takeIf { it.isNotBlank() && !VAR_NAME.matches(it) } ?: "="; val (name, inline) = if (vals == null && eq in n) n.substringBefore(eq) to n.substringAfter(eq) else n to vals?.getOrNull(i)
                 val key = cleanName(expand(name))
                 if (bool("keep") && vars.get(key) != null) return@forEachIndexed
                 val v = expand(inline.orEmpty())
@@ -212,17 +210,20 @@ object CoreActions {
         action("var.match", "Match pattern", "Pull pieces out of text with a pattern or regex", 396, pure = true, keywords = "extract regex", form = {
             choice("type", "Using", "simple" to "Simple pattern", "regex" to "Regex", legacy = 1); long("text", "Text", required = true, legacy = 2)
             text("regex", "Regex", hint = "(?<name>\\w+)", legacy = 3, showIf = "type" to setOf("regex")); text("pattern", "Pattern", hint = "Hello \$name, you are \$age", legacy = 4, showIf = "type" to setOf("simple"))
-            out("mt_match", "Whole matches", true); out("mt_group", "Captured groups", true)
+            out("mt_match_found", "true when something matched"); out("mt_match", "Whole matches", true); out("mt_group", "Captured groups", true)
         }) {
             val rx = if (choice("type") == "regex") Regex(req("regex")) else simplePattern(req("pattern"))
             val text = str("text"); val all = rx.findAll(text).toList()
-            setList("mt_match", all.map { it.value }); setList("mt_group", all.flatMap { it.groupValues.drop(1) })
+            set("mt_match_found", all.isNotEmpty()); setList("mt_match", all.map { it.value }); setList("mt_group", all.flatMap { it.groupValues.drop(1) })
             Regex("\\(\\?<([A-Za-z][A-Za-z0-9]*)>").findAll(rx.pattern).map { it.groupValues[1] }.forEach { g -> all.mapNotNull { it.groups[g]?.value }.let { l -> set(g, l.firstOrNull()); if (l.size > 1) setList(g, l) } }
             log(if (all.isEmpty()) "No match" else "${all.size} matches")
         }
         action("var.convert", "Convert", "Change units, case, encodings and more", 596, pure = true, keywords = "upper lower base64 hash url hex", form = {
-            variable("name", "Variable", required = true, legacy = 0); choice("how", "Convert", *CASE.toTypedArray(), default = "upper", legacy = 1); variable(legacy = 2)
-        }) { val n = cleanName(req("name")); set(opt("var") ?: n, convert(vars.get(n) ?: fail("%$n isn't set"), choice("how"))) }
+            variable("name", "Variable", required = true, legacy = 0); choice("how", "Convert", *CASE.toTypedArray(), default = "upper", legacy = 1); variable(legacy = 2); switch("urlsafe", "Base64 for web addresses", legacy = 3, advanced = true)
+        }) {
+            val n = cleanName(req("name")); val how = choice("how"); val t = vars.get(n) ?: fail("%$n isn't set"); val web = bool("urlsafe") && how.startsWith("b64")
+            set(opt("var") ?: n, if (web && how == "b64_decode") convert(t.replace('-', '+').replace('_', '/'), how) else convert(t, how).let { if (web) it.replace('+', '-').replace('/', '_') else it })
+        }
         action("var.map", "Scale number", "Map a number from one range to another", 399, pure = true, keywords = "range map", form = {
             text("in", "Number", required = true, legacy = 1); text("a", "From lowest", "0", legacy = 2); text("b", "From highest", "100", legacy = 3); text("c", "To lowest", "0", legacy = 4); text("d", "To highest", "255", legacy = 5)
             switch("invert", "Flip direction", legacy = 6, advanced = true); switch("clamp", "Keep inside the range", true, legacy = 7); slider("digits", "Decimal places", 3, 0, 10, legacy = 8, advanced = true); variable("var", "Save in", "mapped", legacy = 9)
@@ -247,19 +248,19 @@ object CoreActions {
         action("list.clear", "Clear list", "Empty a list", 357, pure = true, keywords = "array", form = { variable("name", "List", required = true, legacy = 0) }) { setList(cleanName(req("name")).removeSuffix("()"), null) }
         action("list.process", "Sort or tidy list", "Sort, shuffle, reverse or remove duplicates", 369, pure = true, keywords = "array sort shuffle unique", form = {
             variable("name", "List", required = true, legacy = 0)
-            choice("how", "Do", "reverse" to "Reverse", "sort_case" to "Sort, capitals first", "sort" to "Sort A to Z", "sort_len" to "Sort shortest first", "sort_long" to "Sort longest first", "sort_num_int" to "Sort by whole number", "sort_num" to "Sort by number", "shuffle" to "Shuffle", "squash" to "Remove blanks", "unique" to "Remove duplicates", default = "sort", legacy = 1)
+            choice("how", "Do", "reverse" to "Reverse", "sort_case" to "Sort, capitals first", "sort" to "Sort A to Z", "sort_len" to "Sort shortest first", "sort_long" to "Sort longest first", "sort_num_int" to "Sort by whole number", "sort_num" to "Sort by number", "shuffle" to "Shuffle", "squash" to "Remove blanks", "unique" to "Remove duplicates", "left" to "Move the first item to the end", "right" to "Move the last item to the front", default = "sort", legacy = 1)
         }) {
             val n = cleanName(req("name")).removeSuffix("()"); val l = vars.array(n).values.toList()
             setList(n, when (choice("how")) {
                 "reverse" -> l.reversed(); "sort_case" -> l.sorted(); "sort_len" -> l.sortedBy { it.length }; "sort_long" -> l.sortedByDescending { it.length }; "sort_num", "sort_num_int" -> l.sortedBy { it.trim().toDoubleOrNull() ?: Double.MAX_VALUE }
-                "shuffle" -> l.shuffled(); "squash" -> l.filter { it.isNotEmpty() }; "unique" -> l.distinct(); else -> l.sortedWith(String.CASE_INSENSITIVE_ORDER)
+                "shuffle" -> l.shuffled(); "squash" -> l.filter { it.isNotEmpty() }; "unique" -> l.distinct(); "left" -> if (l.isEmpty()) l else l.drop(1) + l[0]; "right" -> if (l.isEmpty()) l else listOf(l.last()) + l.dropLast(1); else -> l.sortedWith(String.CASE_INSENSITIVE_ORDER)
             })
         }
         action("list.merge", "Combine lists", "Line several lists up side by side", 393, pure = true, keywords = "array zip merge", form = {
             text("names", "Lists", required = true, hint = "names,ages", legacy = 1); choice("type", "Combine", "simple" to "With a separator", "format" to "With a template", legacy = 2); text("by", "Separator", " ", legacy = 3, showIf = "type" to setOf("simple"))
             long("format", "Template", hint = "%names is %ages", legacy = 4, showIf = "type" to setOf("format")); variable("var", "Save in list", "merged", legacy = 5); variable("joined", "Also save as text in", advanced = true); text("joiner", "Text separator", "\\n", legacy = 6, advanced = true)
         }) {
-            val names = str("names").split(',').map { cleanName(it).removeSuffix("()") }.filter { it.isNotEmpty() }; val cols = names.map { vars.array(it).values.toList() }
+            val names = str("names").split(',', '\n').map { cleanName(it).removeSuffix("()") }.filter { it.isNotEmpty() }; val cols = names.map { vars.array(it).values.toList() }
             val rows = (0 until (cols.maxOfOrNull { it.size } ?: 0)).map { i ->
                 if (choice("type") == "simple") cols.joinToString(expandNewline(str("by"))) { it.getOrElse(i) { "" } }
                 else Expander(MemoryVarStore(names.mapIndexed { c, n -> n to cols[c].getOrElse(i) { "" } }.toMap())).expand(raw("format"))
@@ -269,14 +270,14 @@ object CoreActions {
         action("list.compare", "Compare lists", "Find what's shared and what's different", 448, pure = true, keywords = "array difference", form = {
             text("names", "Two lists", required = true, hint = "old,new", legacy = 1); out("ac_both", "In both", true); out("ac_first", "Only in the first", true); out("ac_second", "Only in the second", true); out("ac_same", "true when identical")
         }) {
-            val (a, b) = str("names").split(',').map { vars.array(cleanName(it).removeSuffix("()")).values.toList() }.also { if (it.size != 2) fail("Name exactly two lists") }
+            val (a, b) = str("names").split(',', '\n').filter { it.isNotBlank() }.map { vars.array(cleanName(it).removeSuffix("()")).values.toList() }.also { if (it.size != 2) fail("Name exactly two lists") }
             setList("ac_both", a.filter { it in b }.distinct()); setList("ac_first", a.filter { it !in b }.distinct()); setList("ac_second", b.filter { it !in a }.distinct()); set("ac_same", a == b)
         }
         action("list.vars", "List variables", "Get the names of every variable that's set", pure = true, form = { variable("name", "Save in list", "names", true); text("match", "Only names matching", "") }) {
             setList(req("name"), vars.names().filter { Matching.accepts(str("match"), it.removeSuffix("()")) }.map { "%$it" }.sorted())
         }
         action("var.test", "Inspect text", "Length, word count, type and more", 345, pure = true, form = {
-            choice("type", "Get", "length" to "Length", "words" to "Word count", "lines" to "Line count", "number" to "Is it a number?", "json" to "Is it valid JSON?", "structure" to "Structure type", legacy = 0); long("data", "Text", required = true, legacy = 1); variable("var", required = true, default = "result", legacy = 2)
+            choice("type", "Get", "length" to "Length", "words" to "Word count", "lines" to "Line count", "number" to "Is it a number?", "json" to "Is it valid JSON?", "structure" to "Structure type"); long("data", "Text", required = true, legacy = 1); variable("var", required = true, default = "result", legacy = 2)
         }) {
             val d = str("data")
             result("var", when (choice("type")) { "words" -> d.split(Regex("\\s+")).count { it.isNotEmpty() }; "lines" -> d.lines().size; "number" -> d.trim().toDoubleOrNull() != null; "json" -> runCatching { Json.parseToJsonElement(d) }.isSuccess
@@ -286,7 +287,7 @@ object CoreActions {
             variable("name", "Variable", required = true, legacy = 1); choice("type", "Treat as", "auto" to "Detect", "json" to "JSON", "html" to "HTML or XML", "csv" to "CSV", "text" to "Plain text"); out("structure", "What it looks like")
         }) { val v = vars.get(cleanName(req("name"))) ?: fail("%${str("name")} isn't set"); val s = structureOf(v); set("structure", s); val want = choice("type"); if (want != "auto" && want != "text" && want != s && !(want == "html" && s == "xml")) fail("That text looks like $s, not $want") }
         action("json.format", "Format JSON", "Tidy or shrink JSON", 488, pure = true, keywords = "pretty minify", form = {
-            long("json", "JSON", required = true, legacy = 1); choice("format", "Format", "pretty" to "Readable", "mini" to "Compact"); slider("indent", "Indent", 2, 1, 8, advanced = true); variable("var", "Save in", "json", legacy = 4)
+            long("json", "JSON", required = true, legacy = 1); choice("format", "Format", "pretty" to "Readable", "mini" to "Compact"); slider("indent", "Indent", 2, 1, 8, advanced = true); variable("var", "Save in", "json")
         }) {
             val el = try { Json.parseToJsonElement(str("json")) } catch (e: Exception) { fail("That isn't valid JSON: ${e.message?.lineSequence()?.firstOrNull()}") }
             @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
@@ -331,14 +332,14 @@ object CoreActions {
         }
     }
 
-    /** `Hello $name` becomes a regex with a named group. */
+    /** `Hello $name, you are #age` becomes a regex with named groups. `$` takes any text and `#` takes digits. */
     fun simplePattern(p: String): Regex {
         val rx = StringBuilder(); var i = 0
         while (i < p.length) {
-            val m = if (p[i] == '$') Regex("\\$([A-Za-z][A-Za-z0-9]*)").matchAt(p, i) else null
-            if (m != null) { rx.append("(?<${m.groupValues[1]}>.+?)"); i += m.value.length } else { rx.append(Regex.escape(p[i].toString())); i++ }
+            val m = if (p[i] == '$' || p[i] == '#') Regex("[$#]([A-Za-z][A-Za-z0-9]*)?").matchAt(p, i) else null
+            if (m != null) { val any = if (p[i] == '#') "\\d+" else ".+?"; rx.append(if (m.groupValues[1].isEmpty()) "(?:$any)" else "(?<${m.groupValues[1]}>$any)"); i += m.value.length } else { rx.append(Regex.escape(p[i].toString())); i++ }
         }
-        return Regex("^$rx$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.MULTILINE))
+        return Regex("^$rx$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
     }
 }
 
@@ -388,15 +389,18 @@ object CondText {
     private val OPS = listOf("!~R" to Op.NOT_REGEX, "~R" to Op.REGEX, "!~" to Op.NOT_MATCHES, "~" to Op.MATCHES, "!=" to Op.NEQ, "≠" to Op.NEQ, "<=" to Op.LTE, "≤" to Op.LTE, ">=" to Op.GTE, "≥" to Op.GTE, "==" to Op.EQ, "=" to Op.EQ, "<" to Op.LT, ">" to Op.GT)
     fun parse(text: String): Cond? {
         if (text.isBlank()) return null
+        if (text.startsWith("{\"")) runCatching { return FlowrivoJson.decodeFromString(Cond.serializer(), text) }
         val ors = text.split(Regex("\\s+or\\s+", RegexOption.IGNORE_CASE))
         if (ors.size > 1) return Cond.Group(GroupMode.ANY, ors.mapNotNull(::parse))
         val ands = text.split(Regex("\\s+and\\s+", RegexOption.IGNORE_CASE))
         if (ands.size > 1) return Cond.Group(GroupMode.ALL, ands.mapNotNull(::parse))
         val t = text.trim()
-        Regex("(.+?)\\s+(?:is\\s+)?(not set|unset|set)", RegexOption.IGNORE_CASE).matchEntire(t)?.let { return Cond.Test(it.groupValues[1], if (it.groupValues[2].equals("set", true)) Op.SET else Op.NOT_SET) }
+        Regex("(.+?)\\s+(?:(isn't set|is not set|not set|unset)|((?:is )?set)|(is even)|(is odd))", RegexOption.IGNORE_CASE).matchEntire(t)?.let { m -> val g = m.groupValues; return Cond.Test(g[1], when { g[2].isNotEmpty() -> Op.NOT_SET; g[3].isNotEmpty() -> Op.SET; g[4].isNotEmpty() -> Op.EVEN; else -> Op.ODD }) }
         val hit = OPS.mapNotNull { (s, op) -> t.indexOf(s).takeIf { it > 0 }?.let { Triple(it, s, op) } }.minWithOrNull(compareBy({ it.first }, { -it.second.length })) ?: return Cond.Test(t, Op.SET)
         return Cond.Test(t.substring(0, hit.first).trim(), hit.third, t.substring(hit.first + hit.second.length).trim())
     }
+    /** Text that [parse] reads back exactly. Nested groups have no short form, so they're written as JSON. */
+    fun write(c: Cond): String = show(c).let { if (runCatching { parse(it) }.getOrNull() == c) it else Json(FlowrivoJson) { prettyPrint = false }.encodeToString(Cond.serializer(), c) }
     fun show(c: Cond?): String = when (c) {
         null -> ""
         is Cond.Test -> if (c.op.unary) "${c.left} ${c.op.label}" else "${c.left} ${c.op.symbol} ${c.right}"

@@ -1,0 +1,520 @@
+<TaskerData sr="" dvi="1" tv="6.2.22">
+	<Project sr="proj0" ve="2">
+		<name>Around</name>
+		<pids>30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48</pids>
+		<tids>50,51,52,53,54,55</tids>
+	</Project>
+	<Profile sr="prof30" ve="2">
+		<cdate>1681197557378</cdate>
+		<cldm>300</cldm>
+		<enable>false</enable>
+		<pri>12</pri>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>30</id>
+		<mid0>50</mid0>
+		<mid1>51</mid1>
+		<nme>Night</nme>
+		<Time sr="con0">
+			<fh>22</fh>
+			<fm>30</fm>
+			<th>6</th>
+			<tm>45</tm>
+		</Time>
+		<Day sr="con1">
+			<wday0>1</wday0>
+			<wday1>7</wday1>
+		</Day>
+	</Profile>
+	<Profile sr="prof31" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>31</id>
+		<mid0>50</mid0>
+		<mid1>51</mid1>
+		<nme>Half hours</nme>
+		<Time sr="con0">
+			<fh>8</fh>
+			<fm>0</fm>
+			<rep>2</rep>
+			<repval>30</repval>
+			<th>20</th>
+			<tm>0</tm>
+		</Time>
+		<Day sr="con1">
+			<mday0>1</mday0>
+			<mday1>32</mday1>
+			<mnth0>0</mnth0>
+		</Day>
+	</Profile>
+	<Profile sr="prof32" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>32</id>
+		<mid0>50</mid0>
+		<nme>At seven</nme>
+		<Time sr="con0">
+			<fh>7</fh>
+			<fm>0</fm>
+			<th>7</th>
+			<tm>0</tm>
+		</Time>
+	</Profile>
+	<Profile sr="prof33" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>33</id>
+		<mid0>50</mid0>
+		<mid1>51</mid1>
+		<Loc sr="con0">
+			<gps>true</gps>
+			<lat>51.5074</lat>
+			<long>-0.1278</long>
+			<net>true</net>
+			<rad>200.0</rad>
+		</Loc>
+		<State sr="con1" ve="2">
+			<code>160</code>
+			<Str sr="arg0" ve="3">Home/Office</Str>
+			<Str sr="arg1" ve="3"/>
+			<Str sr="arg2" ve="3"/>
+			<Int sr="arg3" val="2"/>
+			<Int sr="arg4" val="1"/>
+		</State>
+	</Profile>
+	<Profile sr="prof34" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>34</id>
+		<mid0>50</mid0>
+		<nme>Reading</nme>
+		<App sr="con0" ve="2">
+			<cls0>com.a.Main</cls0>
+			<flags>2</flags>
+			<label0>A</label0>
+			<pkg0>com.a</pkg0>
+			<cls1>com.b.Main</cls1>
+			<label1>B</label1>
+			<pkg1>com.b</pkg1>
+		</App>
+		<State sr="con1" ve="2">
+			<code>125</code>
+			<pin>true</pin>
+		</State>
+	</Profile>
+	<Profile sr="prof35" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>35</id>
+		<mid0>50</mid0>
+		<nme>Low battery</nme>
+		<State sr="con0" ve="2">
+			<code>140</code>
+			<Int sr="arg0" val="0"/>
+			<Int sr="arg1" val="15"/>
+		</State>
+		<State sr="con1" ve="2">
+			<code>10</code>
+			<pin>true</pin>
+			<Int sr="arg0" val="0"/>
+		</State>
+	</Profile>
+	<Profile sr="prof36" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>36</id>
+		<mid0>50</mid0>
+		<nme>Mode is home</nme>
+		<State sr="con0" ve="2">
+			<code>165</code>
+			<Str sr="arg0" ve="3">%Mode</Str>
+			<Int sr="arg1" val="2"/>
+			<Str sr="arg2" ve="3">home/work</Str>
+		</State>
+	</Profile>
+	<Profile sr="prof37" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>37</id>
+		<mid0>50</mid0>
+		<nme>Headphones</nme>
+		<State sr="con0" ve="2">
+			<code>30</code>
+			<Int sr="arg0" val="2"/>
+		</State>
+		<State sr="con1" ve="2">
+			<code>105</code>
+			<Int sr="arg0" val="1"/>
+			<Int sr="arg1" val="0"/>
+			<Int sr="arg2" val="0"/>
+			<Int sr="arg3" val="0"/>
+		</State>
+	</Profile>
+	<Profile sr="prof38" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>38</id>
+		<mid0>50</mid0>
+		<nme>Car</nme>
+		<State sr="con0" ve="2">
+			<code>3</code>
+			<Str sr="arg0" ve="3">Car</Str>
+			<Str sr="arg1" ve="3"/>
+		</State>
+		<State sr="con1" ve="2">
+			<code>40</code>
+			<Int sr="arg0" val="1"/>
+			<Str sr="arg1" ve="3">0193*</Str>
+		</State>
+		<State sr="con2" ve="2">
+			<code>120</code>
+			<Int sr="arg0" val="1"/>
+		</State>
+		<State sr="con3" ve="2">
+			<code>123</code>
+			<Int sr="arg0" val="1"/>
+		</State>
+	</Profile>
+	<Profile sr="prof39" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>39</id>
+		<mid0>52</mid0>
+		<mid1>51</mid1>
+		<nme>Text from Ann</nme>
+		<Event sr="con0" ve="2">
+			<code>7</code>
+			<Int sr="arg0" val="2"/>
+			<Str sr="arg1" ve="3">C:Ann</Str>
+			<Str sr="arg2" ve="3">*code*</Str>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof40" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>40</id>
+		<mid0>53</mid0>
+		<nme>Bank note</nme>
+		<Event sr="con0" ve="2">
+			<code>461</code>
+			<App sr="arg0">
+				<appClass>com.bank.MainActivity</appClass>
+				<appPkg>com.bank</appPkg>
+				<label>App</label>
+			</App>
+			<Str sr="arg1" ve="3">*paid*</Str>
+			<Str sr="arg2" ve="3"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Str sr="arg6" ve="3"/>
+			<Int sr="arg7" val="1"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof41" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>41</id>
+		<mid0>54</mid0>
+		<nme>Web hook</nme>
+		<Event sr="con0" ve="2">
+			<code>2089</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Int sr="arg1" val="1821"/>
+			<Str sr="arg2" ve="3">POST</Str>
+			<Str sr="arg3" ve="3">/lights</Str>
+			<Str sr="arg4" ve="3"/>
+			<Int sr="arg5" val="10"/>
+			<Int sr="arg6" val="1"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof42" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>42</id>
+		<mid0>55</mid0>
+		<nme>Clip link</nme>
+		<Event sr="con0" ve="2">
+			<code>2097</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<ConditionList sr="if">
+				<Condition sr="c0" ve="3">
+					<lhs>%cl_text</lhs>
+					<op>2</op>
+					<rhs>http*</rhs>
+				</Condition>
+			</ConditionList>
+		</Event>
+	</Profile>
+	<Profile sr="prof43" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>43</id>
+		<mid0>50</mid0>
+		<nme>Song</nme>
+		<Event sr="con0" ve="2">
+			<code>2081</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3"/>
+			<Str sr="arg2" ve="3"/>
+			<Str sr="arg3" ve="3">Queen</Str>
+			<Str sr="arg4" ve="3"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof44" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>44</id>
+		<mid0>50</mid0>
+		<nme>Shake it</nme>
+		<Event sr="con0" ve="2">
+			<code>3001</code>
+			<Int sr="arg0" val="0"/>
+			<Int sr="arg1" val="4"/>
+		</Event>
+		<State sr="con1" ve="2">
+			<code>123</code>
+			<Int sr="arg0" val="1"/>
+		</State>
+	</Profile>
+	<Profile sr="prof45" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>45</id>
+		<mid0>50</mid0>
+		<nme>Broadcast</nme>
+		<Event sr="con0" ve="2">
+			<code>599</code>
+			<Str sr="arg0" ve="3">com.example.PING</Str>
+			<Int sr="arg1" val="1"/>
+			<Int sr="arg2" val="0"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof46" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>46</id>
+		<mid0>50</mid0>
+		<nme>Plugin event</nme>
+		<Event sr="con0" ve="2">
+			<code>1520257414</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<com.termux.execute.arguments>&lt;null&gt;</com.termux.execute.arguments>
+					<com.termux.execute.arguments-type>java.lang.String</com.termux.execute.arguments-type>
+					<com.termux.tasker.extra.EXECUTABLE>pull.sh %http_response_code</com.termux.tasker.extra.EXECUTABLE>
+					<com.termux.tasker.extra.EXECUTABLE-type>java.lang.String</com.termux.tasker.extra.EXECUTABLE-type>
+					<com.termux.tasker.extra.TERMINAL>false</com.termux.tasker.extra.TERMINAL>
+					<com.termux.tasker.extra.TERMINAL-type>java.lang.Boolean</com.termux.tasker.extra.TERMINAL-type>
+					<com.termux.tasker.extra.VERSION_CODE>6</com.termux.tasker.extra.VERSION_CODE>
+					<com.termux.tasker.extra.VERSION_CODE-type>java.lang.Integer</com.termux.tasker.extra.VERSION_CODE-type>
+					<com.twofortyfouram.locale.intent.extra.BLURB>pull.sh
+
+Wait For Result</com.twofortyfouram.locale.intent.extra.BLURB>
+					<com.twofortyfouram.locale.intent.extra.BLURB-type>java.lang.String</com.twofortyfouram.locale.intent.extra.BLURB-type>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%stdout
+Output
+The &amp;lt;B&amp;gt;stdout&amp;lt;/B&amp;gt;&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES1&gt;%result&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES1&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3">com.termux.tasker</Str>
+			<Str sr="arg2" ve="3">com.termux.tasker.EditConfigurationActivity</Str>
+			<Int sr="arg3" val="15"/>
+		</Event>
+	</Profile>
+	<Profile sr="prof47" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>47</id>
+		<mid0>50</mid0>
+		<nme>Odd one</nme>
+		<State sr="con0" ve="2">
+			<code>193</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3">Lamp</Str>
+		</State>
+		<State sr="con1" ve="2">
+			<code>190</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3">5</Str>
+			<Int sr="arg2" val="1000"/>
+			<Int sr="arg3" val="1"/>
+			<Int sr="arg4" val="0"/>
+		</State>
+		<State sr="con2" ve="2">
+			<code>149</code>
+		</State>
+		<State sr="con3" ve="2">
+			<code>7</code>
+			<Str sr="arg0" ve="3">GSM:1234.5678/6&lt;
+LTE:99/3</Str>
+			<Str sr="arg1" ve="3"/>
+		</State>
+	</Profile>
+	<Profile sr="prof48" ve="2">
+		<cdate>1681197557378</cdate>
+		<edate>1714196297613</edate>
+		<flags>8</flags>
+		<id>48</id>
+		<mid0>50</mid0>
+		<nme>Wi-Fi moves</nme>
+		<Event sr="con0" ve="2">
+			<code>2105</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Int sr="arg1" val="1"/>
+			<Str sr="arg2" ve="3">Home</Str>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3">connected/disconnected</Str>
+		</Event>
+		<State sr="con1" ve="2">
+			<code>2</code>
+			<Int sr="arg0" val="1"/>
+		</State>
+		<State sr="con2" ve="2">
+			<code>170</code>
+			<Str sr="arg0" ve="3">Cafe</Str>
+			<Str sr="arg1" ve="3"/>
+			<Str sr="arg2" ve="3"/>
+			<Int sr="arg3" val="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Int sr="arg5" val="0"/>
+		</State>
+	</Profile>
+	<Task sr="task50">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>50</id>
+		<nme>On</nme>
+		<ProfileVariable sr="pv0">
+			<clearout>false</clearout>
+			<immutable>true</immutable>
+			<pvdn>Room</pvdn>
+			<pvn>%room</pvn>
+			<pvt>t</pvt>
+			<pvv>Kitchen</pvv>
+		</ProfileVariable>
+		<Action sr="act0" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">on in %room</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task51">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>51</id>
+		<nme>Off</nme>
+		<Action sr="act0" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">off</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task52">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>52</id>
+		<Action sr="act0" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">%evtprm2 says %evtprm3</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task53">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>53</id>
+		<Action sr="act0" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">%evtprm2</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task54">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>54</id>
+		<Action sr="act0" ve="7">
+			<code>380</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%x&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3">%http_request_id</Str>
+			<Str sr="arg2" ve="3">200</Str>
+			<Str sr="arg3" ve="3"/>
+			<Int sr="arg4" val="0"/>
+			<Str sr="arg5" ve="3">got %http_request_path</Str>
+			<Str sr="arg6" ve="3"/>
+			<Str sr="arg7" ve="3"/>
+			<Int sr="arg8" val="0"/>
+			<Str sr="arg9" ve="3"/>
+		</Action>
+	</Task>
+	<Task sr="task55">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>55</id>
+		<Action sr="act0" ve="7">
+			<code>104</code>
+			<Str sr="arg0" ve="3">%cl_text</Str>
+			<App sr="arg1"/>
+			<Int sr="arg2" val="0"/>
+			<Str sr="arg3" ve="3"/>
+		</Action>
+	</Task>
+</TaskerData>

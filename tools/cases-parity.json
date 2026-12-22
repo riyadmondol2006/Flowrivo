@@ -1,0 +1,713 @@
+[
+[
+"raw volume index",
+[
+[
+"vol.media",
+{
+"level": "7"
+}
+],
+[
+"vol.media",
+{
+"level": "50%"
+}
+]
+],
+[
+"7 of"
+]
+],
+[
+"conditions with even",
+[
+[
+"var.set",
+{
+"name": "n",
+"to": "4"
+}
+],
+[
+"flow.wait_until",
+{
+"test": "%n is even",
+"ms": "100",
+"timeout": "2"
+}
+],
+[
+"var.set",
+{
+"name": "ok",
+"to": "waited"
+}
+]
+],
+[
+"waited"
+]
+],
+[
+"nested wait condition",
+[
+[
+"var.set",
+{
+"name": "n",
+"to": "4"
+}
+],
+[
+"flow.wait_until",
+{
+"test": "{\"kind\":\"group\",\"mode\":\"ANY\",\"items\":[{\"kind\":\"test\",\"left\":\"%n\",\"op\":\"EQ\",\"right\":\"4\"},{\"kind\":\"group\",\"items\":[{\"kind\":\"test\",\"left\":\"%zz\",\"op\":\"SET\"}]}]}",
+"timeout": "2"
+}
+],
+[
+"var.set",
+{
+"name": "ok",
+"to": "waited"
+}
+]
+],
+[
+"waited"
+]
+],
+[
+"digit placeholders",
+[
+[
+"var.match",
+{
+"type": "simple",
+"text": "my name is Tim and I'm 28 years old",
+"pattern": "$ name is $name and I'm #age years old"
+}
+]
+],
+[
+"Tim",
+"28",
+"true"
+]
+],
+[
+"rotate list",
+[
+[
+"list.set",
+{
+"name": "l",
+"values": "a,b,c"
+}
+],
+[
+"list.process",
+{
+"name": "l",
+"how": "left"
+}
+],
+[
+"var.set",
+{
+"name": "out",
+"to": "%l()"
+}
+]
+],
+[
+"b,c,a"
+]
+],
+[
+"set many with own sign",
+[
+[
+"var.set_many",
+{
+"names": "aaa:=1\nbbb:=2",
+"vsplit": ":="
+}
+]
+],
+[
+"\"%aaa\": \"1\"",
+"\"%bbb\": \"2\""
+]
+],
+[
+"form post",
+[
+[
+"net.post",
+{
+"server": "https://httpbin.org",
+"path": "post",
+"data": "name=Fred Smith\nhair=a&b"
+}
+]
+],
+[
+"Fred Smith",
+"a&b"
+]
+],
+[
+"query lines",
+[
+[
+"net.request",
+{
+"method": "GET",
+"url": "https://httpbin.org/get",
+"query": "day=mon\nmax=5"
+}
+]
+],
+[
+"mon"
+]
+],
+[
+"category info",
+[
+[
+"alert.notify",
+{
+"title": "Parity",
+"text": "x",
+"category": "Parity check"
+}
+],
+[
+"alert.category",
+{
+"category": "Parity check"
+}
+],
+[
+"alert.cancel",
+{
+"title": "Parity"
+}
+]
+],
+[
+"Parity check"
+]
+],
+[
+"notification category",
+[
+[
+"alert.notify",
+{
+"title": "Parity sound",
+"category": "Parity sound"
+}
+],
+[
+"alert.cancel",
+{
+"title": "Parity sound"
+}
+]
+],
+[]
+],
+[
+"wifi sleep policy",
+[
+[
+"net.wifi_sleep",
+{
+"policy": "0"
+}
+]
+],
+[
+"ignores it"
+]
+],
+[
+"display words",
+[
+[
+"disp.info",
+{}
+]
+],
+[
+"portrait",
+"x"
+]
+],
+[
+"phone ids",
+[
+[
+"sys.info",
+{}
+]
+],
+[
+"%sys_android_id",
+"\"%sys_user\": \"0\""
+]
+],
+[
+"file type",
+[
+[
+"file.write",
+{
+"file": "~/parity/a.txt",
+"text": "hi"
+}
+],
+[
+"file.info",
+{
+"file": "~/parity/a.txt"
+}
+]
+],
+[
+"\"%file_type\": \"file\""
+]
+],
+[
+"dir type",
+[
+[
+"file.info",
+{
+"file": "~/parity"
+}
+]
+],
+[
+"\"%file_type\": \"dir\""
+]
+],
+[
+"record query",
+[
+[
+"disp.record",
+{
+"mode": "query"
+}
+]
+],
+[
+"%recording_now"
+]
+],
+[
+"location parts",
+[
+[
+"loc.get",
+{
+"timeout": "60",
+"last": "true"
+}
+]
+],
+[
+"%loc_lat",
+"%loc_lon"
+]
+],
+[
+"location toggle",
+[
+[
+"loc.mode",
+{
+"mode": "toggle"
+}
+],
+[
+"flow.wait",
+{
+"s": "1"
+}
+],
+[
+"loc.mode",
+{
+"mode": "toggle"
+}
+]
+],
+[]
+],
+[
+"screen check",
+[
+[
+"scr.check",
+{
+"screen": "Parity"
+}
+]
+],
+[
+"closed"
+]
+],
+[
+"system screenshot button",
+[
+[
+"ui.button",
+{
+"button": "screenshot"
+}
+]
+],
+[]
+],
+[
+"press home key by name",
+[
+[
+"ui.keys",
+{
+"keys": "Home",
+"gap": "50"
+}
+]
+],
+[]
+],
+[
+"type and edit a box",
+[
+[
+"sys.intent",
+{
+"action": "android.intent.action.INSERT",
+"data": "content://com.android.contacts/contacts",
+"target": "activity"
+}
+],
+[
+"flow.wait",
+{
+"s": "2"
+}
+],
+[
+"ui.keys",
+{
+"keys": "write(Ada Lovelace),select(Ada),selectAll(),replace(Grace),wait(200)"
+}
+],
+[
+"ui.read",
+{}
+],
+[
+"ui.button",
+{
+"button": "home"
+}
+]
+],
+[
+"Grace"
+]
+],
+[
+"key combination",
+[
+[
+"ui.keys",
+{
+"keys": "Control+A"
+}
+]
+],
+[]
+],
+[
+"root file list",
+[
+[
+"file.list",
+{
+"folder": "/data/local/tmp",
+"root": "true",
+"hidden": "true",
+"var": "files"
+}
+]
+],
+[]
+],
+[
+"shell as root",
+[
+[
+"code.shell",
+{
+"cmd": "id",
+"as": "root"
+}
+]
+],
+[
+"uid=0"
+]
+],
+[
+"yes or no pick (tap Yes)",
+[
+[
+"ask.pick",
+{
+"type": "yesno",
+"title": "Tap Yes",
+"timeout": "20"
+}
+]
+],
+[
+"yes"
+]
+],
+[
+"list from a plain name (tap b)",
+[
+[
+"list.set",
+{
+"name": "l",
+"values": "a,b,c"
+}
+],
+[
+"ask.list",
+{
+"title": "Tap b",
+"items": "%l",
+"timeout": "20"
+}
+]
+],
+[
+"\"%item\": \"b\""
+]
+],
+[
+"list cancel fails (press Back, a failure is right)",
+[
+[
+"ask.list",
+{
+"title": "Press Back",
+"items": "a,b",
+"must": "true",
+"timeout": "20"
+}
+]
+],
+[]
+],
+[
+"task buttons (tap the button)",
+[
+[
+"ask.tasks",
+{
+"text": "Tap the button",
+"t1": "Child",
+"timeout": "20"
+}
+]
+],
+[
+"Child"
+]
+],
+[
+"run any action (search Flash)",
+[
+[
+"fl.quick",
+{
+"search": "Flash"
+}
+]
+],
+[
+"%action"
+]
+],
+[
+"drive sign in (needs a client id)",
+[
+[
+"drive.sign_in",
+{
+"full": "false"
+}
+]
+],
+[
+"@"
+]
+],
+[
+"drive round trip",
+[
+[
+"drive.upload",
+{
+"file": "hello from a test",
+"name": "flowrivo-parity.txt",
+"folder": "Flowrivo test"
+}
+],
+[
+"drive.list",
+{
+"folder": "Flowrivo test"
+}
+],
+[
+"drive.download",
+{
+"by": "path",
+"folder": "Flowrivo test",
+"name": "flowrivo-parity.txt",
+"to": "~/parity/"
+}
+],
+[
+"file.read",
+{
+"file": "~/parity/flowrivo-parity.txt",
+"var": "text"
+}
+],
+[
+"drive.trash",
+{
+"by": "path",
+"folder": "Flowrivo test",
+"name": "flowrivo-parity.txt"
+}
+],
+[
+"drive.trash",
+{
+"do": "restore",
+"by": "path",
+"folder": "Flowrivo test",
+"name": "flowrivo-parity.txt"
+}
+],
+[
+"drive.trash",
+{
+"by": "path",
+"folder": "Flowrivo test",
+"name": "flowrivo-parity.txt"
+}
+]
+],
+[
+"hello from a test"
+]
+],
+[
+"data sms from Base64 (sends a text)",
+[
+[
+"phone.sms_data",
+{
+"to": "%Own",
+"port": "6000",
+"data": "aGk=",
+"b64": "true"
+}
+]
+],
+[]
+],
+[
+"location conditions",
+[
+[
+"loc.get",
+{
+"timeout": "40",
+"near": "0,0,20100000"
+}
+]
+],
+[
+"%loc_lat"
+]
+],
+[
+"bluetooth scan",
+[
+[
+"net.bt_info",
+{
+"type": "scan",
+"timeout": "8"
+}
+]
+],
+[]
+],
+[
+"url-safe Base64",
+[
+[
+"var.set",
+{
+"name": "v",
+"to": "a?>b~~"
+}
+],
+[
+"var.convert",
+{
+"name": "v",
+"how": "b64_encode",
+"urlsafe": "true"
+}
+]
+],
+[
+"YT8-Yn5-"
+]
+],
+[
+"web page with chooser",
+[
+[
+"net.browse",
+{
+"url": "example.com",
+"choose": "true",
+"title": "Open with"
+}
+]
+],
+[]
+]
+]
