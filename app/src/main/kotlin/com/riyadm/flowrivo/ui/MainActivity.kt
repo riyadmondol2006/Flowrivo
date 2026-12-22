@@ -13,10 +13,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
@@ -58,18 +62,19 @@ private val TABS = listOf(Tab("home", "Flows", "flow"), Tab("tasks", "Tasks", "b
     val nav = rememberNavController(); val to by link.collectAsState(); val v by hub.prefs.version.collectAsState()
     if (!remember(v) { hub.prefs.onboarded }) return Welcome { hub.prefs.onboarded = true }
     LaunchedEffect(to) { to?.let { t -> link.value = null; runCatching { nav.navigate(t) { launchSingleTop = true } } } }
-    val at by nav.currentBackStackEntryAsState(); val route = at?.destination?.route; val top = TABS.any { it.route == route }; val wide = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width >= 600.dp
+    val at by nav.currentBackStackEntryAsState(); val route = at?.destination?.route; val top = TABS.any { it.route == route }; val win = LocalWindowInfo.current.containerDpSize; val wide = win.width >= 600.dp || win.height < 480.dp && win.width > win.height
     fun go(t: Tab) = nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
     CompositionLocalProvider(LocalNav provides nav) { Row(Modifier.fillMaxSize()) {
-        if (wide && top) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Spacer(Modifier.weight(1f)); TABS.forEach { t -> NavigationRailItem(route == t.route, { go(t) }, { Icon(IconArt.vector(t.icon), null) }, label = { Text(t.label) }) }; Spacer(Modifier.weight(1f)) }
-        Column(Modifier.weight(1f)) {
-            Box(Modifier.weight(1f)) { Routes(nav, hub, wide) }
-            if (!wide && top) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { TABS.forEach { t -> NavigationBarItem(route == t.route, { go(t) }, { Icon(IconArt.vector(t.icon), null) }, label = { Text(t.label, maxLines = 1) }) } }
+        val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout); val big = if (LocalWindowInfo.current.containerDpSize.width < 400.dp) 1.1f else 1.3f
+        if (wide && top) CapText(1.3f) { NavigationRail(Modifier.selectableGroup(), containerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = bars.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)) { Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) { TABS.forEach { t -> NavigationRailItem(route == t.route, { go(t) }, { Icon(IconArt.vector(t.icon), null) }, label = { Text(t.label) }) } } } }
+        Column(Modifier.weight(1f).consumeWindowInsets(if (wide && top) bars.only(WindowInsetsSides.Start) else WindowInsets(0))) {
+            Box(Modifier.weight(1f).consumeWindowInsets(if (!wide && top) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets(0))) { Routes(nav, hub) }
+            if (!wide && top) CapText(big) { NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { TABS.forEach { t -> NavigationBarItem(route == t.route, { go(t) }, { Icon(IconArt.vector(t.icon), null) }, label = { Text(t.label, maxLines = 1, softWrap = false) }) } } }
         }
     } }
 }
 
-@Composable private fun Routes(nav: NavHostController, hub: Hub, wide: Boolean) {
+@Composable private fun Routes(nav: NavHostController, hub: Hub) {
     val back: () -> Unit = { if (!nav.popBackStack()) nav.navigate("home") }; val ms = 220; val ease = CubicBezierEasing(.05f, .7f, .1f, 1f); val tabs = TABS.map { it.route }
     NavHost(nav, "home", enterTransition = { if (targetState.destination.route in tabs && initialState.destination.route in tabs) fadeIn(tween(120)) else fadeIn(tween(ms)) + slideInHorizontally(tween(ms, easing = ease)) { it / 10 } }, exitTransition = { fadeOut(tween(100)) }, popEnterTransition = { fadeIn(tween(ms)) }, popExitTransition = { if (targetState.destination.route in tabs && initialState.destination.route in tabs) fadeOut(tween(80)) else fadeOut(tween(140)) + slideOutHorizontally(tween(ms, easing = ease)) { it / 10 } }) {
         fun page(r: String, f: @Composable (String) -> Unit) = if ("{" in r) composable(r, listOf(navArgument("id") { type = NavType.StringType })) { f(it.arguments?.getString("id").orEmpty()) } else composable(r) { f("") }
@@ -92,5 +97,5 @@ class NfcActivity : ComponentActivity() { override fun onCreate(b: Bundle?) { su
     if (t != null) { val p = r?.toUri()?.toString() ?: r?.payload?.let { if (r.tnf == android.nfc.NdefRecord.TNF_WELL_KNOWN && r.type.contentEquals(android.nfc.NdefRecord.RTD_TEXT)) String(it, 1 + (it[0].toInt() and 63), it.size - 1 - (it[0].toInt() and 63)) else String(it) }.orEmpty(); hub.signals.nfc.tryEmit(mapOf("nfc_id" to t.id.joinToString("") { "%02X".format(it) }, "nfc_payload" to p)); if (p.startsWith("flowrivo://run/")) hub.runTask(p.substringAfterLast('/'), source = "NFC tag") }; finish() } }
 
 class WidgetSetupActivity : ComponentActivity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val id = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0); setResult(RESULT_OK, Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)); enableEdgeToEdge(); val hub = Hub.get; val l = hub.store.now.screens
-    setContent { FlowrivoTheme(hub.prefs) { val scope = rememberCoroutineScope(); fun pick(s: String?) { scope.launchIt { Widgets.assign(this@WidgetSetupActivity, id, s); finish() } }; Page("Choose what to show", { finish() }) { p -> Wide(p) { androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(16.dp)) { item { ItemRow(0, l.size + 1, "My tasks", "A list you can tap", IconArt.vector("list"), { pick(null) }) }; items(l.size) { i -> ItemRow(i + 1, l.size + 1, l[i].name, if (l[i].mode == ScreenMode.WIDGET) "Widget" else "Screen", IconArt.vector("widgets"), { pick(l[i].id) }) } } } } } } } }
+    setContent { FlowrivoTheme(hub.prefs) { val scope = rememberCoroutineScope(); fun pick(s: String?) { scope.launchIt { Widgets.assign(this@WidgetSetupActivity, id, s); finish() } }; Page("Choose what to show", { finish() }) { p -> Wide(p) { androidx.compose.foundation.lazy.LazyColumn(contentPadding = pad(16.dp)) { item { ItemRow(0, l.size + 1, "My tasks", "A list you can tap", IconArt.vector("list"), { pick(null) }) }; items(l.size) { i -> ItemRow(i + 1, l.size + 1, l[i].name, if (l[i].mode == ScreenMode.WIDGET) "Widget" else "Screen", IconArt.vector("widgets"), { pick(l[i].id) }) } } } } } } } }
 fun CoroutineScope.launchIt(f: suspend () -> Unit) { launch { f() } }
