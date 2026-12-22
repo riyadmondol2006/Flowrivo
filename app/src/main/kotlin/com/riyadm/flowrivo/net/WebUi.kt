@@ -21,17 +21,23 @@ object WebUi {
     fun address(hub: Hub): String { if (hub.prefs.webUiToken.isBlank()) hub.prefs.webUiToken = newToken(); return "http://${Net.localIp(hub.app).ifBlank { "localhost" }}:${hub.prefs.webUiPort}/#${hub.prefs.webUiToken}" }
     @Synchronized fun sync(hub: Hub) {
         val want = hub.prefs.webUi; if (server != null && (!want || port != hub.prefs.webUiPort)) { server?.stop(); server = null }
-        if (want && server == null) { address(hub); port = hub.prefs.webUiPort; val s = MiniServer(port, hub.scope, { true }, File(hub.app.cacheDir, "web")) { serve(hub, it) }; try { s.start(); server = s; problem = null } catch (e: StepFailure) { problem = e.message } }
+        if (want && server == null) { address(hub); port = hub.prefs.webUiPort; val s = MiniServer(port, hub.scope, { true }, null, refuse = { stranger(hub, it) }) { serve(hub, it) }; try { s.start(); server = s; problem = null } catch (e: StepFailure) { problem = e.message } }
     }
     val running get() = server != null
     private fun json(s: String, code: Int = 200) = HttpReply(code, body = s, mime = "application/json")
     private fun same(a: String, b: String) = java.security.MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
-    private suspend fun serve(hub: Hub, r: MiniServer.Request): HttpReply {
-        val head = mapOf("Cache-Control" to "no-store", "Referrer-Policy" to "no-referrer", "Content-Security-Policy" to "default-src 'self' 'unsafe-inline'")
-        // The page itself holds nothing private; every call it makes needs the token.
-        if (r.method == "GET" && r.path == "/") return HttpReply(200, head, String(hub.app.assets.open("web/index.html").readBytes()), mime = "text/html")
+    /** Checked before anything is read from the body. The page itself holds nothing private; every call it makes needs the token. */
+    private suspend fun stranger(hub: Hub, r: MiniServer.Head): HttpReply? {
+        if (!Lan.trusts(r.headers["host"], r.headers["origin"])) return json("{\"error\":\"Open Flowrivo by its address, as shown on the phone\"}", 403)
+        if (r.method == "GET" && r.path == "/") return null
         val t = r.headers["authorization"]?.removePrefix("Bearer ") ?: ""; if (hub.prefs.webUiToken.length < 32 || !same(t, hub.prefs.webUiToken)) { delay(400); return json("{\"error\":\"Wrong or missing token\"}", 401) }
+        return null
+    }
+
+    private suspend fun serve(hub: Hub, r: MiniServer.Request): HttpReply {
+        val head = mapOf("Cache-Control" to "no-store", "Referrer-Policy" to "no-referrer", "X-Frame-Options" to "DENY", "Content-Security-Policy" to "default-src 'self' 'unsafe-inline'")
+        if (r.method == "GET" && r.path == "/") return HttpReply(200, head, String(hub.app.assets.open("web/index.html").readBytes()), mime = "text/html")
         val p = r.path.trim('/').split('/'); val w = hub.store.now
         return try { when {
             p[0] == "mcp" && r.method == "POST" -> mcp(hub, JSONObject(r.text))
@@ -57,7 +63,9 @@ object WebUi {
     private suspend fun mcp(hub: Hub, q: JSONObject): HttpReply {
         val id = q.opt("id"); fun ok(r: JSONObject) = json(JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", r).toString())
  fun tools() = hub.store.now.tasks.filter { it.asAction }
- fun slug(t: TaskDef) = t.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(50).ifBlank { t.id }
+ fun plain(t: TaskDef) = t.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(50).ifBlank { t.id }
+        // Two tasks can share a name, but a client calls tools by name, so the second would never run.
+ fun slug(t: TaskDef) = plain(t).let { s -> if (tools().first { plain(it) == s }.id == t.id) s else "${s}_${t.id.take(6)}" }
         return when (q.optString("method")) {
             "initialize" -> ok(JSONObject().put("protocolVersion", q.optJSONObject("params")?.optString("protocolVersion") ?: "2025-06-18").put("capabilities", JSONObject().put("tools", JSONObject())).put("serverInfo", JSONObject().put("name", "Flowrivo").put("version", "1.0.0")))
             "ping" -> ok(JSONObject())
@@ -72,16 +80,17 @@ object WebUi {
 object OAuth {
     suspend fun token(hub: Hub, client: String, secret: String, auth: String, tokenUrl: String, scopes: String, force: Boolean, fail: (String, Need?) -> Nothing): String {
         val key = "oauth.${(client + tokenUrl).hashCode()}"; val saved = hub.vault.get(key)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        if (!force && saved != null) { if (saved.optLong("until") > System.currentTimeMillis() + 60_000) return saved.getString("token"); saved.optString("refresh").ifEmpty { null }?.let { r -> runCatching { return ask(hub, key, tokenUrl, mapOf("grant_type" to "refresh_token", "refresh_token" to r, "client_id" to client, "client_secret" to secret), r) } } }
+        if (!force && saved != null) { if (saved.optLong("until") > System.currentTimeMillis() + 60_000) return saved.getString("token"); saved.optString("refresh").ifEmpty { null }?.let { r -> try { return ask(hub, key, tokenUrl, mapOf("grant_type" to "refresh_token", "refresh_token" to r, "client_id" to client, "client_secret" to secret), r) } catch (e: Refused) { /* Signed out on the other side, so sign in again. Being offline or stopped is passed on instead. */ } } }
         val v = WebUi.newToken(); val ch = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(v.toByteArray())); val state = newId(); val d = CompletableDeferred<Pair<String?, String?>>(); val port = 18765
-        val s = MiniServer(port, hub.scope, { true }, hub.app.cacheDir) { r -> if (r.query["state"] == state) d.complete(r.query["code"] to r.query["error"]); HttpReply(200, body = "<meta name=viewport content='width=device-width'><body style='font:18px sans-serif;padding:2em'>You can go back to Flowrivo now.", mime = "text/html") }; s.start(); val back = "http://127.0.0.1:$port/"
+        val s = MiniServer(port, hub.scope, { true }, null, loopback = true) { r -> if (r.query["state"] == state) d.complete(r.query["code"] to r.query["error"]); HttpReply(200, body = "<meta name=viewport content='width=device-width'><body style='font:18px sans-serif;padding:2em'>You can go back to Flowrivo now.", mime = "text/html") }; s.start(); val back = "http://127.0.0.1:$port/"
         try {
             if (!com.riyadm.flowrivo.AppState.visible && !android.provider.Settings.canDrawOverlays(hub.app)) fail("Flowrivo can't open the sign-in page from the background", Need.OVERLAY)
             hub.app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(auth).buildUpon().appendQueryParameter("client_id", client).appendQueryParameter("redirect_uri", back).appendQueryParameter("response_type", "code").appendQueryParameter("scope", scopes).appendQueryParameter("state", state).appendQueryParameter("code_challenge", ch).appendQueryParameter("code_challenge_method", "S256").appendQueryParameter("access_type", "offline").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             val (code, err) = withTimeoutOrNull(300_000) { d.await() } ?: fail("Sign-in wasn't finished", null); if (code == null) fail("Sign-in failed: $err", null); return ask(hub, key, tokenUrl, mapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to back, "client_id" to client, "client_secret" to secret, "code_verifier" to v), null)
         } finally { s.stop() }
     }
-    private suspend fun ask(hub: Hub, key: String, url: String, f: Map<String, String>, oldRefresh: String?): String { val b = okhttp3.FormBody.Builder().apply { f.filterValues { it.isNotEmpty() }.forEach { (k, v) -> add(k, v) } }.build(); val (c, t) = with(com.riyadm.flowrivo.actions.Http) { client(30, false, true, false).newCall(okhttp3.Request.Builder().url(url).header("Accept", "application/json").post(b).build()).await() }.use { it.code to withContext(Dispatchers.IO) { it.body.string() } }; val j = runCatching { JSONObject(t) }.getOrDefault(JSONObject()); val a = j.optString("access_token"); if (c !in 200..299 || a.isEmpty()) throw StepFailure("The service refused to give a token: ${j.optString("error_description", j.optString("error", "$c"))}"); hub.vault.put(key, JSONObject().put("token", a).put("refresh", j.optString("refresh_token").ifEmpty { oldRefresh.orEmpty() }).put("until", System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000).toString()); return a }
+    private class Refused(message: String) : Exception(message)
+    private suspend fun ask(hub: Hub, key: String, url: String, f: Map<String, String>, oldRefresh: String?): String { val b = okhttp3.FormBody.Builder().apply { f.filterValues { it.isNotEmpty() }.forEach { (k, v) -> add(k, v) } }.build(); val (c, t) = with(com.riyadm.flowrivo.actions.Http) { client(30, false, true, false).newCall(okhttp3.Request.Builder().url(url).header("Accept", "application/json").post(b).build()).await() }.use { it.code to withContext(Dispatchers.IO) { it.body.string() } }; val j = runCatching { JSONObject(t) }.getOrDefault(JSONObject()); val a = j.optString("access_token"); if (c !in 200..299 || a.isEmpty()) { val why = "The service refused to give a token: ${j.optString("error_description", j.optString("error", "$c"))}"; throw if (c in 400..499 && f["grant_type"] == "refresh_token") Refused(why) else StepFailure(why) }; hub.vault.put(key, JSONObject().put("token", a).put("refresh", j.optString("refresh_token").ifEmpty { oldRefresh.orEmpty() }).put("until", System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000).toString()); return a }
 }
 
 /** Turns a sentence into a draft that the user reviews before anything can run. */

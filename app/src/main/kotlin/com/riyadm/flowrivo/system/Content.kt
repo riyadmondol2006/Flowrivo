@@ -20,11 +20,11 @@ object Files {
     /** Relative paths start in shared storage, `~` is Flowrivo's own folder. */
     fun resolve(path: String): File = path.trim().removePrefix("file://").let { p -> when { p.startsWith("~") -> File(Hub.get.app.getExternalFilesDir(null) ?: Hub.get.app.filesDir, p.drop(1).trimStart('/')); p.startsWith("/") -> File(p); else -> File(home, p) } }
     fun canAll(c: Context) = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else c.has(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-    fun own(c: Context, f: File) = listOfNotNull(c.filesDir, c.cacheDir, c.getExternalFilesDir(null), c.externalCacheDir).any { f.canonicalPath.startsWith(it.canonicalPath) }
+    fun own(c: Context, f: File) = listOfNotNull(c.filesDir, c.cacheDir, c.getExternalFilesDir(null), c.externalCacheDir).any { f.canonicalFile.startsWith(it.canonicalFile) }
     /** Fails with a useful reason rather than letting java.io say "Permission denied". */
     fun check(c: Context, f: File) { if (!own(c, f) && !canAll(c)) throw StepFailure("Flowrivo can only reach its own folder until you allow all files access", Need.ALL_FILES) }
     fun mime(f: File) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
-    fun uri(c: Context, f: File): Uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+    fun uri(c: Context, f: File): Uri = try { FileProvider.getUriForFile(c, "${c.packageName}.files", f) } catch (e: IllegalArgumentException) { throw StepFailure("${f.name} is in Flowrivo's private storage. Copy it to a shared folder first") }
     fun open(c: Context, ref: String): java.io.InputStream = if (ref.startsWith("content:")) c.contentResolver.openInputStream(Uri.parse(ref)) ?: throw StepFailure("Couldn't open $ref") else resolve(ref).also { check(c, it); if (!it.isFile) throw StepFailure("${it.path} doesn't exist") }.inputStream()
     /** Saves something into the shared Pictures, Movies or Music folders without needing storage permission. */
     fun publish(c: Context, f: File, kind: String): Uri? {

@@ -36,6 +36,7 @@ class Hub(val app: Application) : TaskLookup {
         override fun onStep(runId: Long, step: StepTrace) { log.step(runId, step) }
         override fun onEnd(trace: RunTrace) {
             log.ended(trace, keep = trace.flowId?.let { store.now.flow(it)?.logRuns } ?: true)
+            if (trace.status == RunStatus.FAILED) builtins.last["LASTERR"] = trace.message
             if (trace.status == RunStatus.FAILED && prefs.notifyErrors && !trace.dryRun && !AppState.visible) notices.taskFailed(trace)
         }
     })
@@ -46,12 +47,16 @@ class Hub(val app: Application) : TaskLookup {
     fun launch(request: RunRequest): Job = scope.launch { execute(request) }
 
     suspend fun execute(request: RunRequest): RunTrace {
-        val wake = if (request.task.keepAwake) app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "flowrivo:task").apply { acquire(6 * 3_600_000L) } else null
+        // Android lets the phone sleep as soon as the alarm or broadcast that got us here returns, so even a short task needs a moment held open.
+        val wake = awake("task", if (request.task.keepAwake) 6 * 3_600_000L else 30_000L)
         try {
             if (request.debug) debugger.begin()
             return runner.run(request, if (request.debug) debugger else null)
-        } finally { if (request.debug) debugger.end(); runCatching { wake?.release() } }
+        } finally { if (request.debug) debugger.end(); runCatching { if (wake.isHeld) wake.release() } }
     }
+    fun awake(why: String, ms: Long): android.os.PowerManager.WakeLock = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "flowrivo:$why").apply { setReferenceCounted(false); acquire(ms) }
+    /** Writes out anything still waiting to be saved. Android may end the process at any time once nothing of ours is on screen. */
+    fun flush() { scope.launch(Dispatchers.IO) { store.flush(); globals.flush() } }
     fun runTask(ref: String, inputs: Map<String, String> = emptyMap(), source: String): Boolean {
         val t = store.now.findTask(ref) ?: return false
         launch(RunRequest(t, inputs, source)); return true
@@ -81,7 +86,7 @@ class FlowrivoApp : Application() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
             override fun onActivityStarted(a: android.app.Activity) { AppState.visible = ++started > 0 }
-            override fun onActivityStopped(a: android.app.Activity) { AppState.visible = --started > 0 }
+            override fun onActivityStopped(a: android.app.Activity) { AppState.visible = --started > 0; if (!AppState.visible) hub.flush() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             override fun onActivityResumed(a: android.app.Activity) { signals.resumed(a) }
             override fun onActivityPaused(a: android.app.Activity) {}
@@ -89,7 +94,8 @@ class FlowrivoApp : Application() {
             override fun onActivityDestroyed(a: android.app.Activity) {}
             private val signals get() = Hub.get.signals
         })
-        if (hub.prefs.engineOn) MonitorService.start(this)
+        MonitorService.resume(hub)
+        Timers.restore(hub)
         hub.backups.schedule()
     }
 }
@@ -103,5 +109,5 @@ object SafeMode {
     }
     fun check(hub: Hub) { if (active(hub)) hub.notices.safeMode() }
     fun active(hub: Hub) = hub.prefs.safeModeUntil > System.currentTimeMillis()
-    fun leave(hub: Hub) { hub.prefs.safeModeUntil = 0; hub.prefs.crashTimes = ""; hub.engine.sync() }
+    fun leave(hub: Hub) { hub.prefs.safeModeUntil = 0; hub.prefs.crashTimes = ""; hub.notices.safeModeOver(); hub.engine.sync() }
 }

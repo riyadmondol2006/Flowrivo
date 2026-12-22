@@ -65,10 +65,13 @@ class Signals {
     fun monitorStarted() { started.tryEmit(Unit) }
 }
 
+/** Broadcasts any app could fake, and the permission only the phone's own sender holds. */
+private val SENDER = mapOf("android.provider.Telephony.SMS_RECEIVED" to "android.permission.BROADCAST_SMS", "android.intent.action.DATA_SMS_RECEIVED" to "android.permission.BROADCAST_SMS", "android.provider.Telephony.WAP_PUSH_RECEIVED" to "android.permission.BROADCAST_WAP_PUSH")
+
 /** System broadcasts as a flow, for as long as someone is listening. */
 fun Context.broadcasts(vararg actions: String, filter: IntentFilter.() -> Unit = {}): Flow<Intent> = callbackFlow {
     val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { trySend(i) } }
-    ContextCompat.registerReceiver(this@broadcasts, r, IntentFilter().apply { actions.forEach(::addAction); filter() }, ContextCompat.RECEIVER_EXPORTED)
+    ContextCompat.registerReceiver(this@broadcasts, r, IntentFilter().apply { actions.forEach(::addAction); filter() }, actions.firstNotNullOfOrNull { SENDER[it] }, null, ContextCompat.RECEIVER_EXPORTED)
     awaitClose { runCatching { unregisterReceiver(r) } }
 }
 fun Context.sticky(action: String): Intent? = ContextCompat.registerReceiver(this, null, IntentFilter(action), ContextCompat.RECEIVER_EXPORTED)
@@ -100,9 +103,9 @@ class Alarms(private val ctx: Context, private val hub: Hub) {
             else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
-    fun fire(key: String) { waiting[key]?.complete(Unit) ?: run { missed[key] = System.currentTimeMillis() } }
+    fun fire(key: String) { hub.awake("alarm", 10_000); waiting[key]?.complete(Unit) ?: run { missed[key] = System.currentTimeMillis() } }
 }
 
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { i.getStringExtra("key")?.let { Hub.orNull?.alarms?.fire(it) }; if (Hub.orNull?.prefs?.engineOn == true) MonitorService.start(c) }
+    override fun onReceive(c: Context, i: Intent) { val hub = Hub.orNull ?: return; i.getStringExtra("key")?.let { hub.alarms.fire(it) }; MonitorService.resume(hub) }
 }

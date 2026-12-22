@@ -61,11 +61,18 @@ object Maths {
                 else -> return v
             }
         }
-        private fun unary(): Double = when {
-            eat("-") -> -unary()
-            eat("+") -> unary()
-            peekNot() -> { pos++; b(unary() == 0.0) }
-            else -> power()
+        private var depth = 0
+        private fun unary(): Double {
+            // Every bracket, sign and power passes through here, so this is the one place to stop runaway nesting.
+            if (++depth > 200) throw MathError("That sum is nested too deeply")
+            val v = when {
+                eat("-") -> -unary()
+                eat("+") -> unary()
+                peekNot() -> { pos++; b(unary() == 0.0) }
+                else -> power()
+            }
+            depth--
+            return v
         }
         private fun peekNot(): Boolean { skip(); return pos < src.length && src[pos] == '!' && src.getOrNull(pos + 1) != '=' }
         private fun power(): Double { val v = atom(); return if (eat("^")) v.pow(unary()) else v }

@@ -25,6 +25,11 @@ class VariablesTest {
         t("36,29", "%csv.Age"); t("Go,Stop", "%html[a]"); t("x.html,y.html", "%html[a]=:=href")
         t("""{"id":1}.txt""", "%json[items(1)].txt")
     }
+    @Test fun unsetReferencesStayAsWritten() { t("%zz(2) and %zz(#x)", "%zz(%i) and %zz(#x)"); t("%name(2)", "%name(%i)"); t("%Ada", "%%name"); t("Ada[2].x", "%name[%i].x"); t("Ada[2]", "%%ptr[%i]"); t("%%zz(2)", "%%zz(%i)") }
+    @Test(timeout = 5000) fun nestingNeverTakesForever() {
+        for (open in listOf("%zz(", "%name[", "%%zz(", "%%name[", "%json[")) { val close = if ('(' in open) ")" else "]"; x.expand(open.repeat(60) + "%name" + close.repeat(60)); x.expand(open.repeat(3000)) }
+        x.expand("%".repeat(20_000)); v.set("Bomb", "%Bomb ".repeat(200)); assertTrue(x.expandDeep("%Bomb").length < 50_000_000)
+    }
     @Test fun arrayElementsAreScalars() { v.set("list4", "x"); t("4", "%list(#)"); v.set("list4", null); t("3", "%list(#)") }
 }
 
@@ -33,6 +38,7 @@ class MathsTest {
     @Test fun basics() { t(7.0, "1+2*3"); t(9.0, "(1+2)*3"); t(-4.0, "-2^2"); t(512.0, "2^3^2"); t(1.0, "10%3"); t(0.5, "1/2"); t(3.0, "max(1,3,2)"); t(1.0, "2>1 && 3!=4"); t(8.0, "2 ^ 3"); t(2.5, "round(2.46,1)") }
     @Test fun format() { assertEquals("0.1", Maths.format(0.1)); assertEquals("3", Maths.format(3.0)); assertEquals("0.333", Maths.format(1 / 3.0)); assertEquals("0", Maths.format(-0.0001)) }
     @Test(expected = Maths.MathError::class) fun divZero() { Maths.eval("1/0") }
+    @Test fun deepNestingIsRefused() { for (s in listOf("(".repeat(50_000) + "1", "-".repeat(50_000) + "1", "2" + "^2".repeat(50_000))) assertThrows(Maths.MathError::class.java) { Maths.eval(s) }; t(1.0, "(".repeat(100) + "1" + ")".repeat(100)) }
     @Test(expected = Maths.MathError::class) fun junk() { Maths.eval("2 apples") }
 }
 
@@ -40,6 +46,18 @@ class MatchingTest {
     @Test fun globs() {
         assertTrue(Matching.matches("hello*", "Hello there")); assertFalse(Matching.matches("Hello*", "hello there")); assertTrue(Matching.matches("cat/dog", "dog")); assertTrue(Matching.matches("!cat", "dog"))
         assertTrue(Matching.matches("a+", "ab")); assertFalse(Matching.matches("a+", "a")); assertTrue(Matching.matches("/sdcard/*", "/sdcard/x.txt")); assertTrue(Matching.matches("1\\*2", "1*2")); assertTrue(Matching.matches("(x)", "(x)"))
+    }
+    @Test fun globEdges() {
+        fun y(p: String, s: String) = assertTrue("$p should match $s", Matching.matches(p, s))
+        fun n(p: String, s: String) = assertFalse("$p shouldn't match $s", Matching.matches(p, s))
+        y("*", ""); y("*", "a\nb"); n("+", ""); y("+", "x"); y("a*b*c", "aXbbYc"); n("a*b*c", "abcd"); y("*ab", "aab"); y("*a+b", "xaab"); n("a+b", "ab"); y("+b", "ab"); y("a\\", "a\\"); y("a\\+", "a+"); n("a\\+", "ab"); y("**a**", "a"); y("été", "ÉTÉ"); n("!a*", "abc"); y("a.c", "a.c"); n("a.c", "abc")
+    }
+    @Test(timeout = 5000) fun globsStayQuickOnLongText() { assertFalse(Matching.matches("*a*a*a*a*a*b", "a".repeat(20_000))) }
+    @Test fun unknownAnswersStayUnknown() {
+        fun c(m: GroupMode, vararg b: Boolean?) = Conditions.combineKnown(m, b.toList())
+        assertEquals(false, c(GroupMode.ALL, false, null)); assertNull(c(GroupMode.ALL, true, null)); assertEquals(true, c(GroupMode.ANY, true, null)); assertNull(c(GroupMode.ANY, false, null))
+        assertNull(c(GroupMode.NONE, null)); assertEquals(false, c(GroupMode.NONE, true, null)); assertEquals(false, c(GroupMode.ONE, true, true, null)); assertNull(c(GroupMode.ONE, true, null))
+        for (m in GroupMode.entries) for (l in listOf(listOf(), listOf(true), listOf(false), listOf(true, false), listOf(true, true), listOf(false, false))) assertEquals("$m $l", Conditions.combine(m, l.map { { it } }), Conditions.combineKnown(m, l))
     }
     @Test fun conditionText() {
         val x = Expander(MemoryVarStore(mapOf("a" to "5", "b" to "hi")))
@@ -55,7 +73,13 @@ class RunnerTest {
         action("t.flaky", "Flaky", "") { if (++n < 3) fail("Not yet"); set("ok", n) }
         action("t.side", "Side effect", "", form = { text("x", "X") }) { set("touched", str("x")) }
         action("t.cancel", "Throws", "") { throw java.io.IOException("disk full") }
+        action("t.foreign", "Waits for something cancelled", "") { CompletableDeferred<Unit>().apply { cancel() }.await() }
+        action("t.deep", "Recurses", "") { fun f(i: Int): Int { return f(i + 1) + 1 }; set("x", f(0)) }
+        action("t.secret", "Secret", "", form = { text("password", "P"); text("headers", "H"); text("url", "U") }) { listOf("password", "headers", "url").forEach { str(it) }; set("api_token", "abc"); set("out", "fine") }
+        action("t.ask", "Asks", "", form = { text("type", "T"); text("var", "V") }) { choice("type"); set(str("var"), "hunter2") }
+        action("t.busy", "Busy", "") { busy.incrementAndGet().let { n -> most.accumulateAndGet(n, ::maxOf) }; try { delay(20) } finally { busy.decrementAndGet() } }
     }
+    private val busy = java.util.concurrent.atomic.AtomicInteger(); private val most = java.util.concurrent.atomic.AtomicInteger()
     private var ws = Workspace()
     private val globals = MemoryVarStore()
     private val ended = ArrayList<RunTrace>()
@@ -77,11 +101,32 @@ class RunnerTest {
             s(Blocks.CONTINUE, cond = test("%j", Op.EQ, "b")), s(Blocks.BREAK, cond = test("%i", Op.EQ, "2")), set("Out", "%i%j ", append = true), s(Blocks.END_FOR), s(Blocks.END_FOR)).also { assertEquals(it.message, RunStatus.DONE, it.status) }
         assertEquals("1a 1c 3a 3c ", globals.get("Out"))
     }
+    @Test fun skippedLoopSkipsItsSteps() = runTest { val t = go(set("N", "0"), s(Blocks.FOR, "var" to "i", "items" to "1:3", cond = test("1", Op.EQ, "2")), set("N", "1"), s(Blocks.END_FOR), set("After", "1")); assertEquals(t.message, RunStatus.DONE, t.status); assertEquals("0", globals.get("N")); assertEquals("1", globals.get("After")) }
+    @Test fun leavingALoopEarlyForgetsIt() = runTest { val t = go(s(Blocks.FOR, "var" to "i", "items" to "1:3"), s(Blocks.END_FOR, cond = test("%i", Op.LT, "2")), s(Blocks.BREAK)); assertEquals("Leave loop only works inside For", t.message) }
+    @Test fun jumpingIntoABranchDoesntRunTheOther() = runTest {
+        go(s(Blocks.GOTO, "to" to "label", "label" to "in"), s(Blocks.IF, cond = test("1", Op.EQ, "2")), Step(type = "var.set", args = mapOf("name" to "A", "to" to "1"), label = "in"), s(Blocks.ELSE), set("B", "1"), s(Blocks.END_IF)); assertEquals("1", globals.get("A")); assertNull(globals.get("B"))
+    }
+    @Test fun gotoLeavesNestedLoops() = runTest {
+        val t = go(set("N", ""), s(Blocks.FOR, "var" to "i", "items" to "1:3"), s(Blocks.FOR, "var" to "j", "items" to "1:3"), set("N", "%i%j ", append = true), s(Blocks.GOTO, "to" to "label", "label" to "out", cond = test("%i%j", Op.EQ, "12")), s(Blocks.END_FOR), s(Blocks.END_FOR), Step(type = "var.set", args = mapOf("name" to "Out", "to" to "1"), label = "out"), s(Blocks.BREAK))
+        assertEquals("11 12 ", globals.get("N")); assertEquals("1", globals.get("Out")); assertEquals("Leave loop only works inside For", t.message)
+    }
+    @Test fun badRangesAndPatternsEndTheRun() = runTest {
+        for (x in listOf("1:99999999999", "1:200000", "%L(#?~R[)")) { globals.setArray("L", listOf("a")); ended.clear(); val r = runner(); val t = r.run(RunRequest(TaskDef(name = "t", steps = listOf(s(Blocks.FOR, "var" to "i", "items" to x), s(Blocks.END_FOR))))); assertEquals(x, RunStatus.FAILED, t.status); assertEquals(1, ended.size); assertTrue(r.running().isEmpty()) }
+        assertEquals(3, Items.parse("2147483645:2147483647", MemoryVarStore(), Expander(MemoryVarStore())).size)
+    }
     @Test fun emptyLoopIsSkipped() = runTest { go(set("N", "0"), s(Blocks.FOR, "var" to "i", "items" to "%none()"), set("N", "1"), s(Blocks.END_FOR)); assertEquals("0", globals.get("N")) }
     @Test fun gotoLabelCountsUp() = runTest { go(set("C", "0"), Step(type = "var.add", args = mapOf("name" to "C"), label = "again"), s(Blocks.GOTO, "to" to "label", "label" to "again", cond = test("%C", Op.LT, "5"))); assertEquals("5", globals.get("C")) }
     @Test fun errorsStopAndExplain() = runTest { val t = go(s("t.fail"), set("After", "1")); assertEquals(RunStatus.FAILED, t.status); assertEquals("Step 1, Fail: Nope", t.message); assertNull(globals.get("After")) }
     @Test fun continueKeepsErrorVariables() = runTest { go(s("t.fail", onError = OnError(ErrorMode.CONTINUE)), set("Err", "%err %errmsg")); assertEquals("7 Nope", globals.get("Err")) }
     @Test fun ordinaryExceptionsAreReported() = runTest { assertEquals("Step 1, Throws: disk full", go(s("t.cancel")).message) }
+    @Test fun errorCodeIsNeverStale() = runTest { go(s("t.fail", onError = OnError(ErrorMode.CONTINUE)), s("t.cancel", onError = OnError(ErrorMode.CONTINUE)), set("Err", "%err")); assertEquals("1", globals.get("Err")) }
+    @Test fun someoneElsesCancellationIsAFailure() = runTest { val t = go(s("t.foreign", onError = OnError(ErrorMode.CONTINUE)), set("On", "1")); assertEquals(RunStatus.DONE, t.status); assertEquals("1", globals.get("On")) }
+    @Test fun runawayActionsEndTheRun() = runTest { val t = go(s("t.deep")); assertEquals(RunStatus.FAILED, t.status); assertTrue(t.message, "nested too deeply" in t.message); assertEquals(1, ended.size) }
+    @Test fun aFailingListenerDoesntStopRuns() = runTest { val r = TaskRunner(MapRegistry(CoreActions.all), { ws }, globals, host, listener = object : RunListener { override fun onStart(trace: RunTrace) = error("a"); override fun onStep(runId: Long, step: StepTrace) = error("b"); override fun onEnd(trace: RunTrace) = error("c") }); assertEquals(RunStatus.DONE, r.run(RunRequest(TaskDef(name = "t", steps = listOf(set("K", "1"))))).status) }
+    @Test fun secretsStayOutOfTraces() = runTest {
+        val t = go(s("t.secret", "password" to "hunter2", "headers" to "Accept: x\nAuthorization: Bearer hunter2", "url" to "http://a/?token=hunter2&x=1#" + "ab12".repeat(12)), set("HassToken", "hunter2"), s("t.ask", "type" to "password", "var" to "typed"), s("t.ask", "type" to "text", "var" to "Name"))
+        val all = t.steps.joinToString("\n") { "${it.args} ${it.changed} ${it.message}" }.substringBeforeLast("\n"); assertFalse(all, "hunter2" in all || "ab12ab12" in all || "abc" in all); assertTrue(all, "Accept: x" in all && "x=1" in all && "fine" in all); assertEquals("hunter2", globals.get("HassToken")); assertEquals("hunter2", t.steps.last().changed["%Name"])
+    }
     @Test fun retrySucceeds() = runTest { val t = go(s("t.flaky", onError = OnError(ErrorMode.RETRY, 3, 10)), set("Got", "%ok")); assertEquals(RunStatus.DONE, t.status); assertEquals("3", globals.get("Got")); assertEquals(2, t.steps.count { it.status == StepStatus.FAILED }) }
     @Test fun childTasksReturnValues() = runTest {
         val child = TaskDef(name = "Child", steps = listOf(s(Blocks.RETURN, "value" to "got %par1")))
@@ -96,6 +141,12 @@ class RunnerTest {
     @Test fun runawayRecursionStops() = runTest { val me = TaskDef(id = "x", name = "Loop", collision = Collision.PARALLEL, steps = listOf(s("flow.run_task", "task" to "Loop"))); ws = ws.copy(tasks = listOf(me)); val t = runner().run(RunRequest(me)); assertEquals(RunStatus.FAILED, t.status); assertTrue(t.message, "40 deep" in t.message) }
     @Test fun stopEndsOnlyThisTask() = runTest { val t = go(s(Blocks.STOP), set("Never", "1")); assertEquals(RunStatus.DONE, t.status); assertNull(globals.get("Never")); assertEquals(RunStatus.FAILED, go(s(Blocks.STOP, "error" to "true", "message" to "bad")).status) }
     @Test fun dryRunTouchesNothing() = runTest { val t = runner().run(RunRequest(TaskDef(name = "d", steps = listOf(set("x", "hi"), s("t.side", "x" to "%x"))), dryRun = true)); assertEquals(StepStatus.DRY, t.steps[1].status); assertEquals("hi", t.steps[1].args["x"]) }
+    @Test fun dryRunLeavesGlobalsAlone() = runTest {
+        globals.set("Keep", "old"); globals.setArray("L", listOf("a", "b")); val other = TaskDef(id = "o", name = "Other", steps = listOf(s("flow.wait", "s" to "60"))); val child = TaskDef(name = "C", steps = listOf(set("Keep", "child"))); val h = TaskDef(id = "h", name = "H", steps = listOf(s("t.side", "x" to "1"), set("Handled", "1"))); ws = ws.copy(tasks = listOf(child, h, other)); val r = runner()
+        val o = async { r.run(RunRequest(other)) }; runCurrent()
+        val t = r.run(RunRequest(TaskDef(name = "d", errorTaskId = "h", steps = listOf(set("Keep", "new"), s("flow.run_task", "task" to "C"), set("See", "%Keep %L(#)"), s(Blocks.STOP, "task" to "Other"), s(Blocks.STOP, "error" to "true"))), dryRun = true)); assertEquals("child 2", t.steps.first { "%See" in it.changed }.changed["%See"])
+        assertEquals("old", globals.get("Keep")); assertNull(globals.get("See")); assertNull(globals.get("Handled")); assertTrue(r.isRunning("o")); o.cancel()
+    }
     @Test fun debuggerPausesAndSteps() = runTest {
         val d = Debugger().apply { begin() }
         val r = async { runner().run(RunRequest(TaskDef(name = "d", steps = listOf(set("x", "1"), set("x", "2")))), d) }
@@ -106,11 +157,20 @@ class RunnerTest {
         val j = async { r.run(RunRequest(t)) }; runCurrent(); assertTrue(r.isRunning(t.id)); assertEquals(RunStatus.SKIPPED, r.run(RunRequest(t)).status); r.stopTask("slow"); assertEquals(RunStatus.STOPPED, j.await().status); assertNull(globals.get("Late")); assertFalse(r.isRunning(t.id))
     }
     @Test fun queuedRunsAllHappen() = runTest { val r = runner(); val t = TaskDef(name = "q", collision = Collision.QUEUE, steps = listOf(s("flow.wait", "s" to "1"), Step(type = "var.add", args = mapOf("name" to "Q")))); List(3) { async { r.run(RunRequest(t)) } }.awaitAll(); assertEquals("3", globals.get("Q")) }
+    @Test fun twoTriggersAtOnceStillRunOnce() = runBlocking {
+        val r = runner(); for ((c, want) in listOf(Collision.SKIP_NEW to 1, Collision.STOP_OLD to 1, Collision.QUEUE to 1)) { most.set(0); val t = TaskDef(id = "$c", name = "$c", collision = c, steps = listOf(s("t.busy"))); repeat(20) { List(8) { async(Dispatchers.Default) { r.run(RunRequest(t)) } }.awaitAll() }; assertEquals("$c", want, most.get()); assertFalse(r.isRunning(t.id)) }
+    }
+    @Test fun newestRunWins() = runTest { val r = runner(); val t = TaskDef(name = "n", collision = Collision.STOP_OLD, steps = listOf(s("flow.wait", "s" to "5"), set("Won", "%n"))); val a = async { r.run(RunRequest(t, mapOf("n" to "1"))) }; runCurrent(); val b = async { r.run(RunRequest(t, mapOf("n" to "2"))) }; assertEquals(RunStatus.STOPPED, a.await().status); assertEquals(RunStatus.DONE, b.await().status); assertEquals("2", globals.get("Won")) }
+    @Test fun queuesDontGrowForever() = runTest { val r = runner(); val t = TaskDef(name = "q", collision = Collision.QUEUE, steps = listOf(s("flow.wait", "s" to "1"))); val all = List(150) { async { r.run(RunRequest(t)).status } }.awaitAll(); assertEquals(101, all.count { it == RunStatus.DONE }); assertEquals(49, all.count { it == RunStatus.SKIPPED }) }
+    @Test fun stoppingAParentStopsItsChildren() = runTest { val child = TaskDef(id = "c", name = "Child", steps = listOf(s("flow.wait", "s" to "60"), set("Late", "1"))); ws = ws.copy(tasks = listOf(child)); val r = runner(); val p = TaskDef(name = "P", steps = listOf(s("flow.run_task", "task" to "Child"), set("Late", "2"))); val j = async { r.run(RunRequest(p)) }; runCurrent(); assertTrue(r.isRunning("c")); r.stopTask("P"); assertEquals(RunStatus.STOPPED, j.await().status); assertFalse(r.isRunning("c")); assertNull(globals.get("Late")) }
     @Test fun missingEndIfIsExplained() = runTest { val t = go(s(Blocks.IF, cond = test("1", Op.EQ, "2")), set("Z", "1")); assertEquals(RunStatus.FAILED, t.status); assertEquals("This If has no End If", t.message) }
     @Test fun builtInsRead() = runTest { go(set("B", "%BATT")); assertEquals("80", globals.get("B")) }
     @Test fun errorHandlerTaskRuns() = runTest {
         val h = TaskDef(id = "h", name = "Handler", steps = listOf(set("Handled", "%errtask: %errmsg"))); ws = ws.copy(tasks = listOf(h))
         runner().run(RunRequest(TaskDef(name = "Main", errorTaskId = "h", steps = listOf(s("t.fail"))))); assertEquals("Main: Step 1, Fail: Nope", globals.get("Handled"))
+    }
+    @Test(timeout = 10_000) fun errorHandlersDontHandleEachOther() = runTest {
+        val a = TaskDef(id = "a", name = "A", errorTaskId = "b", steps = listOf(s("t.fail"))); val b = TaskDef(id = "b", name = "B", errorTaskId = "a", steps = listOf(s("t.fail"))); ws = ws.copy(tasks = listOf(a, b)); runner().run(RunRequest(a)); assertEquals(listOf("A", "B"), ended.map { it.taskName })
     }
 }
 
@@ -123,6 +183,11 @@ class CoreActionsTest {
     }
     @Test fun replaceAndSection() { run("var.replace", "name" to "T", "find" to "\\d+", "with" to "#", "matches" to "M") { set("T", "a1b22") }; assertEquals("a#b#", g.get("T")); assertEquals("22", g.get("M2")); run("var.section", "name" to "T", "from" to "2", "length" to "2", "var" to "S"); assertEquals("#b", g.get("S")) }
     @Test fun dates() { run("date.format", "from" to "format", "in" to "2026-01-31 10:00", "infmt" to "yyyy-MM-dd HH:mm", "unit" to "months", "offset" to "1", "out" to "yyyy-MM-dd", "var" to "D"); assertEquals("2026-02-28", g.get("D")) }
+    @Test fun alarmsAcrossClockChanges() {
+        val z = java.time.ZoneId.of("Europe/Berlin"); val half = java.time.LocalTime.of(2, 30); fun next(from: java.time.ZonedDateTime) = Dates.next(half, emptySet(), from)
+        val spring = next(java.time.ZonedDateTime.of(2026, 3, 28, 12, 0, 0, 0, z)); assertEquals("2026-03-29T03:30+02:00[Europe/Berlin]", "$spring"); assertEquals("2026-03-30T02:30+02:00[Europe/Berlin]", "${next(spring)}")
+        val autumn = next(java.time.ZonedDateTime.of(2026, 10, 24, 12, 0, 0, 0, z)); assertEquals("2026-10-25T02:30+02:00[Europe/Berlin]", "$autumn"); assertEquals("once, not twice", "2026-10-26T02:30+01:00[Europe/Berlin]", "${next(autumn)}")
+    }
     @Test fun conversions() { assertEquals("ff", CoreActions.convert("255", "dec_hex")); assertEquals("a%20b", CoreActions.convert("a b", "url_encode")); assertEquals("32", CoreActions.convert("0", "c_f")); assertEquals("aGk=", CoreActions.convert("hi", "b64_encode")) }
     @Test fun simplePatternCaptures() { run("var.match", "text" to "Hello Sam, you are 30", "pattern" to "Hello \$name, you are \$age").also { assertEquals(it.message, RunStatus.DONE, it.status); assertEquals("Sam", it.steps[0].changed["%name"]); assertEquals("30", it.steps[0].changed["%age"]) } }
     @Test fun badInputIsExplained() { assertEquals("Step 1, Set variable: Variable is empty", run("var.set", "to" to "x").message); assertTrue(run("json.format", "json" to "{oops").message.contains("isn't valid JSON")) }
@@ -146,4 +211,48 @@ class ImportTest {
     }
     @Test fun workspaceRoundTrips() { val w = Workspace(flows = listOf(FlowDef(name = "a", trigger = TriggerNode.Group(children = listOf(TriggerNode.Leaf(type = "x", args = mapOf("k" to "v")))))), tasks = listOf(TaskDef(name = "t", steps = listOf(Step(type = "var.set", cond = Cond.Test("%a", Op.SET)))))); val s = FlowrivoJson.encodeToString(Workspace.serializer(), w); assertEquals(w, FlowrivoJson.decodeFromString(Workspace.serializer(), s)) }
     @Test fun renameLeavesLongerNamesAlone() = assertEquals("%b %abc %b(1) %b2", Refactor.rename("%a %abc %a(1) %a2", "a", "b"))
+}
+
+class WatchingTest {
+    private fun leaf(id: String, invert: Boolean = false) = TriggerNode.Leaf(id, "t", invert = invert)
+    private fun group(m: GroupMode, vararg c: TriggerNode) = TriggerNode.Group(mode = m, children = c.toList())
+
+    @Test fun truthMixesStatesAndEvents() {
+        val t = group(GroupMode.ALL, leaf("e"), group(GroupMode.ANY, leaf("s"), leaf("n", invert = true)))
+        assertEquals(false, t.truth(mapOf("s" to true, "n" to true), null)); assertEquals(true, t.truth(mapOf("s" to true, "n" to true), "e")); assertEquals(true, t.truth(mapOf("s" to false, "n" to false), "e")); assertEquals(false, t.truth(mapOf("s" to false, "n" to true), "e"))
+    }
+    @Test fun aSilentTriggerIsUnknownNotOff() {
+        assertNull(group(GroupMode.NONE, leaf("s")).truth(mapOf("s" to null), null)); assertNull(leaf("s", invert = true).truth(mapOf("s" to null), null))
+        assertEquals(false, group(GroupMode.ALL, leaf("s"), leaf("x")).truth(mapOf("s" to null, "x" to false), null)); assertEquals(false, group(GroupMode.ALL).truth(emptyMap(), null))
+    }
+    @Test fun holdCountsFromTheStart() {
+        val h = Hold(1000); assertEquals(1000L, h.left(true, 0)); assertEquals("new details don't start it over", 400L, h.left(true, 600)); assertEquals(0L, h.left(true, 1000)); assertEquals(0L, h.left(true, 1100))
+        assertEquals(0L, h.left(false, 1200)); assertEquals(1000L, h.left(true, 1300)); assertEquals(0L, h.left(false, 1400)); assertEquals(1000L, h.left(true, 1500))
+        assertEquals("already counted before a restart", 0L, Hold(1000, counted = true).left(true, 0))
+    }
+    @Test fun loopsAreNoticed() { val g = LoopGuard(5, 1000, 5000); assertTrue((0L..4L).all { g.allows(it) }); assertFalse(g.allows(5)); assertFalse(g.allows(5004)); assertTrue(g.allows(5005)); val slow = LoopGuard(5, 1000, 5000); assertTrue((0L..100L).all { slow.allows(it * 250) }) }
+
+    @Test fun settingsGoBackToTheFirstValue() {
+        val p = PutBack(); val day = mapOf("vol" to 7, "light" to 100); val night = mapOf("vol" to 0, "light" to 100)
+        p.begin("f", day); assertNull(p.finish("f", day, night)); p.begin("f", night); assertNull(p.finish("f", night, night)); assertEquals(mapOf("vol" to 7), p.kept("f")); assertEquals(mapOf("vol" to 7), p.end("f")); assertNull(p.end("f"))
+    }
+    @Test fun settingsWaitForTheTaskToFinish() {
+        val p = PutBack(); val a = mapOf("vol" to 7); val b = mapOf("vol" to 0)
+        p.begin("f", a); assertNull(p.end("f")); assertEquals(mapOf("vol" to 7), p.finish("f", a, b))
+        p.begin("f", a); assertNull(p.end("f")); p.begin("f", b); assertNull("it came back on", p.finish("f", a, b)); assertNull(p.finish("f", b, b)); assertEquals(mapOf("vol" to 7), p.end("f"))
+        p.load("g", a); assertEquals(a, p.end("g"))
+    }
+}
+
+class ReplayTest {
+    private val f = FlowDef(id = "f", name = "F"); private val g = FlowDef(id = "g", name = "G"); private val h = FlowDef(id = "h", name = "H")
+    private fun ws(vararg x: FlowDef) = Workspace(flows = x.toList())
+
+    @Test fun undoKeepsWhatTasksChangedSince() {
+        val before = ws(f, g); val after = ws(f.copy(name = "New"), g); val now = after.copy(flows = after.flows.map { if (it.id == "g") it.copy(enabled = false) else it }, tiles = listOf(TileDef(1, active = true)))
+        val u = now.replay(after, before); assertEquals(listOf(f, g.copy(enabled = false)), u.flows); assertEquals(1, u.tiles.size); assertEquals(now, u.replay(before, after)); assertSame(before, after.replay(after, before))
+    }
+    @Test fun undoDoesntSwitchAFlowBackOn() { val now = ws(f.copy(name = "New", enabled = false)); assertEquals(listOf(f.copy(enabled = false)), now.replay(ws(f.copy(name = "New")), ws(f)).flows); assertEquals(listOf(f), ws(f.copy(enabled = false), g).replay(ws(f.copy(enabled = false)), ws(f)).flows.filter { it.id == "f" }) }
+    @Test fun undoPutsDeletedItemsBackInPlace() { val now = ws(f, h.copy(enabled = false)); assertEquals(listOf("f", "g", "h"), now.replay(ws(f, h), ws(f, g, h)).flows.map { it.id }); assertEquals(listOf("f", "h"), ws(f, g, h.copy(enabled = false)).replay(ws(f, g, h), ws(f, h)).flows.map { it.id }) }
+    @Test fun undoRestoresOrder() = assertEquals(listOf("h", "f", "g"), ws(f, g, h.copy(enabled = false)).replay(ws(f, g, h), ws(h, f, g)).flows.map { it.id })
 }

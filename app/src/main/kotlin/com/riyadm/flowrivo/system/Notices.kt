@@ -70,7 +70,11 @@ class Notices(private val ctx: Context, private val hub: Hub) {
         pending[f.id] = vars
         nm.notify(f.id.hashCode(), NotificationCompat.Builder(ctx, CH_ASK).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.ask_run, f.name)).setContentText(hub.store.now.task(f.enterTaskId)?.name).setAutoCancel(true).setTimeoutAfter(3_600_000).setContentIntent(act("ask_yes") { putExtra("flow", f.id) }).addAction(0, ctx.getString(R.string.run), act("ask_yes") { putExtra("flow", f.id) }).addAction(0, ctx.getString(R.string.skip), act("ask_no") { putExtra("flow", f.id) }).build())
     }
-    fun taskFailed(t: RunTrace) { hub.builtins.last["LASTERR"] = t.message; nm.notify(t.taskId.hashCode(), NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.failed, t.taskName)).setContentText(t.message).setStyle(NotificationCompat.BigTextStyle().bigText(t.message)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("run/${t.id}")).build()) }
+    /** The flow has ended, so saying yes now would start it at the wrong time. */
+    fun unask(id: String) { pending.remove(id); nm.cancel(id.hashCode()) }
+    fun backupFailed(why: String) = nm.notify(78, NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle("Your backup needs a look").setContentText(why).setStyle(NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("backups")).build())
+    fun safeModeOver() = nm.cancel(77)
+    fun taskFailed(t: RunTrace) { nm.notify(t.taskId.hashCode(), NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.failed, t.taskName)).setContentText(t.message).setStyle(NotificationCompat.BigTextStyle().bigText(t.message)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("run/${t.id}")).build()) }
     fun safeMode() = nm.notify(77, NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.safe_mode)).setContentText(ctx.getString(R.string.safe_mode_text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(R.string.safe_mode_text))).setContentIntent(page("health")).build())
     fun timer(name: String, endsAt: Long, paused: Long?) { val b = NotificationCompat.Builder(ctx, CH_TIMER).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(name).setOngoing(true).setOnlyAlertOnce(true); if (paused != null) b.setContentText(ctx.getString(R.string.paused_left, Explain.span((paused / 1000).toInt()))).addAction(0, ctx.getString(R.string.resume), act("timer") { putExtra("task", name); putExtra("n", "resume") }) else b.setWhen(endsAt).setUsesChronometer(true).setChronometerCountDown(true).addAction(0, ctx.getString(R.string.pause), act("timer") { putExtra("task", name); putExtra("n", "pause") }); b.addAction(0, ctx.getString(R.string.cancel), act("timer") { putExtra("task", name); putExtra("n", "cancel") }); nm.notify("timer", name.hashCode(), b.build()) }
     fun timerGone(name: String) = nm.cancel("timer", name.hashCode())
@@ -95,8 +99,17 @@ object Timers {
     private class T(var end: Long, var left: Long?, val task: String?, val show: Boolean, var job: Job?)
     private val all = ConcurrentHashMap<String, T>()
     fun names() = all.keys.toList()
-    fun act(hub: Hub, name: String, what: String, sec: Long, task: String?, show: Boolean) {
-        fun arm(t: T) { t.job = hub.scope.launch { hub.alarms.until("timer.$name", t.end); all.remove(name); hub.notices.timerGone(name); hub.signals.timers.tryEmit(name); t.task?.let { hub.runTask(it, mapOf("timer" to name), "Timer $name") } }; if (t.show) hub.notices.timer(name, t.end, null) }
+    private fun arm(hub: Hub, name: String, t: T) { t.job = hub.scope.launch { hub.alarms.until("timer.$name", t.end); all.remove(name, t); save(hub); hub.notices.timerGone(name); hub.signals.timers.tryEmit(name); t.task?.let { hub.runTask(it, mapOf("timer" to name), "Timer $name") } }; if (t.show) hub.notices.timer(name, t.end, null) }
+    private fun sp(hub: Hub) = hub.app.getSharedPreferences("timers", Context.MODE_PRIVATE)
+    @Synchronized private fun save(hub: Hub) = sp(hub).edit().clear().apply { all.forEach { (n, t) -> putString(n, "${t.end}|${t.left ?: ""}|${t.show}|${t.task.orEmpty()}") } }.apply()
+    /** Timers outlive the process. One that ran out while the phone was off finishes now. */
+    @Synchronized fun restore(hub: Hub) = sp(hub).all.forEach { (n, v) ->
+        val p = (v as? String)?.split('|', limit = 4)?.takeIf { it.size == 4 } ?: return@forEach
+        val t = T(p[0].toLongOrNull() ?: return@forEach, p[1].toLongOrNull(), p[3].ifEmpty { null }, p[2] == "true", null)
+        if (all.putIfAbsent(n, t) == null) { if (t.left == null) arm(hub, n, t) else if (t.show) hub.notices.timer(n, 0, t.left) }
+    }
+    @Synchronized fun act(hub: Hub, name: String, what: String, sec: Long, task: String?, show: Boolean) {
+        fun arm(t: T) = arm(hub, name, t)
         val o = all[name]
         when (what) {
             "start" -> { if (sec <= 0) throw StepFailure("Set how long the timer runs"); o?.job?.cancel(); T(System.currentTimeMillis() + sec * 1000, null, task, show, null).also { all[name] = it; arm(it) } }
@@ -104,6 +117,7 @@ object Timers {
             "resume" -> o?.left?.let { l -> o.end = System.currentTimeMillis() + l; o.left = null; arm(o) }
             else -> { o?.job?.cancel(); all.remove(name); hub.notices.timerGone(name) }
         }
+        save(hub)
     }
 }
 
@@ -165,7 +179,8 @@ class ExternalReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val hub = Hub.orNull ?: return; if (!hub.prefs.allowExternal) return
         when (i.action) {
-            "com.riyadm.flowrivo.RUN_TASK" -> hub.runTask(i.getStringExtra("task").orEmpty(), i.extras?.keySet().orEmpty().filter { it != "task" && VAR_NAME.matches(it) }.associateWith { i.getStringExtra(it).orEmpty() }, "Another app")
+            // Reading extras can throw when they hold a class we don't have, and that would bring the whole app down.
+            "com.riyadm.flowrivo.RUN_TASK" -> runCatching { i.extras?.keySet().orEmpty().filter { it != "task" && VAR_NAME.matches(it) }.associateWith { i.getStringExtra(it).orEmpty() } to i.getStringExtra("task").orEmpty() }.onSuccess { (inputs, task) -> hub.runTask(task, inputs, "Another app") }
             "com.riyadm.flowrivo.COMMAND" -> i.getStringExtra("command")?.let { hub.signals.commands.tryEmit(it to "Another app") }
             "com.riyadm.flowrivo.TRIGGER" -> hub.signals.extra.tryEmit(mapOf("type" to "trigger", "extra_id" to i.getStringExtra("id").orEmpty()))
         }

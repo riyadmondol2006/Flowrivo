@@ -13,13 +13,18 @@ class Prefs(ctx: Context) {
     /** Bumps on every change so screens can recompose. */
     val version = MutableStateFlow(0)
 
+    /** Every setting's default, which also says what type it is. A setting nobody has touched isn't in [sp] at all. */
+    private val known = HashMap<String, Any?>()
+
     private inner class P<T>(val def: T) : ReadWriteProperty<Any?, T> {
+        operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): P<T> { known[property.name] = def; return this }
+        /** A value stored with the wrong type reads as the default. Throwing here would stop the app from ever opening again. */
         @Suppress("UNCHECKED_CAST")
-        override fun getValue(thisRef: Any?, property: KProperty<*>): T = when (def) {
+        override fun getValue(thisRef: Any?, property: KProperty<*>): T = try { when (def) {
             is Boolean -> sp.getBoolean(property.name, def); is Int -> sp.getInt(property.name, def); is Long -> sp.getLong(property.name, def)
             is String -> sp.getString(property.name, def); is Set<*> -> sp.getStringSet(property.name, def as Set<String>)
             else -> error("Unsupported preference type")
-        } as T
+        } as T } catch (e: ClassCastException) { def }
         @Suppress("UNCHECKED_CAST")
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
             sp.edit { when (value) { is Boolean -> putBoolean(property.name, value); is Int -> putInt(property.name, value); is Long -> putLong(property.name, value); is String -> putString(property.name, value); is Set<*> -> putStringSet(property.name, value as Set<String>) } }
@@ -64,7 +69,13 @@ class Prefs(ctx: Context) {
     var allowExternal by P(false)
     var webUi by P(false)
     var webUiPort by P(8765)
-    var webUiToken by P("")
+    /** Whoever has this can run anything, so it's encrypted. The settings file goes into Android's cloud backup as it is. */
+    private val vault = Vault(ctx)
+    private var token: String? = null
+    var webUiToken: String
+        @Synchronized get() = token ?: (vault.get("webui") ?: sp.getString("webUiToken", null)?.also(::keepToken).orEmpty()).also { token = it }
+        @Synchronized set(v) { token = v; keepToken(v); version.value++ }
+    private fun keepToken(v: String) { if (runCatching { vault.put("webui", v) }.isSuccess) sp.edit { remove("webUiToken") } }
     var httpPortHint by P(1821)
     var adbEnabled by P(false)
     var adbHost by P("localhost")
@@ -93,9 +104,16 @@ class Prefs(ctx: Context) {
 
     fun raw(): Map<String, *> = sp.all
     fun put(key: String, value: String): Boolean {
-        val cur = sp.all[key]
-        sp.edit { when (cur) { is Boolean -> putBoolean(key, value.toBoolean()); is Int -> putInt(key, value.toIntOrNull() ?: return false); is Long -> putLong(key, value.toLongOrNull() ?: return false); is Set<*> -> return false; else -> putString(key, value) } }
+        val v = readPref(known[key], value) ?: return false
+        sp.edit { when (v) { is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is Long -> putLong(key, v); else -> putString(key, v as String) } }
         version.value++
         return true
     }
+}
+
+/** Reads [text] as the type of [like], or null when it doesn't fit or there's no such setting. */
+internal fun readPref(like: Any?, text: String): Any? = when (like) {
+    is Boolean -> when (text.trim().lowercase()) { "true", "on", "yes", "1" -> true; "false", "off", "no", "0" -> false; else -> null }
+    is Int -> text.trim().toIntOrNull(); is Long -> text.trim().toLongOrNull(); is String -> text
+    else -> null
 }

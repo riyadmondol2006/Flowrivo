@@ -102,8 +102,8 @@ object Places {
         need(ctx)
         val p = provider?.takeIf { lm(ctx).isProviderEnabled(it) } ?: provider(ctx, precise)
         return suspendCancellableCoroutine { c ->
-            val stop = CancellationSignal(); c.invokeOnCancellation { stop.cancel() }
-            if (Build.VERSION.SDK_INT >= 30) lm(ctx).getCurrentLocation(p, stop, ctx.mainExecutor) { if (c.isActive) c.resume(it) }
+            // Only one cancellation handler is allowed, so each branch registers its own.
+            if (Build.VERSION.SDK_INT >= 30) { val stop = CancellationSignal(); c.invokeOnCancellation { stop.cancel() }; lm(ctx).getCurrentLocation(p, stop, ctx.mainExecutor) { if (c.isActive) c.resume(it) } }
             else { val l = object : LocationListener { override fun onLocationChanged(x: Location) { lm(ctx).removeUpdates(this); if (c.isActive) c.resume(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
                 @Suppress("DEPRECATION") lm(ctx).requestSingleUpdate(p, l, Looper.getMainLooper()); c.invokeOnCancellation { lm(ctx).removeUpdates(l) } }
         }

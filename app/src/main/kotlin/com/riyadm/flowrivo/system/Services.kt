@@ -47,9 +47,9 @@ class MonitorService : Service() {
         val hub = Hub.get
         try {
             ServiceCompat.startForeground(this, Notices.MONITOR_ID, hub.notices.monitor(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
-        } catch (e: Exception) { android.util.Log.w("Flowrivo", "foreground refused", e); stopSelf(); return START_NOT_STICKY }
+        } catch (e: Exception) { android.util.Log.w("Flowrivo", "foreground refused", e); if (hub.prefs.engineOn) hub.engine.start(); stopSelf(); return START_NOT_STICKY }
         if (!hub.prefs.engineOn) { hub.engine.stop(); ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
-        hub.engine.start()
+        hub.engine.start(); boots(hub).edit().putInt("boot", bootCount(this)).apply()
         com.riyadm.flowrivo.net.WebUi.sync(hub)
         if (job == null) job = hub.scope.launch(Dispatchers.Main) { combine(hub.engine.status.map { s -> s.filterValues { it.active }.keys }.distinctUntilChanged(), hub.store.flow.map { w -> w.flows.count { it.enabled } }.distinctUntilChanged(), hub.prefs.version) { _, _, _ -> }.debounce(700).collect { getSystemService(NotificationManager::class.java).notify(Notices.MONITOR_ID, hub.notices.monitor()) } }
         return START_STICKY
@@ -57,16 +57,22 @@ class MonitorService : Service() {
     override fun onTaskRemoved(i: Intent?) { if (Hub.get.prefs.engineOn) start(this) }
     override fun onDestroy() { job?.cancel(); super.onDestroy() }
     companion object {
-        fun start(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.engine?.start() } }
+        fun start(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.let { h -> if (h.prefs.engineOn) h.engine.start() } } }
         fun setOn(hub: Hub, on: Boolean) { hub.prefs.engineOn = on; if (!on) hub.engine.stop(); start(hub.app) }
+
+        private fun boots(hub: Hub) = hub.app.getSharedPreferences("engine", Context.MODE_PRIVATE)
+        private fun bootCount(c: Context) = Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        /** Starts again after the process was killed. After a restart of the phone that takes "Start on boot", or someone opening the app first. */
+        fun resume(hub: Hub) { if (hub.prefs.engineOn && (hub.prefs.startOnBoot || boots(hub).getInt("boot", -1) == bootCount(hub.app))) start(hub.app) }
     }
 }
 
+/** Boot and updates, plus clock and exact alarm changes that would otherwise leave alarms wrong while the process is gone. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val hub = Hub.orNull ?: return
         if (i.action == Intent.ACTION_BOOT_COMPLETED) hub.signals.booted.tryEmit(System.currentTimeMillis())
-        if (hub.prefs.engineOn && (hub.prefs.startOnBoot || i.action != Intent.ACTION_BOOT_COMPLETED)) MonitorService.start(c)
+        MonitorService.resume(hub)
     }
 }
 
@@ -136,13 +142,14 @@ class NoteListener : NotificationListenerService() {
     }
     override fun onNotificationPosted(s: StatusBarNotification) {
         val sig = me ?: return
-        val quiet = Throttle.pass(s.packageName).not()
+        // Snoozed ones come back by themselves and count then, so they mustn't set off flows each time they're put off.
+        if (!Throttle.pass(s.packageName) && runCatching { snoozeNotification(s.key, 30_000) }.isSuccess) return
         val ev = read(s, NoteEvent.Kind.POSTED, s.key !in sig.activeNotes.value)
         sig.activeNotes.update { it + (s.key to ev) }
-        if (s.packageName != packageName || s.notification.channelId != Notices.CH_MONITOR) sig.notes.tryEmit(ev)
-        if (quiet) runCatching { snoozeNotification(s.key, 30_000) }
+        // A flow that answers any notification with one of its own would otherwise answer itself for ever.
+        if (s.packageName != packageName) sig.notes.tryEmit(ev)
     }
-    override fun onNotificationRemoved(s: StatusBarNotification, map: RankingMap?, reason: Int) { val sig = me ?: return; sig.activeNotes.update { it - s.key }; sig.notes.tryEmit(read(s, if (reason == REASON_CLICK) NoteEvent.Kind.CLICKED else NoteEvent.Kind.REMOVED, false)) }
+    override fun onNotificationRemoved(s: StatusBarNotification, map: RankingMap?, reason: Int) { val sig = me ?: return; val known = s.key in sig.activeNotes.value; sig.activeNotes.update { it - s.key }; if (known || reason != REASON_SNOOZED) sig.notes.tryEmit(read(s, if (reason == REASON_CLICK) NoteEvent.Kind.CLICKED else NoteEvent.Kind.REMOVED, false)) }
     companion object { @Volatile var live: NoteListener? = null; private set; fun need() = live ?: throw StepFailure("Flowrivo can't read notifications yet", Need.NOTIFICATION_ACCESS) }
 }
 /** Holds back a chatty app's repeat notifications. */
@@ -157,16 +164,32 @@ class AdminReceiver : DeviceAdminReceiver() {
 /** Decides about incoming calls using rules set by the Call screening action. */
 class Screening : CallScreeningService() {
     data class Rule(val match: String, val allow: Boolean, val reject: Boolean, val silence: Boolean, val skipLog: Boolean, val skipNote: Boolean)
+    /** Android lets the call through if there's no answer in five seconds, and looking up contacts can be slow. */
     override fun onScreenCall(d: Call.Details) {
-        val n = d.handle?.schemeSpecificPart.orEmpty(); val hub = Hub.orNull
-        val rule = rules.values.lastOrNull { People.matches(this, it.match, n) }
+        val n = d.handle?.schemeSpecificPart.orEmpty(); val hub = Hub.orNull ?: return respondToCall(d, CallResponse.Builder().build())
+        val now = synchronized(rules) { rules.values.toList() }
+        hub.scope.launch { val look = hub.scope.async(Dispatchers.IO) { now.lastOrNull { People.matches(this@Screening, it.match, n) } }; val rule = withTimeoutOrNull(3500) { look.await() }; answer(hub, d, n, rule) }
+    }
+    private fun answer(hub: Hub, d: Call.Details, n: String, rule: Rule?) {
         val r = CallResponse.Builder()
         if (rule != null && !rule.allow) { r.setDisallowCall(true).setRejectCall(rule.reject).setSkipCallLog(rule.skipLog).setSkipNotification(rule.skipNote) } else if (rule?.silence == true && Build.VERSION.SDK_INT >= 29) r.setSilenceCall(true)
         respondToCall(d, r.build())
-        hub?.builtins?.last?.put("CNUM", n)
-        hub?.signals?.calls?.tryEmit(mapOf("call_number" to n, "call_name" to People.name(this, n).orEmpty(), "call_blocked" to (rule != null && !rule.allow).toString()))
+        hub.builtins.last["CNUM"] = n
+        hub.signals.calls.tryEmit(mapOf("call_number" to n, "call_name" to People.name(this, n).orEmpty(), "call_blocked" to (rule != null && !rule.allow).toString()))
     }
-    companion object { val rules = java.util.Collections.synchronizedMap(LinkedHashMap<String, Rule>()) }
+    companion object {
+        /** Kept on disk, since Android often starts the process just for the call. */
+        val rules: MutableMap<String, Rule> by lazy { java.util.Collections.synchronizedMap(SavedMap(Hub.get.app.getSharedPreferences("screening", Context.MODE_PRIVATE), { r -> listOf(r.allow, r.reject, r.silence, r.skipLog, r.skipNote).joinToString("") { if (it) "1" else "0" } + r.match }, { s -> Rule(s.drop(5), s[0] == '1', s[1] == '1', s[2] == '1', s[3] == '1', s[4] == '1') })) }
+    }
+}
+/** A small map that remembers its entries, in order, when the process ends. */
+class SavedMap<V : Any>(private val sp: SharedPreferences, private val write: (V) -> String, read: (String) -> V) : AbstractMutableMap<String, V>() {
+    private val m = LinkedHashMap<String, V>().apply { (0 until sp.getInt("n", 0)).forEach { i -> runCatching { put(sp.getString("k$i", null)!!, read(sp.getString("v$i", null)!!)) } } }
+    private fun save() = sp.edit().clear().putInt("n", m.size).apply { m.entries.forEachIndexed { i, e -> putString("k$i", e.key); putString("v$i", write(e.value)) } }.apply()
+    override fun put(key: String, value: V): V? = m.put(key, value).also { save() }
+    override fun remove(key: String): V? = m.remove(key).also { save() }
+    override fun clear() { m.clear(); save() }
+    override val entries: MutableSet<MutableMap.MutableEntry<String, V>> get() = m.entries
 }
 
 /** Blocks chosen apps from the network by routing only them into a VPN that goes nowhere. */
@@ -177,8 +200,9 @@ class BlockVpn : VpnService() {
         val apps = i?.getStringArrayListExtra("apps").orEmpty()
         if (apps.isEmpty()) { stopSelf(); return START_NOT_STICKY }
         val b = Builder().setSession("Flowrivo firewall").addAddress("10.111.0.1", 32).addAddress("fd00:111::1", 128).addRoute("0.0.0.0", 0).addRoute("::", 0).setBlocking(false)
-        apps.forEach { runCatching { b.addAllowedApplication(it) } }
-        tun = runCatching { b.establish() }.getOrNull()
+        // With nothing on the list the VPN takes in every app, so if they've all been uninstalled there must be no VPN at all.
+        if (apps.count { runCatching { b.addAllowedApplication(it) }.isSuccess } == 0) { stopSelf(); return START_NOT_STICKY }
+        tun = runCatching { b.establish() }.getOrNull() ?: run { stopSelf(); return START_NOT_STICKY }
         return START_REDELIVER_INTENT
     }
     override fun onDestroy() { tun?.close(); super.onDestroy() }

@@ -20,7 +20,7 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     private val dir get() = File(ctx.filesDir, "backups").apply { mkdirs() }
     private fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
 
-    fun schedule() { hub.scope.launch(Dispatchers.IO) { while (true) { delay(60_000); if (hub.prefs.autoBackup && System.currentTimeMillis() - hub.prefs.lastBackup > 86_400_000 && hub.store.now.let { it.tasks.isNotEmpty() || it.flows.isNotEmpty() }) runCatching { make(null, true) }; delay(3_600_000) } } }
+    fun schedule() { hub.scope.launch(Dispatchers.IO) { while (true) { delay(60_000); if (hub.prefs.autoBackup && System.currentTimeMillis() - hub.prefs.lastBackup !in 0..86_400_000 && hub.store.now.let { it.tasks.isNotEmpty() || it.flows.isNotEmpty() }) runCatching { make(null, true) }.onFailure { hub.notices.backupFailed(it.message ?: "Android wouldn't save the file") }; delay(3_600_000) } } }
 
     private fun bundle(vars: Boolean) = hub.store.now.let { w -> Pack(made = LocalDateTime.now().toString(), title = "Backup", projects = w.projects, flows = w.flows, tasks = w.tasks, screens = w.screens, tiles = w.tiles, variables = if (vars) hub.globals.snapshot() else emptyMap()) }
     fun encode(b: Pack) = FlowrivoJson.encodeToString(Pack.serializer(), b)
@@ -29,12 +29,19 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     fun make(to: File?, vars: Boolean): String {
         val text = encode(bundle(vars))
         if (to != null) { to.parentFile?.mkdirs(); to.writeText(text); return to.path }
-        val f = File(dir, "flowrivo_${stamp()}.json"); f.writeText(text); dir.listFiles().orEmpty().sortedByDescending { it.name }.drop(hub.prefs.keepBackups.coerceAtLeast(1)).forEach { it.delete() }
-        if (hub.prefs.backupFolder.isNotBlank()) runCatching { val tree = hub.prefs.backupFolder.toUri(); val d = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)); val u = android.provider.DocumentsContract.createDocument(ctx.contentResolver, d, "application/json", f.name)!!; ctx.contentResolver.openOutputStream(u)!!.use { it.write(text.toByteArray()) } }.onFailure { hub.builtins.last["LASTERR"] = "Backup folder: ${it.message}" }
-        hub.prefs.lastBackup = System.currentTimeMillis(); return f.path
+        val f = keep(text)
+        if (hub.prefs.backupFolder.isNotBlank()) runCatching { val tree = hub.prefs.backupFolder.toUri(); val d = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)); val u = android.provider.DocumentsContract.createDocument(ctx.contentResolver, d, "application/json", f.name)!!; ctx.contentResolver.openOutputStream(u)!!.use { it.write(text.toByteArray()) } }.onFailure { throw StepFailure("The backup was saved on this phone, but not in the folder you chose. Pick the folder again in Backups") }
+        return f.path
+    }
+    private fun keep(text: String): File {
+        // Written under another name first, so a backup that was cut short never looks like a good one.
+        val f = File(dir, "flowrivo_${stamp()}.json"); val part = File(ctx.cacheDir, "${f.name}.part")
+        try { part.writeText(text); if (!part.renameTo(f)) throw java.io.IOException("rename failed") } catch (e: java.io.IOException) { part.delete(); throw StepFailure("The backup couldn't be saved. Check that the phone has free space") }
+        list().drop(hub.prefs.keepBackups.coerceAtLeast(1)).forEach { it.delete() }
+        hub.prefs.lastBackup = System.currentTimeMillis(); return f
     }
     fun list(): List<File> = dir.listFiles().orEmpty().sortedByDescending { it.name }
-    fun restore(f: File) { val b = decode(f.readBytes()).bundle; make(null, true); hub.store.edit("Restore backup") { Workspace(projects = b.projects.ifEmpty { Workspace().projects }, flows = b.flows, tasks = b.tasks, screens = b.screens, tiles = b.tiles) }; if (b.variables.isNotEmpty()) hub.globals.replaceAll(b.variables) }
+    fun restore(f: File) { val b = decode(f.readBytes()).bundle; keep(encode(bundle(true))); hub.store.edit("Restore backup") { Workspace(projects = b.projects.ifEmpty { Workspace().projects }, flows = b.flows, tasks = b.tasks, screens = b.screens, tiles = b.tiles) }; if (b.variables.isNotEmpty()) hub.globals.replaceAll(b.variables) }
 
     /** Everything an item needs to work somewhere else: its tasks, the tasks those run, and its screens. */
     fun export(flows: List<FlowDef>, tasks: List<TaskDef>, screens: List<ScreenDef> = emptyList(), title: String = "", note: String = ""): Pack {
@@ -65,17 +72,21 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     fun add(i: Incoming, projectId: String?, update: Boolean): Int {
         val b = i.bundle; val w0 = hub.store.now
         val clash = (b.tasks.map { it.id } + b.flows.map { it.id } + b.screens.map { it.id }).filter { id -> w0.task(id) != null || w0.flow(id) != null || w0.screens.any { it.id == id } }.toSet()
-        val fresh = if (update) emptyMap() else clash.associateWith { newId() }; fun r(id: String?) = id?.let { fresh[it] ?: it }
+        // Ids end up in file names and links, and anyone can type anything into a shared file.
+        val odd = (b.tasks.map { it.id } + b.flows.map { it.id } + b.screens.map { it.id }).filterNot(::isPlainId)
+        val fresh = (if (update) odd else clash + odd).associateWith { newId() }; fun r(id: String?) = id?.let { fresh[it] ?: it }
  fun args(m: Map<String, String>) = m.mapValues { (_, v) -> fresh[v] ?: v }
         fun ui(n: UiNode): UiNode = n.copy(events = n.events.mapValues { (_, e) -> e.copy(taskId = r(e.taskId)) }, children = n.children.map(::ui))
  fun tr(n: TriggerNode): TriggerNode = when (n) { is TriggerNode.Leaf -> n.copy(args = args(n.args)); is TriggerNode.Group -> n.copy(children = n.children.map(::tr)) }
         val made = b.projects.filter { p -> w0.projects.none { it.id == p.id } }; fun p(id: String) = projectId ?: if (made.any { it.id == id } || w0.projects.any { it.id == id }) id else Project.DEFAULT_ID
-        val tasks = b.tasks.map { t -> t.copy(id = r(t.id)!!, projectId = p(t.projectId), errorTaskId = r(t.errorTaskId), steps = t.steps.map { s -> s.copy(type = if (s.type.startsWith("my.")) "my." + r(s.type.drop(3)) else s.type, args = args(s.args), onError = s.onError.copy(taskId = r(s.onError.taskId))) }) }
+        // "Use as action" also offers a task to AI assistants, so that's for the user to switch on, not the file.
+        val tasks = b.tasks.map { t -> t.copy(id = r(t.id)!!, asAction = t.asAction && w0.task(r(t.id))?.asAction == true, projectId = p(t.projectId), errorTaskId = r(t.errorTaskId), steps = t.steps.map { s -> s.copy(type = if (s.type.startsWith("my.")) "my." + r(s.type.drop(3)) else s.type, args = args(s.args), onError = s.onError.copy(taskId = r(s.onError.taskId))) }) }
         val flows = b.flows.map { f -> f.copy(id = r(f.id)!!, projectId = p(f.projectId), enabled = false, needsReview = true, enterTaskId = r(f.enterTaskId), exitTaskId = r(f.exitTaskId), trigger = tr(f.trigger) as TriggerNode.Group) }; val screens = b.screens.map { s -> s.copy(id = r(s.id)!!, projectId = p(s.projectId), root = ui(s.root)) }
         hub.store.edit("Import ${b.title.ifBlank { "items" }}") { w -> val ti = tasks.map { it.id }.toSet(); val fi = flows.map { it.id }.toSet(); val si = screens.map { it.id }.toSet(); w.copy(projects = w.projects + if (projectId == null) made else emptyList(), tasks = w.tasks.filter { it.id !in ti } + tasks, flows = w.flows.filter { it.id !in fi } + flows, screens = w.screens.filter { it.id !in si } + screens) }
-        b.variables.forEach { (k, v) -> if (hub.globals.get(k) == null && isGlobalName(k)) hub.globals.set(k, v) }
+        // A stored variable hides a built-in one of the same name, so an imported %BATT would fix the battery level for good.
+        val ours = hub.builtins.all.map { it.name }.toSet(); b.variables.forEach { (k, v) -> if (hub.globals.get(k) == null && isGlobalName(k) && k !in ours) hub.globals.set(k, v) }
         return tasks.size + flows.size + screens.size
     }
     suspend fun importQuietly(b: ByteArray): Int = add(decode(b), null, true)
-    private companion object { val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "file.delete", "file.delete_folder", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "net.request", "net.post", "app.permission") }
+    companion object { internal val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "phone.ussd", "phone.answer", "file.delete", "file.delete_folder", "file.sql", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "sys.reboot", "sys.intent", "sys.provider", "net.request", "net.post", "net.get", "net.socket", "app.permission", "ui.type", "media.record", "media.photo", "disp.record", "disp.screenshot", "fl.setting", "fl.import", "fl.token", "fl.plugin") }
 }

@@ -22,6 +22,34 @@ data class Workspace(
     fun findFlow(ref: String) = flow(ref) ?: flows.firstOrNull { it.name.equals(ref, ignoreCase = true) }
     fun screen(ref: String) = screens.firstOrNull { it.id == ref } ?: screens.firstOrNull { it.name.equals(ref, ignoreCase = true) }
 
+    /**
+     * Applies the change that turned [from] into [to] on top of this workspace, and keeps whatever else has changed since.
+     * Undo needs it: a task may have switched a flow or updated a tile after the edit being undone.
+     */
+    fun replay(from: Workspace, to: Workspace): Workspace {
+        if (this == from) return to
+        fun <T : Any> merge(now: List<T>, a: List<T>, b: List<T>, key: (T) -> Any, mix: (now: T, was: T, want: T) -> T = { _, _, w -> w }): List<T> {
+            if (a == b) return now
+            val was = a.associateBy(key); val want = b.associateBy(key)
+            val out = now.mapNotNullTo(ArrayList()) { x -> val k = key(x); val o = was[k]; val n = want[k]; if (o == n) x else if (o != null && n != null) mix(x, o, n) else n }
+            b.forEachIndexed { i, x ->
+                if (was[key(x)] == x || out.any { key(it) == key(x) }) return@forEachIndexed
+                val before = b.getOrNull(i - 1)?.let { p -> out.indexOfFirst { key(it) == key(p) } } ?: -1
+                out.add(if (i > 0 && before < 0) out.size else before + 1, x)
+            }
+            if (a.map(key) == b.map(key) || was.keys != want.keys) return out
+            val place = b.withIndex().associate { (i, x) -> key(x) to i }
+            return out.sortedBy { place[key(it)] ?: Int.MAX_VALUE }
+        }
+        return copy(
+            projects = merge(projects, from.projects, to.projects, { it.id }),
+            flows = merge(flows, from.flows, to.flows, { it.id }) { x, o, n -> if (o.enabled == n.enabled) n.copy(enabled = x.enabled) else n },
+            tasks = merge(tasks, from.tasks, to.tasks, { it.id }),
+            screens = merge(screens, from.screens, to.screens, { it.id }),
+            tiles = merge(tiles, from.tiles, to.tiles, { it.slot }),
+        )
+    }
+
     companion object { const val CURRENT_FORMAT = 1 }
 }
 
@@ -224,6 +252,8 @@ fun UiNode.replace(id: String, f: (UiNode) -> UiNode?): UiNode? {
     return copy(children = children.mapNotNull { it.replace(id, f) })
 }
 
+/** Whether an id is safe to use in a file name or a link. Ours always are, but a shared file can hold anything. */
+fun isPlainId(id: String) = id.length in 1..64 && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(12)
 
 val FlowrivoJson = Json {

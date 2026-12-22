@@ -86,13 +86,17 @@ class ScreenHost(private val ctx: Context, private val hub: Hub) {
     fun live(ref: String): LiveScreen? = hub.store.now.screen(ref)?.let { open[it.id] } ?: open.values.firstOrNull { it.def.name.equals(ref, true) }
     internal fun byKey(id: String) = open[id]
 
+    private val gate = kotlinx.coroutines.sync.Mutex()
     suspend fun show(d: ScreenDef, mode: ScreenMode, vars: Map<String, String>, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean, closeMs: Long?, fail: (String, Need?) -> Nothing): Deferred<String?> {
+        // One at a time: two tasks showing the same screen together would leave a floating copy that nothing can close.
+        gate.lock(); try {
         open[d.id]?.let { it.close(null); delay(60) }
         if (!Settings.canDrawOverlays(ctx) && (mode == ScreenMode.OVERLAY || !AppState.visible)) fail("Allow Flowrivo to display over other apps to show screens", Need.OVERLAY)
         val l = LiveScreen(hub, d, vars); open[d.id] = l; l.result.invokeOnCompletion { open.remove(d.id, l) }
         if (closeMs != null) hub.scope.launch { delay(closeMs); l.close(null) }
-        withContext(Dispatchers.Main) { if (mode == ScreenMode.OVERLAY || mode == ScreenMode.WIDGET) overlay(l, x, y, w, h, block, drag) else ctx.startActivity(Intent(ctx, ScreenActivity::class.java).putExtra("id", d.id).putExtra("mode", mode.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) }
+        try { withContext(Dispatchers.Main) { if (mode == ScreenMode.OVERLAY || mode == ScreenMode.WIDGET) overlay(l, x, y, w, h, block, drag) else ctx.startActivity(Intent(ctx, ScreenActivity::class.java).putExtra("id", d.id).putExtra("mode", mode.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } } catch (e: WindowManager.BadTokenException) { l.result.complete(null); fail("Android wouldn't show the screen. Allow Flowrivo to display over other apps", Need.OVERLAY) } catch (e: Throwable) { l.result.complete(null); throw e }
         l.act(d.root, "open"); return l.result
+        } finally { gate.unlock() }
     }
     fun view(c: Context, d: ScreenDef): View { val l = LiveScreen(hub, d, emptyMap()); val o = WindowOwner(); return FrameLayout(c).apply { o.attach(this); addView(ComposeView(c).apply { o.attach(this); setContent { FlowrivoTheme(hub.prefs, forceDark = true) { ScreenBody(l) } } }); addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) {} override fun onViewDetachedFromWindow(v: View) = o.end() }) } }
 
@@ -114,8 +118,10 @@ class ScreenHost(private val ctx: Context, private val hub: Hub) {
 }
 
 class ScreenActivity : ComponentActivity() {
+    /** Held on to, because by the time this window is gone the same screen may already be showing again in a new one. */
+    private var mine: LiveScreen? = null
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; val l = hub.screens.byKey(intent.getStringExtra("id").orEmpty()) ?: return finish(); val mode = ScreenMode.valueOf(intent.getStringExtra("mode") ?: "DIALOG"); l.onClose = { l.act(l.def.root, "close"); finish() }
+        super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; val l = hub.screens.byKey(intent.getStringExtra("id").orEmpty()) ?: return finish(); mine = l; val mode = ScreenMode.valueOf(intent.getStringExtra("mode") ?: "DIALOG"); l.onClose = { l.act(l.def.root, "close"); finish() }
         setContent { FlowrivoTheme(hub.prefs) {
             BackHandler { l.act(l.def.root, "back"); if (l.props(l.def.root)["lockBack"] != "true") l.close(null) }
             when (mode) {
@@ -125,5 +131,5 @@ class ScreenActivity : ComponentActivity() {
             }
         } }
     }
-    override fun onDestroy() { super.onDestroy(); if (isFinishing) Hub.get.screens.byKey(intent.getStringExtra("id").orEmpty())?.close(null) }
+    override fun onDestroy() { super.onDestroy(); if (isFinishing) mine?.close(null) }
 }

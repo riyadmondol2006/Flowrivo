@@ -78,16 +78,20 @@ class ScopedVars(
 /** Replaces `%references` in text. Anything that isn't set is left exactly as written. */
 class Expander(private val vars: VarStore) {
 
-    fun expand(text: String): String {
+    fun expand(text: String): String = expand(text, 0, Int.MAX_VALUE)
+
+    /** [depth] counts references inside references. Text from a message or web page can nest them without end. */
+    private fun expand(text: String, depth: Int, limit: Int): String {
         if ('%' !in text) return text
         val out = StringBuilder(text.length + 16)
         var i = 0
         while (i < text.length) {
+            if (out.length > limit) { out.append(text, i, text.length); break }
             val c = text[i]
             if (c == '\\' && text.getOrNull(i + 1) == '%') { out.append('%'); i += 2; continue }
             if (c != '%') { out.append(c); i++; continue }
-            val r = reference(text, i)
-            if (r == null) { out.append(c); i++ } else { out.append(r.value); i = r.end }
+            val r = reference(text, i, depth)
+            if (r == null) { out.append(c); i++ } else { out.append(r.value).append(r.rest); i = r.end }
         }
         return out.toString()
     }
@@ -95,28 +99,33 @@ class Expander(private val vars: VarStore) {
     /** Expands until nothing changes, for variables that hold other references. */
     fun expandDeep(text: String, limit: Int = 8): String {
         var cur = text
-        repeat(limit) { val next = expand(cur); if (next == cur) return cur; cur = next }
+        repeat(limit) { val next = expand(cur, 0, DEEP_LIMIT); if (next == cur || next.length > DEEP_LIMIT) return next; cur = next }
         return cur
     }
 
-    private class Ref(val value: String, val end: Int)
+    /**
+     * A reference that ends at [end]. [rest] is text after the value that has been expanded on the way.
+     * Every branch below hands back what it has already expanded, even when the name isn't set: reading it again at
+     * each level would double the work per level, and thirty nested brackets would never finish.
+     */
+    private class Ref(val value: String, val end: Int, val rest: String = "")
 
-    private fun reference(t: String, at: Int): Ref? {
+    private fun reference(t: String, at: Int, depth: Int): Ref? {
+        if (depth > MAX_DEPTH) return null
         // %%name reads the variable whose name is stored in %name
         if (t.getOrNull(at + 1) == '%') {
-            val inner = reference(t, at + 1) ?: return null
-            val v = vars.get(cleanName(inner.value)) ?: return null
-            return Ref(v, inner.end)
+            val inner = reference(t, at + 1, depth + 1) ?: return null
+            return Ref(vars.get(cleanName(inner.value)) ?: "%${inner.value}", inner.end, inner.rest)
         }
         val m = VAR_NAME.matchAt(t, at + 1) ?: return null
         val name = m.value
         val end = at + 1 + name.length
         if (t.getOrNull(end) == '(') {
             val close = matching(t, end, '(', ')') ?: return null
-            val value = arrayRef(name, expand(t.substring(end + 1, close))) ?: return structured(name, t, end)
-            return Ref(value, close + 1)
+            val spec = expand(t.substring(end + 1, close), depth + 1, Int.MAX_VALUE)
+            return Ref(arrayRef(name, spec) ?: "%$name($spec)", close + 1)
         }
-        return structured(name, t, end) ?: vars.get(name)?.let { Ref(it, end) }
+        return structured(name, t, end, depth) ?: vars.get(name)?.let { Ref(it, end) }
     }
 
     private fun matching(t: String, open: Int, o: Char, c: Char): Int? {
@@ -158,21 +167,21 @@ class Expander(private val vars: VarStore) {
     }
 
     /** `%json.user.name`, `%json[user.name]`, `%html[div.price]`, `%csv.Email` */
-    private fun structured(name: String, t: String, end: Int): Ref? {
+    private fun structured(name: String, t: String, end: Int, depth: Int): Ref? {
         val next = t.getOrNull(end)
         if (next != '.' && next != '[') return null
         val base = vars.get(name) ?: return null
         val looks = base.trimStart().firstOrNull() ?: return null
         if (next == '[') {
             val close = matching(t, end, '[', ']') ?: return null
-            val path = expand(t.substring(end + 1, close))
+            val path = expand(t.substring(end + 1, close), depth + 1, Int.MAX_VALUE)
             var stop = close + 1
             var attr: String? = null
             if (t.startsWith("=:=", stop)) {
                 val am = Regex("[A-Za-z][A-Za-z0-9_-]*").matchAt(t, stop + 3)
                 if (am != null) { attr = am.value; stop = stop + 3 + am.value.length }
             }
-            return Structured.read(base, path, attr)?.let { Ref(it, stop) }
+            return Structured.read(base, path, attr)?.let { Ref(it, stop) } ?: Ref(base, close + 1, "[$path]")
         }
         if (looks !in "{[<" && '\n' !in base) return null
         // Longest dotted path that resolves wins, so "%page.title.txt" still keeps its ".txt".
@@ -184,6 +193,8 @@ class Expander(private val vars: VarStore) {
         }
         return null
     }
+
+    private companion object { const val MAX_DEPTH = 40; const val DEEP_LIMIT = 5_000_000 }
 }
 
 /** Reads values out of JSON, HTML, XML and CSV text. */

@@ -43,7 +43,7 @@ class BuiltIns(private val ctx: Context, private val hub: Hub) {
     private fun add(group: String, name: String, label: String, f: () -> String?) { table[name] = Info(name, label, group) to f }
 
     val all: List<Info> get() = table.values.map { it.first }
-    fun get(name: String): String? = last[name] ?: table[name]?.let { runCatching { it.second() }.getOrNull() }
+    fun get(name: String): String? = last[name]?.takeIf { name !in LIVE } ?: table[name]?.let { runCatching { it.second() }.getOrNull() }
 
     init {
         "Time".let { g ->
@@ -59,7 +59,7 @@ class BuiltIns(private val ctx: Context, private val hub: Hub) {
         }
         "Network".let { g ->
             add(g, "WIFI", "Wi-Fi on") { onOff(sys(WifiManager::class.java).isWifiEnabled) }; add(g, "WIFII", "Wi-Fi details") { wifi()?.let { "${it.ssid} ${it.rssi} dBm ${it.linkSpeed} Mbps" } ?: "" }
-            add(g, "SSID", "Wi-Fi name") { last["SSID"] ?: wifi()?.ssid?.trim('"')?.takeIf { it != "<unknown ssid>" } ?: "" }; add(g, "NETWORK", "Connection type") { net() }; add(g, "ONLINE", "Internet works") { caps()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED).let { it == true }.toString() }
+            add(g, "SSID", "Wi-Fi name") { wifi()?.let { w -> w.ssid?.trim('"')?.takeIf { it != "<unknown ssid>" } ?: last["SSID"] } ?: "" }; add(g, "NETWORK", "Connection type") { net() }; add(g, "ONLINE", "Internet works") { caps()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED).let { it == true }.toString() }
             add(g, "BLUE", "Bluetooth on") { onOff(sys(BluetoothManager::class.java).adapter?.isEnabled == true) }; add(g, "AIR", "Airplane mode") { onOff(global("airplane_mode_on") == "1") }; add(g, "AIRR", "Radios off in airplane mode") { global("airplane_mode_radios") }; add(g, "VPN", "VPN connected") { onOff(caps()?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) }
             add(g, "ROAM", "Roaming") { onOff(sys(TelephonyManager::class.java).isNetworkRoaming) }; add(g, "TNET", "Mobile operator") { sys(TelephonyManager::class.java).networkOperatorName }; add(g, "IPADDR", "Local IP address") { Net.localIp(ctx) }
         }
@@ -91,6 +91,8 @@ class BuiltIns(private val ctx: Context, private val hub: Hub) {
         }
     }
 
+    /** Names a trigger also remembers, for when Android won't tell us. The remembered one goes stale once that trigger is off. */
+    private val LIVE = setOf("SSID")
     @Suppress("DEPRECATION") private fun wifi() = sys(WifiManager::class.java).connectionInfo?.takeIf { it.networkId != -1 || it.linkSpeed > 0 }
     private fun caps() = sys(ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork) }
     private fun net() = caps().let { c -> when { c == null -> "none"; c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"; c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"; c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"; c.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "bluetooth"; c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"; else -> "other" } }
