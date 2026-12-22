@@ -41,4 +41,4 @@ Add an `action(id, title, summary, taskerCodes…, needs, form = { … }) { … 
 
 ## Building and testing
 
-`tools/build.sh :core:test :app:testDebugUnitTest :app:assembleDebug` builds and tests. It queues behind other checkouts. `tools/device.sh` and `tools/device_test.py` drive a device. `tools/parity.sh` rebuilds [PARITY.md](PARITY.md) after an action, trigger or built-in changes; a test fails until you do.
+`tools/build.sh :core:test :app:testDebugUnitTest :app:assembleDebug` builds and tests. It queues behind other checkouts. `tools/device.sh` and `tools/device_test.py` drive a device, and [tools/checks](../tools/checks/README.md) holds longer live checks. `tools/parity.sh` rebuilds [PARITY.md](PARITY.md) after an action, trigger or built-in changes; a test fails until you do.

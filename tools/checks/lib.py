@@ -1,0 +1,39 @@
+"""Shared by the live checks. Usage of each: <check>.py <port> <token file> <serial> [names,…]. tools/device.sh <serial> setup PORT prints the first two."""
+import sys,time,subprocess,json,re,os
+HERE=os.path.dirname(os.path.abspath(__file__)); SHOTS=os.path.expanduser('~/.cache/flowrivo-build/shots')
+sys.argv=[sys.argv[0],'-',sys.argv[1],sys.argv[2],sys.argv[3]]+sys.argv[4:]
+exec(open(HERE+'/../device_test.py').read().split("if __name__")[0])
+S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo'
+def sh(c): return subprocess.run(A+['shell',c],capture_output=True,text=True).stdout.strip()
+def emu(*c): return subprocess.run(A+['emu',*c],capture_output=True,text=True).stdout.strip()
+def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':a} for n,(t,a) in enumerate(steps)]})
+def flow(i,trig,enter=None,exit=None,mode='ALL',**k):
+    r=api(f'/api/flow/{i}','PUT',{'id':i,'name':i,'enabled':True,'trigger':{'kind':'group','id':'g'+i,'mode':mode,'children':trig},'enterTaskId':enter,'exitTaskId':exit,**k}); assert 'error' not in r,r
+leaf=lambda t,a={},**k:{'kind':'trigger','id':'l'+t.replace('.','')+str(abs(hash(str(a)))%999),'type':t,'args':a,**k}
+var=lambda n: api('/api/variables').get(n)
+def setv(**k): api('/api/variables','PUT',k)
+def off(i):
+    for f in api('/api/workspace')['flows']:
+        if f['id']==i: f['enabled']=False; api(f'/api/flow/{i}','PUT',f)
+def expect(name,cond,wait=8):
+    t=time.time()
+    while time.time()-t<wait:
+        try:
+            if cond(): print('ok  ',name,f'({time.time()-t:.1f}s)',flush=True); return True
+        except Exception as e: pass
+        time.sleep(.4)
+    print('FAIL',name,flush=True); return False
+def never(name,cond,wait=4):
+    t=time.time()
+    while time.time()-t<wait:
+        if cond(): print('FAIL',name,flush=True); return False
+        time.sleep(.4)
+    print('ok  ',name,flush=True); return True
+def nodes():
+    sh('uiautomator dump /sdcard/u.xml'); return [dict(re.findall(r'([\w-]+)="([^"]*)"',n)) for n in re.findall(r'<node [^>]*>',sh('cat /sdcard/u.xml'))]
+def at(t):
+    for a in nodes():
+        if a.get('text')==t or a.get('content-desc','').startswith(t): x=list(map(int,re.findall(r'\d+',a['bounds']))); return (x[0]+x[2])//2,(x[1]+x[3])//2
+sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
+def on(n): return which is None or n in which
+def pid(): return sh(f'pidof {P}')
