@@ -23,6 +23,7 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 | `app/.../system/` | Android services, permissions (`Needs`), notifications, backups |
 | `app/.../net/` | Small HTTP server, MQTT client, browser API, MCP, OAuth |
 | `app/.../screens/` | Element catalogue, renderer, overlays |
+| `app/.../export/` | Turns a project into its own signed APK, see [EXPORT_APP.md](EXPORT_APP.md) |
 | `app/.../ui/` | Theme, shared parts, pages |
 
 ## Adding an action

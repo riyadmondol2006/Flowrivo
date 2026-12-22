@@ -42,6 +42,7 @@ Installed from a file on Android 13 or later? Accessibility and notification acc
 
 - [How it's put together](docs/ARCHITECTURE.md)
 - [What matches Tasker, and what doesn't](docs/PARITY.md)
+- [Exporting a project as its own app](docs/EXPORT_APP.md)
 - [New features and why they're here](docs/NEW_FEATURES.md)
 
 Flowrivo is an independent app written from scratch. Tasker is a trademark of its owner and is named only to say which files can be imported.

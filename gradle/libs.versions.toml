@@ -23,6 +23,7 @@ camera = "1.7.0"
 reorderable = "3.1.0"
 navigation = "2.10.2"
 junit = "4.13.2"
+apksig = "9.5.3"
 
 [libraries]
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -58,6 +59,7 @@ camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = 
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

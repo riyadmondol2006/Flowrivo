@@ -76,6 +76,7 @@ class FlowrivoApp : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e -> runCatching { SafeMode.recordCrash(this, e) }; previous?.uncaughtException(t, e) }
         val hub = Hub.create(this)
+        com.riyadm.flowrivo.export.Exported.attach(hub) // Export hook: loads the project when this is an exported app
         SafeMode.check(hub)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0

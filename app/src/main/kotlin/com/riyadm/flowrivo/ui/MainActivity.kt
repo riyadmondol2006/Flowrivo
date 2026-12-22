@@ -41,7 +41,7 @@ class MainActivity : FragmentActivity() {
     private val unlocked = MutableStateFlow(false)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; if (b == null) read(intent); unlocked.value = !hub.prefs.lockApp || b?.getBoolean("open") == true
-        setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else App(hub, link) } } }
+        setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else if (com.riyadm.flowrivo.export.Exported.on) com.riyadm.flowrivo.export.ExportedApp(hub, link) else App(hub, link) } } }
         if (!unlocked.value) ask()
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putBoolean("open", unlocked.value) }
@@ -81,6 +81,7 @@ private val TABS = listOf(Tab("home", "Flows", "flow"), Tab("tasks", "Tasks", "b
         page("home") { FlowsPage(hub) }; page("tasks") { TasksPage(hub) }; page("screens") { ScreensPage(hub) }; page("activity") { ActivityPage(hub) }; page("more") { MorePage(hub) }
         page("flow/{id}") { FlowEditor(hub, it, back) }; page("task/{id}") { TaskEditor(hub, it, back) }; page("run/{id}") { RunPage(hub, it.toLongOrNull() ?: 0, back) }; page("screen/{id}") { Designer(hub, it, back) }; page("history/{id}") { HistoryPage(hub, it, back) }
         page("variables") { VariablesPage(hub, back) }; page("health") { HealthPage(hub, back) }; page("settings") { SettingsPage(hub, back) }; page("recipes") { RecipesPage(hub, back) }; page("recipe/{id}") { RecipePage(hub, it, back) }; page("backups") { BackupsPage(hub, back) }; page("tiles") { TilesPage(hub, back) }; page("draft") { DraftPage(hub, back) }; page("import") { ImportPage(hub, back) }; page("search") { SearchPage(hub, back) }; page("stats") { StatsPage(hub, back) }; page("remote") { RemotePage(hub, back) }; page("about") { AboutPage(back) }
+        page("export/{id}") { ExportAppPage(hub, it, back) } // Export hook
     }
 }
 

@@ -55,5 +55,6 @@ dependencies {
     implementation(libs.shizuku.api); implementation(libs.shizuku.provider); implementation(libs.dadb); implementation(libs.beanshell)
     implementation(libs.osmdroid); implementation(libs.coil.compose); implementation(libs.zxing); implementation(libs.biometric)
     implementation(libs.camera.camera2); implementation(libs.camera.lifecycle); implementation(libs.camera.view); implementation(libs.reorderable); implementation(libs.navigation.compose)
+    implementation(libs.apksig) // Signs exported apps on the phone. Apache 2.0
     testImplementation(libs.junit)
 }
