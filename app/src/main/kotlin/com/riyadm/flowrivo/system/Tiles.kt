@@ -41,6 +41,19 @@ abstract class SlotTile(private val slot: Int) : TileService() {
         fun expose(c: Context, used: Set<Int>) = (1..SLOTS).forEach { s -> c.packageManager.setComponentEnabledSetting(component(c, s), if (s in used || s == 1) 1 else 2, 1) }
     }
 }
+/**
+ * Opens when a tile is held. Only the system may start it: the manifest asks for the permission that quick settings holds.
+ * The same intent sent to MainActivity could come from any app, and holding a tile can run a task.
+ */
+class TileHeldActivity : android.app.Activity() {
+    override fun onCreate(b: android.os.Bundle?) {
+        super.onCreate(b); val hub = Hub.get
+        @Suppress("DEPRECATION") val s = SlotTile.slotOf(intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME)); val task = hub.store.now.tiles.firstOrNull { it.slot == s }?.longTaskId
+        hub.signals.tiles.tryEmit(TileEvent(s ?: 0, "long"))
+        if (task != null) hub.runTask(task, source = "Tile $s, held") else startActivity(com.riyadm.flowrivo.ui.MainActivity.link(this, "tiles"))
+        finish()
+    }
+}
 class Tile1 : SlotTile(1)
 class Tile2 : SlotTile(2)
 class Tile3 : SlotTile(3)
