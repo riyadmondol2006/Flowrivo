@@ -76,7 +76,7 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
             Route.SHIZUKU -> shizuku(command, timeoutMs)
             Route.ROOT -> root(command, timeoutMs)
             Route.ADB -> adb(command, timeoutMs)
-            Route.NONE -> throw StepFailure("Android only lets a shell do this. Connect Shizuku, ADB over Wi-Fi or root in Setup", Need.SHELL)
+            Route.NONE -> throw StepFailure("Android only lets a shell do this. Connect Shizuku, ADB over Wi-Fi or root in Health check", Need.SHELL)
         }
     }
     suspend fun must(command: String): String = run(command).let { if (!it.ok) throw StepFailure(it.err.ifBlank { it.out }.ifBlank { "The shell command failed (${it.code})" }.lines().first()) else it.out }

@@ -37,6 +37,8 @@ class Hub(val app: Application) : TaskLookup {
         override fun onEnd(trace: RunTrace) {
             log.ended(trace, keep = trace.flowId?.let { store.now.flow(it)?.logRuns } ?: true)
             if (trace.status == RunStatus.FAILED) builtins.last["LASTERR"] = trace.message
+            // A flow that never uses HTTP response shouldn't leave the caller waiting. Another flow on the same request gets a moment to answer first.
+            trace.inputs["http_id"]?.let { id -> scope.launch { delay(400); signals.pendingHttp[id]?.complete(com.riyadm.flowrivo.system.HttpReply(200, body = "OK")) } }
             if (trace.status == RunStatus.FAILED && prefs.notifyErrors && !trace.dryRun && !AppState.visible) notices.taskFailed(trace)
         }
     })
@@ -44,6 +46,16 @@ class Hub(val app: Application) : TaskLookup {
 
     override fun workspace() = store.now
     override fun launchTask(request: RunRequest) { launch(request) }
+    /** Short waits keep the phone awake; longer ones let it sleep and set an alarm. Whichever clock gets there first ends the wait. */
+    override suspend fun sleep(ms: Long) {
+        val end = android.os.SystemClock.elapsedRealtime() + ms
+        while (true) {
+            val left = end - android.os.SystemClock.elapsedRealtime()
+            if (left <= 0) return
+            if (left <= 60_000) { val w = awake("wait", left + 5_000); try { delay(left) } finally { runCatching { if (w.isHeld) w.release() } } }
+            else { withTimeoutOrNull(left) { alarms.until("wait:${newId()}", System.currentTimeMillis() + left) }; awake("task", 30_000) }
+        }
+    }
     fun launch(request: RunRequest): Job = scope.launch { execute(request) }
 
     suspend fun execute(request: RunRequest): RunTrace {

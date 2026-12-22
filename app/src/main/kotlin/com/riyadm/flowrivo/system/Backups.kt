@@ -52,10 +52,11 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     }
     private fun task(x: TaskDef, t: MutableMap<String, TaskDef>, s: MutableMap<String, ScreenDef>, w: Workspace, ui: (UiNode) -> Unit) {
         if (t.put(x.id, x) != null) return
+        w.task(x.errorTaskId)?.let { task(it, t, s, w, ui) }
         x.steps.forEach { st -> if (st.type.startsWith(TaskRunner.CUSTOM_PREFIX)) w.task(st.type.removePrefix(TaskRunner.CUSTOM_PREFIX))?.let { task(it, t, s, w, ui) }; w.task(st.onError.taskId)?.let { task(it, t, s, w, ui) }; hub.actions.find(st.type)?.spec?.fields.orEmpty().forEach { f -> val v = st.args[f.key].orEmpty(); if (v.isBlank()) return@forEach; if (f.type == FieldType.TASK) w.findTask(v)?.let { task(it, t, s, w, ui) }; if (f.type == FieldType.SCREEN) w.screen(v)?.let { d -> if (s.put(d.id, d) == null) ui(d.root) } } }
     }
 
-    class Incoming(val bundle: Pack, val unsupported: Map<String, Int>, val fromTasker: Boolean) {
+    class Incoming(val bundle: Pack, val unsupported: Map<String, Int>, val fromTasker: Boolean, val notes: List<String> = emptyList()) {
         /** Permissions the imported steps and triggers will ask for. */
         val needs: Set<Need> get() = bundle.tasks.flatMap { t -> t.steps.mapNotNull { s -> Hub.get.actions.find(s.type)?.spec?.needs } }.flatten().toSet() + bundle.flows.flatMap { f -> f.trigger.leaves().mapNotNull { TriggerRegistry.find(it.type)?.spec?.needs } }.flatten()
         /** Steps worth a second look when the file came from somebody else. */
@@ -64,7 +65,7 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     fun decode(bytes: ByteArray): Incoming {
         if (bytes.size > 30_000_000) throw StepFailure("That file is too large to be a Flowrivo export")
         val text = String(bytes).trimStart('﻿', ' ', '\n', '\r')
-        if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true) }
+        if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true, r.notes) }
         return Incoming(try { FlowrivoJson.decodeFromString(Pack.serializer(), text) } catch (e: Exception) { throw StepFailure("This isn't a Flowrivo or Tasker export") }, emptyMap(), false)
     }
 
@@ -88,5 +89,5 @@ class Backups(private val ctx: Context, private val hub: Hub) {
         return tasks.size + flows.size + screens.size
     }
     suspend fun importQuietly(b: ByteArray): Int = add(decode(b), null, true)
-    companion object { internal val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "phone.ussd", "phone.answer", "file.delete", "file.delete_folder", "file.sql", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "sys.reboot", "sys.intent", "sys.provider", "net.request", "net.post", "net.get", "net.socket", "app.permission", "ui.type", "media.record", "media.photo", "disp.record", "disp.screenshot", "fl.setting", "fl.import", "fl.token", "fl.plugin") }
+    companion object { internal val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "phone.ussd", "phone.answer", "file.delete", "file.delete_folder", "file.sql", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "sys.reboot", "sys.intent", "sys.provider", "net.request", "net.post", "net.get", "net.socket", "app.permission", "ui.type", "media.record", "media.photo", "disp.record", "disp.screenshot", "fl.setting", "fl.import", "fl.token", "fl.plugin", "drive.upload", "drive.download", "drive.trash", "drive.sign_in") }
 }

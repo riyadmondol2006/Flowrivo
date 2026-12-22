@@ -315,18 +315,15 @@ object TaskerCodes {
     val sceneOutputs = mapOf("new_val" to "value", "tap_label" to "value")
 
     /** Built-in variables we have under another name. */
-    val globals = mapOf("LOCN" to "LOC", "LOCNACC" to "LOCACC", "LOCNTMS" to "LOCTMS", "CODUR" to "CDUR", "NIGHT" to "DARK", "KEYG" to "LOCKED", "MUTED" to "MIC", "SILENT" to "RINGER")
+    val globals = mapOf("LOCN" to "LOC", "LOCNACC" to "LOCACC", "LOCNTMS" to "LOCTMS", "NIGHT" to "DARK", "KEYG" to "LOCKED", "MUTED" to "MIC", "SILENT" to "RINGER")
     /** The same state in our words, used when a condition compares one of [globals] with fixed text. */
     val globalValues = mapOf("KEYG" to mapOf("on" to "true", "off" to "false"), "MUTED" to mapOf("on" to "true", "off" to "false"), "SILENT" to mapOf("off" to "sound", "on" to "silent"), "INTERRUPT" to mapOf("all" to "off"))
     /** Lists that began and ended with a comma, so `*,Name,*` always matched. */
     val commaLists = setOf("PACTIVE", "PENABLED", "TRUN")
     /** Built-ins with no equivalent yet, with what to use instead. Checked against the app's own list by a test. */
     val lacking = mapOf(
-        "CALS" to "Get events lists calendars", "CALTITLE" to "Use the Calendar event trigger's %cal_title", "CALDESCR" to "Use the Calendar event trigger's %cal_description", "CALLOC" to "Use the Calendar event trigger's %cal_location",
-        "CONAME" to "Use Find contact with %CONUM", "CODATE" to "Use Read call history", "COTIME" to "Use Read call history", "CELLSRV" to "Use Phone and SIM info", "CPUFREQ" to "Read it with Shell command", "CPUGOV" to "Read it with Shell command", "DEVTID" to "Android no longer lets apps read it",
-        "EFROM" to "Use the K-9 Mail trigger's %mail_from", "ECC" to "Android has no general way to read email", "ESUBJ" to "Use the K-9 Mail trigger's %mail_subject", "EDATE" to "Use %DATE when the email arrives", "ETIME" to "Use %TIME when the email arrives",
-        "HEART" to "Use Read sensor", "HUMIDITY" to "Use Read sensor", "MFIELD" to "Use Read sensor", "PRESSURE" to "Use Read sensor", "TEMP" to "Use Read sensor", "IMETHOD" to "Use Keyboard info", "LAPP" to "Use the App changed trigger's %app_before", "NTITLE" to "Use the Notification trigger's %ntitle", "PNUM" to "Phones rarely know their own number",
-        "ROOT" to "Use Phone details", "SIMNUM" to "Android no longer lets apps read it", "SIMSTATE" to "Use Phone and SIM info", "SPEECH" to "Store the text in a variable before Say", "MMSRS" to "Picture message subjects aren't available", "TETHER" to "Use Network info", "WIMAX" to "WiMAX no longer exists",
+        "CPUFREQ" to "Read it with Shell command", "CPUGOV" to "Read it with Shell command", "DEVTID" to "Android no longer lets apps read it", "ECC" to "Android has no general way to read email", "MMSRS" to "Picture message subjects aren't available",
+        "PNUM" to "Phones rarely know their own number", "SIMNUM" to "Android no longer lets apps read it", "TETHER" to "Use Network info", "WIMAX" to "WiMAX no longer exists",
     )
     /** Set by a step in the original. We add the step only when a file reads them. */
     val madeByUs = setOf("HTTPD", "HTTPR", "HTTPL", "FOTO", "VOICE")

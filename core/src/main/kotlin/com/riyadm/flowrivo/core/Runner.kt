@@ -90,7 +90,17 @@ class StepScope internal constructor(
     fun intOpt(key: String): Int? = numOpt(key)?.toInt()
     fun int(key: String, fallback: Int): Int = intOpt(key) ?: fallback
     fun bool(key: String): Boolean = truthy(str(key))
-    fun choice(key: String): String = str(key).let { v -> spec.field(key)?.choices?.firstOrNull { it.id == v || it.label.equals(v, true) }?.id ?: v }
+    /** The id of the chosen option. A variable may also hold its label, on or off in other words, or its position from 0, as imported tasks do. */
+    fun choice(key: String): String {
+        val f = spec.field(key); val v = str(key).trim(); val l = f?.choices.orEmpty()
+        if (l.isEmpty()) return v
+        l.firstOrNull { it.id == v }?.let { return it.id }
+        if (v.isEmpty()) return f!!.default
+        l.firstOrNull { it.id.equals(v, true) || it.label.equals(v, true) }?.let { return it.id }
+        if (l.any { it.id == "on" } && l.any { it.id == "off" }) when (v.lowercase()) { "true", "yes", "1" -> return "on"; "false", "no", "0" -> return "off" }
+        v.toIntOrNull()?.let { l.getOrNull(it) }?.let { return it.id }
+        fail("\"$v\" isn't one of the options for ${f!!.label}. Use ${l.joinToString(", ") { it.label }}")
+    }
     fun expand(text: String) = expander.expand(text)
     fun expandDeep(text: String) = expander.expandDeep(text)
     /** Resolves an off/on/toggle field against the current value. */
@@ -381,7 +391,7 @@ class TaskRunner(
                 }
                 def.spec.fields.filter { it.required }.forEach { scope.req(it.key) }
                 def.run(scope)
-                record(run, step, index, StepStatus.OK, t0, now() - t0, scope, attempt = attempt, title = def.spec.title)
+                record(run, step, index, StepStatus.OK, t0, now() - t0, scope, attempt = attempt, title = if (step.type == Blocks.SECTION) step.label.ifBlank { def.spec.title } else def.spec.title)
                 return
             } catch (e: CancellationException) {
                 // Only this run's own cancellation ends it. Something the action was waiting for may be cancelled too.
@@ -461,7 +471,7 @@ class Blocks private constructor(val head: Map<Int, Int>, val end: Map<Int, Int>
     companion object {
         const val IF = "flow.if"; const val ELSE = "flow.else"; const val END_IF = "flow.endif"
         const val FOR = "flow.for"; const val END_FOR = "flow.endfor"; const val BREAK = "flow.break"; const val CONTINUE = "flow.continue"
-        const val GOTO = "flow.goto"; const val STOP = "flow.stop"; const val RETURN = "flow.return"
+        const val GOTO = "flow.goto"; const val STOP = "flow.stop"; const val RETURN = "flow.return"; const val SECTION = "flow.anchor"
         private val KINDS = setOf(IF, ELSE, END_IF, FOR, END_FOR, BREAK, CONTINUE, GOTO, STOP, RETURN)
         fun kind(s: Step) = s.type.takeIf { it in KINDS }
         fun title(s: Step) = when (s.type) {

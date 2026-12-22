@@ -95,7 +95,7 @@ class ImportParityTest {
     }
     @Test fun builtInNamesAndWords() {
         val c = step("State", Blocks.IF).cond as Cond.Group; assertEquals(Cond.Test("%LOCKED", Op.MATCHES, "true"), c.items[0]); assertEquals(Cond.Test(",%PACTIVE,", Op.MATCHES, "*,Home,*"), c.items[1]); val f = step("State", "alert.flash"); assertEquals("%RINGER %LOC ,%PACTIVE,", f.args["text"]); assertEquals(Cond.Test("%RINGER", Op.EQ, "sound"), f.cond)
-        assertEquals("%CALTITLE and \\%LOCN", step("State", "alert.flash", 1).args["text"]); assertTrue(file.notes.any { it.startsWith("%CALTITLE isn't available") })
+        assertEquals("%TETHER and \\%LOCN", step("State", "alert.flash", 1).args["text"]); assertTrue(file.notes.any { it.startsWith("%TETHER isn't available") })
     }
 
     @Test fun times() {

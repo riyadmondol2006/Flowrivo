@@ -193,6 +193,29 @@ class CoreActionsTest {
     @Test fun badInputIsExplained() { assertEquals("Step 1, Set variable: Variable is empty", run("var.set", "to" to "x").message); assertTrue(run("json.format", "json" to "{oops").message.contains("isn't valid JSON")) }
 }
 
+class ChoiceTest {
+    private var got = ""
+    private val pick = actions(Category.LOGIC) {
+        action("t.toggle", "T", "", form = { toggle() }) { got = choice("set") }
+        action("t.pick", "T", "", form = { choice("k", "Kind", "warm" to "Warm white", "cold" to "Cold", default = "cold") }) { got = choice("k") }
+    }
+    private fun run(type: String, v: String): RunTrace = runBlocking { got = ""; TaskRunner(MapRegistry(pick), { Workspace() }, MemoryVarStore().apply { set("V", v) }).run(RunRequest(TaskDef(name = "t", steps = listOf(Step(type = type, args = mapOf("set" to "%V", "k" to "%V")))))) }
+    @Test fun aVariableCanHoldAnyWayOfSayingIt() {
+        for ((v, want) in listOf("on" to "on", "On" to "on", "true" to "on", "1" to "on", "no" to "off", "0" to "off", "2" to "toggle")) { run("t.toggle", v); assertEquals(v, want, got) }
+        for ((v, want) in listOf("cold" to "cold", "warm WHITE" to "warm", "0" to "warm", "1" to "cold")) { run("t.pick", v); assertEquals(v, want, got) }
+    }
+    @Test fun nonsenseFailsInsteadOfPickingSomething() { val r = run("t.pick", "purple"); assertEquals(RunStatus.FAILED, r.status); assertEquals("", got); assertTrue(r.message, "purple" in r.message && "Warm white" in r.message) }
+}
+
+class HostTest {
+    private val waits = ArrayList<Long>(); private val started = ArrayList<RunRequest>(); private val child = TaskDef("c", "Child")
+    private val host = object : TaskLookup { override fun workspace() = Workspace(tasks = listOf(child)); override fun launchTask(request: RunRequest) { started += request }; override suspend fun sleep(ms: Long) { waits += ms } }
+    private fun run(dry: Boolean, vararg s: Step) = runBlocking { TaskRunner(MapRegistry(CoreActions.all), { host.workspace() }, MemoryVarStore(), host).run(RunRequest(TaskDef(name = "t", steps = s.toList()), dryRun = dry)) }
+    @Test fun waitsGoThroughTheHost() { run(false, Step(type = "flow.wait", args = mapOf("s" to "90"))); assertEquals(listOf(90_000L), waits) }
+    @Test fun aDryRunStartsOnlyDryRuns() { val s = Step(type = "flow.run_task", args = mapOf("task" to "Child", "background" to "true")); run(true, s); run(false, s); assertEquals(listOf(true, false), started.map { it.dryRun }) }
+    @Test fun sectionsAreCalledWhatTheUserCalledThem() { val r = run(false, Step(type = "flow.anchor", label = "Lights"), Step(type = "flow.anchor")); assertEquals(listOf("Lights", "Section"), r.steps.map { it.title }) }
+}
+
 class ImportTest {
     private val xml = """<TaskerData sr="" dvi="1" tv="6.3">
       <Project sr="proj0"><name>Work</name><pids>2</pids><tids>3</tids></Project>

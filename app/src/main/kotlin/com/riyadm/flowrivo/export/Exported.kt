@@ -52,9 +52,9 @@ object Exported {
     })
 
     private fun seed(hub: Hub, cfg: ExportConfig, p: Pack, first: Boolean) {
-        val old = hub.store.now; hub.store.edit(null) { ExportPlan.merge(it.takeIf { !first }, p) }; hub.store.save()
+        val old = hub.store.now; hub.store.edit(null) { ExportPlan.merge(it.takeIf { !first }, p) }; hub.store.flush()
         // Values the app has gathered on this phone win over the ones it shipped with.
-        p.variables.forEach { (k, v) -> if (hub.globals.get(k) == null) hub.globals.set(k, v) }; hub.globals.save()
+        p.variables.forEach { (k, v) -> if (hub.globals.get(k) == null) hub.globals.set(k, v) }; hub.globals.flush()
         hub.prefs.run {
             if (first) { hub.app.getSharedPreferences("settings", 0).edit().apply { cfg.settings.forEach { (k, v) -> val x = v.drop(2); when (v.take(2)) { "b:" -> putBoolean(k, x == "true"); "i:" -> x.toIntOrNull()?.let { putInt(k, it) }; "s:" -> putString(k, x) } } }.commit(); onboarded = true; notifyActiveFlows = false; engineOn = p.flows.isNotEmpty() }
             else if (old.flows.isEmpty() && p.flows.isNotEmpty()) engineOn = true

@@ -119,7 +119,8 @@ private fun runOf(l: List<TriggerNode>, i: Int): Pair<Int, Int> { var a = i; whi
         Text(d.summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); NeedList(hub, d.needs); if (d.note.isNotBlank()) Warn(d.note); if (st?.problem?.isNotEmpty() == true) Text(st.problem, color = MaterialTheme.colorScheme.error)
         FieldForm(d.fields, a, emptyList(), if (d.kind == TriggerKind.STATE) Plugins.EDIT_CONDITION else Plugins.EDIT_EVENT) { k, v -> a = a + (k to v) }
         if (d.kind == TriggerKind.STATE) Column { SwitchRow(0, 2, "Opposite", "True when this is not the case", null, inv) { inv = it }; BlockRow(1, 2) { Column(Modifier.weight(1f)) { Text(if (hold == 0) "Counts straight away" else "Must last ${Explain.span(hold)} to count", style = MaterialTheme.typography.titleMedium); Text("Stops a brief flicker from setting it off", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); val o = listOf(0, 3, 5, 10, 20, 30, 60, 120, 300, 600, 900, 1800, 3600); Slider(o.indexOfLast { it <= hold }.coerceAtLeast(0).toFloat(), { hold = o[Math.round(it)] }, valueRange = 0f..(o.size - 1f), steps = o.size - 2) } } }
-        if (d.outputs.isNotEmpty()) OutputList(d.outputs)
+        if (d.outputs.isNotEmpty()) { var typed by remember { mutableStateOf(a["_if"].orEmpty()) }
+            OutlinedTextField(typed, { typed = it; a = if (it.isBlank()) a - "_if" else a + ("_if" to it) }, Modifier.fillMaxWidth(), label = { Text("Only if") }, placeholder = { Text("%${d.outputs[0].name} ~ *word*") }, singleLine = true, supportingText = { Text("Optional. Checks what the trigger gives before anything runs") }); OutputList(d.outputs) }
     } } }
 }
 

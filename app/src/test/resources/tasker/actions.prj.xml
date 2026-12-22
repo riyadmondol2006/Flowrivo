@@ -1637,7 +1637,7 @@ The &amp;lt;B&amp;gt;stdout&amp;lt;/B&amp;gt;&lt;/_array_net.dinglisch.android.t
 		</Action>
 		<Action sr="act3" ve="7">
 			<code>548</code>
-			<Str sr="arg0" ve="3">%CALTITLE and \%LOCN</Str>
+			<Str sr="arg0" ve="3">%TETHER and \%LOCN</Str>
 			<Int sr="arg1" val="0"/>
 		</Action>
 	</Task>

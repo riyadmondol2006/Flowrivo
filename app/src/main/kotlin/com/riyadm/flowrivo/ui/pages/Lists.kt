@@ -44,13 +44,14 @@ fun sentence(hub: Hub, f: FlowDef): String = if (f.trigger.leaves().isEmpty()) "
 @Composable fun FlowsPage(hub: Hub) {
     val w by hub.store.flow.collectAsState(); val st by hub.engine.status.collectAsState(); val on by hub.engine.running.collectAsState(); val nav = LocalNav.current; val scope = rememberCoroutineScope(); var add by remember { mutableStateOf(false) }; val (sel, open) = rememberPick("flow", w.flows.map { it.id }, w.flows.filter { hub.inProject(it.projectId) }.minByOrNull { it.order }?.id)
     Panes(sel?.let { id -> { key(id) { FlowEditor(hub, id) { open(null) } } } }) {
-    ListPage(hub, "Flows", { ExtendedFloatingActionButton(onClick = { add = true }, icon = { Icon(Icons.Rounded.Add, "New flow") }, text = { Text("New flow") }) }) { p, pad, snack ->
+    val pv by hub.prefs.version.collectAsState(); val some = remember(pv, w) { w.flows.any { hub.inProject(it.projectId) } }
+    ListPage(hub, "Flows", { if (some) ExtendedFloatingActionButton(onClick = { add = true }, icon = { Icon(Icons.Rounded.Add, "New flow") }, text = { Text("New flow") }) }) { p, pad, snack ->
         val l = w.flows.filter { p == null || it.projectId == p.id }.sortedBy { it.order }
         fun removed(f: FlowDef) { hub.store.edit("Delete ${f.name}") { x -> x.copy(flows = x.flows.filter { it.id != f.id }) }; scope.launch { if (snack.showSnackbar("Deleted ${f.name}", "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) hub.store.undo() } }
         Wide(pad) { LazyColumn(contentPadding = pad(16.dp, 4.dp, 16.dp, 104.dp)) {
             if (SafeMode.active(hub)) item { Warn("Flows are paused after repeated crashes", "Resume") { SafeMode.leave(hub) }; Spacer(Modifier.height(12.dp)) } else if (!on && l.isNotEmpty()) item { Warn("Flowrivo is switched off, so nothing will run", "Turn on") { MonitorService.setOn(hub, true) }; Spacer(Modifier.height(12.dp)) }
             hub.store.loadProblem?.let { item { Warn(it); Spacer(Modifier.height(12.dp)) } }
-            if (l.isEmpty()) item { Empty(IconArt.vector("flow"), if (w.flows.isEmpty()) "Make your phone do it for you" else "Nothing in this project", "A flow waits for something to happen, such as arriving home, and then runs a task.") { Button({ nav.navigate("recipes") }) { Text("Start from a recipe") }; TextButton({ open(newFlow(hub, p)) }) { Text("Build your own") } } }
+            if (l.isEmpty()) item { Empty(IconArt.vector("flow"), if (w.flows.isEmpty()) "Make your phone do it for you" else "Nothing in this project", "A flow waits for something to happen, such as arriving home, and then runs a task.") { Button({ nav.navigate("recipes") }) { Text("Start from a recipe") }; TextButton({ add = true }) { Text("More ways to start") } } }
             itemsIndexed(l, { _, f -> f.id }) { i, f -> FlowRow(hub, f, st[f.id], i, l.size, sel == f.id, { open(f.id) }, { removed(f) }) }
         } }
     }

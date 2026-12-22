@@ -96,7 +96,7 @@ class Access : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val label = e.text.joinToString(" ")
                 val activity = cls.isNotEmpty() && !cls.startsWith("android.") && runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess
-                if (activity || e.isFullScreen && pkg != "com.android.systemui") s.frontApp.value = FrontApp(pkg, if (activity) cls else "")
+                if (activity || e.isFullScreen && pkg != "com.android.systemui") s.frontApp.value = FrontApp(pkg, if (activity) cls else "").also { FrontApps.note(this, it) }
                 if (label.isNotBlank()) Hub.orNull?.builtins?.last?.put("WIN", label)
                 s.windows.tryEmit(WindowEvent(pkg, label, cls, "Dialog" in cls || !e.isFullScreen, e.isFullScreen))
             }
@@ -119,7 +119,8 @@ class Access : AccessibilityService() {
         val ok = dispatchGesture(g, object : GestureResultCallback() { override fun onCompleted(d: GestureDescription?) { if (c.isActive) c.resume(true) } override fun onCancelled(d: GestureDescription?) { if (c.isActive) c.resume(false) } }, null)
         if (!ok && c.isActive) c.resume(false)
     }
-    fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
+    /** The app in use first, then other apps, then the status bar and the like. */
+    fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.sortedBy { w -> (if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 2) + if (w.isActive || w.isFocused) 0 else 1 }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
     fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val q = ArrayDeque(roots()); while (q.isNotEmpty()) { val n = q.removeFirst(); yield(n); for (i in 0 until n.childCount) n.getChild(i)?.let { q.addLast(it) } } }
 
     companion object {
@@ -147,10 +148,10 @@ class NoteListener : NotificationListenerService() {
         val ev = read(s, NoteEvent.Kind.POSTED, s.key !in sig.activeNotes.value)
         sig.activeNotes.update { it + (s.key to ev) }
         // A flow that answers any notification with one of its own would otherwise answer itself for ever.
-        if (s.packageName != packageName) sig.notes.tryEmit(ev)
+        if (s.packageName != packageName) { lastTitle = ev.title; sig.notes.tryEmit(ev) }
     }
     override fun onNotificationRemoved(s: StatusBarNotification, map: RankingMap?, reason: Int) { val sig = me ?: return; val known = s.key in sig.activeNotes.value; sig.activeNotes.update { it - s.key }; if (known || reason != REASON_SNOOZED) sig.notes.tryEmit(read(s, if (reason == REASON_CLICK) NoteEvent.Kind.CLICKED else NoteEvent.Kind.REMOVED, false)) }
-    companion object { @Volatile var live: NoteListener? = null; private set; fun need() = live ?: throw StepFailure("Flowrivo can't read notifications yet", Need.NOTIFICATION_ACCESS) }
+    companion object { @Volatile var live: NoteListener? = null; private set; @Volatile var lastTitle = ""; private set; fun need() = live ?: throw StepFailure("Flowrivo can't read notifications yet", Need.NOTIFICATION_ACCESS) }
 }
 /** Holds back a chatty app's repeat notifications. */
 object Throttle { val rules = ConcurrentHashMap<String, Long>(); private val last = ConcurrentHashMap<String, Long>(); fun pass(pkg: String): Boolean { val gap = rules[pkg] ?: return true; val n = System.currentTimeMillis(); if (n - (last[pkg] ?: 0) < gap) return false; last[pkg] = n; return true } }
@@ -212,7 +213,7 @@ class BlockVpn : VpnService() {
 /** Volume keys while the screen is off, through a hidden system hook that needs one granted permission. */
 object VolumeKeys {
     fun listen(c: Context): Flow<String> = callbackFlow {
-        if (!c.has("android.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER")) throw StepFailure("Grant SET_VOLUME_KEY_LONG_PRESS_LISTENER in Setup", Need.SECURE_SETTINGS)
+        if (!c.has("android.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER")) throw StepFailure("Grant SET_VOLUME_KEY_LONG_PRESS_LISTENER from a computer. Health check shows how", Need.SECURE_SETTINGS)
         val m = c.getSystemService(MediaSessionManager::class.java); val t = runCatching { Class.forName("android.media.session.MediaSessionManager\$OnVolumeKeyLongPressListener") }.getOrElse { throw StepFailure("This Android version doesn't offer it") }
         val p = java.lang.reflect.Proxy.newProxyInstance(t.classLoader, arrayOf(t)) { o, f, a -> when (f.name) { "onVolumeKeyLongPress" -> { val e = a!![0] as KeyEvent; if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount <= 1) trySend(if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "up" else "down"); null }; "hashCode" -> System.identityHashCode(o); "equals" -> o === a?.get(0); else -> "VolumeKeys" } }
         val set = runCatching { MediaSessionManager::class.java.getMethod("setOnVolumeKeyLongPressListener", t, Handler::class.java) }.getOrElse { throw StepFailure("This Android version doesn't offer it") }

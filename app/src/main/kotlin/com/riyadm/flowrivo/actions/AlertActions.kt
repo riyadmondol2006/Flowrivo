@@ -24,12 +24,28 @@ internal fun attrs(id: String): AudioAttributes = AudioAttributes.Builder().setL
 /** Text-to-speech, kept warm between uses. */
 object Voices {
     private var tts: TextToSpeech? = null; private var engine = ""
+    /** One listener for everybody: the engine keeps only the last one it was given, and two tasks may speak at once. */
+    private val waiting = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    private val ends = object : UtteranceProgressListener() {
+        override fun onStart(i: String?) {}
+        override fun onDone(i: String?) { end(i, true) }
+        @Deprecated("") override fun onError(i: String?) { end(i, false) }
+        override fun onStop(i: String?, x: Boolean) { end(i, true) }
+    }
+    private fun end(i: String?, ok: Boolean) { i?.let { waiting.remove(it)?.complete(ok) } }
+    fun expect(id: String) = CompletableDeferred<Boolean>().also { waiting[id] = it }
+    /** Waits for [id] to be spoken. The engine is another app, and if it crashes nobody says so, but it stops being busy. */
+    suspend fun finish(t: TextToSpeech, id: String, d: CompletableDeferred<Boolean>): Boolean? {
+        var quiet = 0
+        try { while (true) { withTimeoutOrNull(1000) { d.await() }?.let { return it }; quiet = if (runCatching { t.isSpeaking }.getOrDefault(false)) 0 else quiet + 1; if (quiet >= 8) { drop(t); return null } } } finally { waiting.remove(id) }
+    }
+    fun drop(t: TextToSpeech) { if (tts === t) tts = null; runCatching { t.shutdown() } }
     suspend fun get(c: android.content.Context, want: String): TextToSpeech {
         tts?.let { if (engine == want) return it }
         tts?.shutdown(); tts = null
         val ok = CompletableDeferred<Int>(); val t = TextToSpeech(c, { ok.complete(it) }, want.ifBlank { null })
         if (withTimeoutOrNull(10_000) { ok.await() } != TextToSpeech.SUCCESS) { t.shutdown(); throw StepFailure("The speech engine didn't start. Check Text-to-speech in Android settings") }
-        tts = t; engine = want; return t
+        t.setOnUtteranceProgressListener(ends); tts = t; engine = want; return t
     }
     fun stop() { tts?.stop() }
 }
@@ -48,18 +64,24 @@ object AlertActions {
         '0' to "-----", '1' to ".----", '2' to "..---", '3' to "...--", '4' to "....-", '5' to ".....", '6' to "-....", '7' to "--...", '8' to "---..", '9' to "----.", '.' to ".-.-.-", ',' to "--..--", '?' to "..--..")
 
     private suspend fun StepScope.speak(text: String, file: File?) {
+        hub.builtins.last["SPEECH"] = text
+        // An engine that crashed since last time refuses everything, so a refusal gets one try with a fresh one.
+        if (!say(text, file)) { delay(500); if (!say(text, file)) fail("The speech engine refused that text") }
+    }
+    /** False when the engine wouldn't take it. */
+    private suspend fun StepScope.say(text: String, file: File?): Boolean {
         val v = str("voice"); val tts = Voices.get(ctx, v.substringBefore(':', ""))
         v.substringAfter(':').takeIf { it.isNotBlank() }?.let { n -> tts.voices?.firstOrNull { it.name == n }?.let { tts.voice = it } ?: run { tts.language = Locale.forLanguageTag(n.replace('_', '-')) } }
         tts.setPitch(int("pitch", 5) / 5f); tts.setSpeechRate(int("speed", 5) / 5f)
-        val id = newId(); val done = CompletableDeferred<Boolean>()
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(i: String?) {} override fun onDone(i: String?) { if (i == id) done.complete(true) } @Deprecated("") override fun onError(i: String?) { if (i == id) done.complete(false) } override fun onStop(i: String?, x: Boolean) { if (i == id) done.complete(true) } })
+        val id = newId(); val done = Voices.expect(id)
         val b = Bundle()
         if (file == null) { tts.setAudioAttributes(attrs(choice("stream"))) }
         val focus = if (file == null && bool("focus")) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs(choice("stream"))).build().also { sys<AudioManager>().requestAudioFocus(it) } else null
         val ok = if (file == null) tts.speak(text, TextToSpeech.QUEUE_ADD, b, id) else tts.synthesizeToFile(text, b, file, id)
-        if (ok != TextToSpeech.SUCCESS) fail("The speech engine refused that text")
-        if (bool("async")) { focus?.let { f -> hub.scope.launch { done.await(); sys<AudioManager>().abandonAudioFocusRequest(f) } }; return }
-        try { if (withTimeoutOrNull(600_000) { done.await() } != true) fail("Speaking failed") } finally { focus?.let { sys<AudioManager>().abandonAudioFocusRequest(it) } }
+        fun quiet() { focus?.let { sys<AudioManager>().abandonAudioFocusRequest(it) } }
+        if (ok != TextToSpeech.SUCCESS) { quiet(); Voices.drop(tts); return false }
+        if (bool("async")) { hub.scope.launch { try { Voices.finish(tts, id, done) } finally { quiet() } }; return true }
+        try { when (Voices.finish(tts, id, done)) { true -> return true; false -> fail("The speech engine couldn't say that"); null -> fail("The speech engine stopped before it finished") } } finally { quiet() }
     }
 
     private fun Fields.note() {

@@ -63,13 +63,17 @@ object Apps {
 object FrontApps {
     fun canUsage(ctx: Context) = ctx.getSystemService(android.app.AppOpsManager::class.java).let { @Suppress("DEPRECATION") it.checkOpNoThrow("android:get_usage_stats", android.os.Process.myUid(), ctx.packageName) } == android.app.AppOpsManager.MODE_ALLOWED || ctx.has(Manifest.permission.PACKAGE_USAGE_STATS)
     private var seen: FrontApp? = null
+    /** The app used before the one in front. Passing through the home screen doesn't count. */
+    @Volatile var before = ""; private set
+    private var here = ""
+    internal fun note(ctx: Context, a: FrontApp) { if (a.pkg != here && a.pkg != Apps.launcher(ctx)) { before = here; here = a.pkg } }
     private var from = 0L
     @Synchronized fun usage(ctx: Context): FrontApp? {
         if (!canUsage(ctx)) return null
         val now = System.currentTimeMillis(); val since = if (from == 0L) now - 3_600_000 else from - 2_000
         val ev = ctx.getSystemService(UsageStatsManager::class.java).queryEvents(since, now) ?: return seen
         val e = UsageEvents.Event()
-        while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) seen = FrontApp(e.packageName, e.className.orEmpty(), e.timeStamp) }
+        while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) { seen = FrontApp(e.packageName, e.className.orEmpty(), e.timeStamp); note(ctx, seen!!) } }
         from = now
         return seen
     }
@@ -154,10 +158,21 @@ object People {
         val uri = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number))
         return runCatching { ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
     }
+    /** `C:ANY` is anyone in contacts, `C:FAV` a favourite, `CG:Family` somebody in that group. */
+    private fun group(ctx: Context, f: String, number: String): Boolean {
+        if (number.isBlank() || !ctx.has(Manifest.permission.READ_CONTACTS)) return false
+        val uri = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number)); val what = f.substringAfter(':').trim()
+        return runCatching {
+            val (id, star) = ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.STARRED), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) to (it.getInt(1) == 1) else null } ?: return false
+            if (f.startsWith("C:", true)) return if (what.equals("FAV", true)) star else what.equals("ANY", true) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(what, it) } == true
+            val groups = ctx.contentResolver.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id", "title"), null, null, null)?.use { q -> generateSequence { if (q.moveToNext()) q.getLong(0) to q.getString(1).orEmpty() else null }.toList() }.orEmpty().filter { com.riyadm.flowrivo.core.Matching.matches(what, it.second) }.map { it.first }
+            groups.isNotEmpty() && ctx.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf("_id"), "contact_id=? AND mimetype=? AND data1 IN (${groups.joinToString()})", arrayOf("$id", ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE), null)?.use { it.count > 0 } == true
+        }.getOrDefault(false)
+    }
     /** Empty accepts anyone; otherwise a name or number pattern. */
     fun matches(ctx: Context, filter: String, number: String): Boolean {
         if (filter.isBlank()) return true
         val bare = number.filter { it.isDigit() || it == '+' }
-        return filter.split(',').map { it.trim() }.any { f -> com.riyadm.flowrivo.core.Matching.matches(f, number) || com.riyadm.flowrivo.core.Matching.matches(f, bare) || PhoneNumberUtils.compare(f, number) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(f, it) } == true }
+        return filter.split(',').map { it.trim() }.any { f -> if (f.startsWith("C:", true) || f.startsWith("CG:", true)) return@any group(ctx, f, number); com.riyadm.flowrivo.core.Matching.matches(f, number) || com.riyadm.flowrivo.core.Matching.matches(f, bare) || PhoneNumberUtils.compare(f, number) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(f, it) } == true }
     }
 }

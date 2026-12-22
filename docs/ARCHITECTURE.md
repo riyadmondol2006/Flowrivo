@@ -16,6 +16,8 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 | `core/.../Runner.kt` | Runs steps, control flow, retries, traces, debugger, dry run |
 | `core/.../Spec.kt` | `ActionSpec`, `TriggerSpec`, `Field` and the form DSL |
 | `core/.../TaskerImport.kt` | Reads Tasker XML. `Field.legacy` is the argument position, choice order matters |
+| `core/.../TaskerCodes.kt` | Translates one Tasker code at a time where positions alone aren't enough: results, built-in names, steps to switch off |
+| `core/.../Watching.kt` | Decides when a flow turns on or off, apart from Android so it can be tested |
 | `app/.../Hub.kt` | Owns every long-lived object, one per process |
 | `app/.../engine/Engine.kt` | Watches enabled flows, evaluates trigger trees, starts tasks |
 | `app/.../engine/*Triggers*.kt` | Each trigger is a spec plus a `Flow<Signal>` |
@@ -28,7 +30,7 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 
 ## Adding an action
 
-Add an `action(id, title, summary, taskerCodes…, needs, form = { … }) { … }` in the right file. Read fields with `str`, `int`, `bool`, `choice`; write results with `set` and `setList`; stop with `fail("what went wrong and what to do", Need.X)`. Never pretend something worked: check the result where Android can refuse silently.
+Add an `action(id, title, summary, taskerCodes…, needs, form = { … }) { … }` in the right file. Read fields with `str`, `int`, `bool`, `choice`; write results with `set` and `setList`; stop with `fail("what went wrong and what to do", Need.X)`. Never pretend something worked: check the result where Android can refuse silently. Wait with `TaskLookup.sleep`, since a plain `delay` stops counting while the phone sleeps.
 
 ## House rules
 
@@ -39,4 +41,4 @@ Add an `action(id, title, summary, taskerCodes…, needs, form = { … }) { … 
 
 ## Building and testing
 
-`tools/build.sh :core:test :app:testDebugUnitTest :app:assembleDebug` builds and tests. It queues behind other checkouts. `tools/device.sh` and `tools/device_test.py` drive a device.
+`tools/build.sh :core:test :app:testDebugUnitTest :app:assembleDebug` builds and tests. It queues behind other checkouts. `tools/device.sh` and `tools/device_test.py` drive a device. `tools/parity.sh` rebuilds [PARITY.md](PARITY.md) after an action, trigger or built-in changes; a test fails until you do.

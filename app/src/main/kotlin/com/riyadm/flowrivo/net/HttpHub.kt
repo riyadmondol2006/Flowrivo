@@ -133,21 +133,24 @@ class MiniServer(
 
 /** Shares one listening socket per port between all flows that use it. */
 object HttpHub {
-    private class Shared(val server: MiniServer, var users: Int, @Volatile var localOnly: Boolean, @Volatile var timeoutMs: Long)
+    private class Shared(val server: MiniServer, var users: Int, @Volatile var localOnly: Boolean, @Volatile var timeoutMs: Long) { val judges = java.util.concurrent.CopyOnWriteArrayList<(MiniServer.Head) -> Verdict>() }
+    /** What one flow thinks of a request. The best answer among the flows on a port counts. */
+    enum class Verdict { NOT_MINE, WRONG_TOKEN, YES }
     private val open = ConcurrentHashMap<Int, Shared>()
-    fun listen(hub: Hub, port: Int, localOnly: Boolean, timeoutMs: Long): Flow<HttpHit> = flow {
+    fun listen(hub: Hub, port: Int, localOnly: Boolean, timeoutMs: Long, judge: (MiniServer.Head) -> Verdict = { Verdict.YES }): Flow<HttpHit> = flow {
         synchronized(open) {
             val s = open[port]
             if (s != null) { s.users++; s.localOnly = s.localOnly || localOnly; s.timeoutMs = maxOf(s.timeoutMs, timeoutMs) } else {
                 lateinit var me: Shared
-                val server = MiniServer(port, hub.scope, { me.localOnly }, File(hub.app.cacheDir, "http")) { r ->
+                val server = MiniServer(port, hub.scope, { me.localOnly }, File(hub.app.cacheDir, "http"), refuse = { h -> when (me.judges.maxOfOrNull { it(h) }) { Verdict.YES -> null; Verdict.WRONG_TOKEN -> { delay(400); HttpReply(401, body = "Wrong or missing token") }; else -> HttpReply(404, body = "No flow listens for this") } }) { r ->
                     val id = newId(); val d = CompletableDeferred<HttpReply>(); hub.signals.pendingHttp[id] = d
                     hub.signals.http.emit(HttpHit(id, port, r.method, r.path, r.query, r.headers, if (r.file.isEmpty()) r.text else "", r.file, d))
                     try { withTimeoutOrNull(me.timeoutMs) { d.await() } ?: HttpReply(200, body = "OK") } finally { hub.signals.pendingHttp.remove(id) }
                 }
                 me = Shared(server, 1, localOnly, timeoutMs); server.start(); open[port] = me
             }
+            open[port]!!.judges += judge
         }
-        try { hub.signals.http.filter { it.port == port }.collect { emit(it) } } finally { synchronized(open) { open[port]?.let { if (--it.users <= 0) { it.server.stop(); open.remove(port) } } } }
+        try { hub.signals.http.filter { it.port == port && judge(MiniServer.Head(it.method, it.path, it.query, it.headers)) == Verdict.YES }.collect { emit(it) } } finally { synchronized(open) { open[port]?.let { it.judges -= judge; if (--it.users <= 0) { it.server.stop(); open.remove(port) } } } }
     }
 }

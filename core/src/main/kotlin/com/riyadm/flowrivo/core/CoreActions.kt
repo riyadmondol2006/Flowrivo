@@ -55,7 +55,7 @@ object CoreActions {
             number("h", "Hours", 0, legacy = 3, advanced = true); number("d", "Days", 0, legacy = 4, advanced = true)
         }) {
             val ms = numOr("ms") + numOr("s") * 1000 + numOr("m") * 60_000 + numOr("h") * 3_600_000 + numOr("d") * 86_400_000
-            if (ms > 0) delay(ms.toLong())
+            if (ms > 0) sleep(ms.toLong())
         }
         action("flow.wait_until", "Wait until", "Pause until something becomes true", 35, pure = true, keywords = "poll", form = {
             text("test", "Until", "", false, "For example %WIFI = on")
@@ -69,7 +69,7 @@ object CoreActions {
             var waited = 0L
             while (!Conditions.eval(test, ::expand)) {
                 if (limit in 1..waited) fail("Still not true after ${limit / 1000} seconds")
-                delay(every); waited += every
+                sleep(every); waited += every
             }
         }
         action("flow.run_task", "Run task", "Run another task and wait for it to finish", 130, pure = true, keywords = "perform call sub", form = {
@@ -88,7 +88,7 @@ object CoreActions {
             fun shared(m: Map<String, String>) = m.filterKeys { only.isBlank() || only.split(',').any { p -> Matching.matches(cleanName(p), it) } }
             val pass = if (bool("pass")) shared(vars.locals.snapshot()) else emptyMap()
             val inputs = buildMap { opt("par1")?.let { put("par1", it) }; opt("par2")?.let { put("par2", it) } }
-            if (bool("background")) { (host as TaskLookup).launchTask(RunRequest(t, pass + inputs, "Started by ${run.task.name}")); return@action }
+            if (bool("background")) { (host as TaskLookup).launchTask(RunRequest(t, pass + inputs, "Started by ${run.task.name}", dryRun = run.request.dryRun)); return@action }
             val (trace, locals) = run.runner.runChild(run, RunRequest(t, inputs, "Started by ${run.task.name}"), pass)
             if (trace.status == RunStatus.FAILED) fail("${t.name} failed. ${trace.message}")
             if (bool("pass") && bool("overwrite")) shared(locals.snapshot()).filterKeys { it != "par1" && it != "par2" }.forEach { (k, v) -> set(k, v) }
@@ -97,6 +97,7 @@ object CoreActions {
     }
 
     private fun StepScope.numOr(key: String) = numOpt(key) ?: 0.0
+    private suspend fun StepScope.sleep(ms: Long) = (host as? TaskLookup)?.sleep(ms) ?: delay(ms)
 
     /** The first 32 keep Tasker's order so imported actions line up. */
     private val CASE = listOf(
@@ -347,6 +348,8 @@ object CoreActions {
 interface TaskLookup {
     fun workspace(): Workspace
     fun launchTask(request: RunRequest)
+    /** Waits in real time. A plain delay stops counting while the phone sleeps. */
+    suspend fun sleep(ms: Long) = delay(ms)
 }
 
 object Dates {

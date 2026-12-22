@@ -27,6 +27,10 @@ Resource lookups through `R` use numbers, so the package name in `resources.arsc
 
 A permission missing from `ExportPlan` is kept and listed on the export page as "Also included". `PlanTest` prints such names.
 
+## Installing it
+
+Android asks once to allow installs from Flowrivo. Play Protect may then recommend a scan, since it has never seen the app. That sends the app to Google, so it's the user's choice.
+
 ## Checking it
 
 `tools/export_check.sh debug release` exports a sample from both APKs and checks them with `apksigner`, `aapt2` and `zipalign`. Results land in `~/.cache/flowrivo-build/export-<checkout>/`.

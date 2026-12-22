@@ -674,7 +674,6 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 
 | Original | Flowrivo |
 |---|---|
-| %CODUR | %CDUR |
 | %KEYG | %LOCKED. In conditions, on becomes true, off becomes false |
 | %LOCN | %LOC |
 | %LOCNACC | %LOCACC |
@@ -687,35 +686,12 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | %HTTPL | Set by an extra step after the action that made it |
 | %HTTPR | Set by an extra step after the action that made it |
 | %VOICE | Set by an extra step after the action that made it |
-| %CALDESCR | Not available. Use the Calendar event trigger's %cal_description |
-| %CALLOC | Not available. Use the Calendar event trigger's %cal_location |
-| %CALS | Not available. Get events lists calendars |
-| %CALTITLE | Not available. Use the Calendar event trigger's %cal_title |
-| %CELLSRV | Not available. Use Phone and SIM info |
-| %CODATE | Not available. Use Read call history |
-| %CONAME | Not available. Use Find contact with %CONUM |
-| %COTIME | Not available. Use Read call history |
 | %CPUFREQ | Not available. Read it with Shell command |
 | %CPUGOV | Not available. Read it with Shell command |
 | %DEVTID | Not available. Android no longer lets apps read it |
 | %ECC | Not available. Android has no general way to read email |
-| %EDATE | Not available. Use %DATE when the email arrives |
-| %EFROM | Not available. Use the K-9 Mail trigger's %mail_from |
-| %ESUBJ | Not available. Use the K-9 Mail trigger's %mail_subject |
-| %ETIME | Not available. Use %TIME when the email arrives |
-| %HEART | Not available. Use Read sensor |
-| %HUMIDITY | Not available. Use Read sensor |
-| %IMETHOD | Not available. Use Keyboard info |
-| %LAPP | Not available. Use the App changed trigger's %app_before |
-| %MFIELD | Not available. Use Read sensor |
 | %MMSRS | Not available. Picture message subjects aren't available |
-| %NTITLE | Not available. Use the Notification trigger's %ntitle |
 | %PNUM | Not available. Phones rarely know their own number |
-| %PRESSURE | Not available. Use Read sensor |
-| %ROOT | Not available. Use Phone details |
 | %SIMNUM | Not available. Android no longer lets apps read it |
-| %SIMSTATE | Not available. Use Phone and SIM info |
-| %SPEECH | Not available. Store the text in a variable before Say |
-| %TEMP | Not available. Use Read sensor |
 | %TETHER | Not available. Use Network info |
 | %WIMAX | Not available. WiMAX no longer exists |
