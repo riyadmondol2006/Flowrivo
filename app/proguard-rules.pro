@@ -14,3 +14,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -keepattributes *Annotation*, InnerClasses, Signature
+# Export as app: apksig reads its ASN.1 classes through annotations and field reflection.
+-keep class com.android.apksig.internal.asn1.** { *; }
+-keep @com.android.apksig.internal.asn1.Asn1Class class * { *; }
