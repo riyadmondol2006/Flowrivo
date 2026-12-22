@@ -1,0 +1,94 @@
+<TaskerData sr="" dvi="1" tv="6.2.22">
+	<dmetric>1080.0,2280.0</dmetric>
+	<Project sr="proj0" ve="2">
+		<name>Remote</name>
+		<scenes>Remote control</scenes>
+		<tids>60,61,62</tids>
+	</Project>
+	<Scene sr="sceneRemote control">
+		<cdate>1468738529492</cdate>
+		<heightLand>-1</heightLand>
+		<heightPort>900</heightPort>
+		<nme>Remote control</nme>
+		<widthLand>-1</widthLand>
+		<widthPort>1000</widthPort>
+		<ButtonElement sr="elements0" ve="2">
+			<clickTask>60</clickTask>
+			<geom>20,30,400,120,-1,-1,-1,-1</geom>
+			<longclickTask>61</longclickTask>
+			<Str sr="arg0" ve="3">Go</Str>
+			<Str sr="arg1" ve="3">Go to %SILENT</Str>
+			<Int sr="arg2" val="18"/>
+			<Str sr="arg3" ve="3">#FFFFFFFF</Str>
+			<Img sr="arg5" ve="2">
+				<nme>mw_av_play_arrow</nme>
+			</Img>
+		</ButtonElement>
+		<SliderElement sr="elements1" ve="2">
+			<geom>20,200,900,80,-1,-1,-1,-1</geom>
+			<valueselectedTask>62</valueselectedTask>
+			<Str sr="arg0" ve="3">Volume</Str>
+			<Int sr="arg1" val="0"/>
+			<Int sr="arg2" val="15"/>
+		</SliderElement>
+		<ListElement sr="elements2" ve="2">
+			<geom>20,300,900,400,-1,-1,-1,-1</geom>
+			<itemclickTask>62</itemclickTask>
+			<Str sr="arg0" ve="3">Rooms</Str>
+			<ListElementItem sr="item0">
+				<label>Kitchen</label>
+			</ListElementItem>
+			<ListElementItem sr="item1">
+				<label>Hall</label>
+			</ListElementItem>
+		</ListElement>
+		<RectElement sr="elements3" ve="2">
+			<geom>0,0,1000,900,-1,-1,-1,-1</geom>
+			<strokeTask>61</strokeTask>
+			<Str sr="arg0" ve="3">Back</Str>
+			<Str sr="arg1" ve="3">#88000000</Str>
+		</RectElement>
+		<PropertiesElement sr="props">
+			<Int sr="arg0" val="0"/>
+			<Str sr="arg2" ve="3">#FF202020</Str>
+		</PropertiesElement>
+	</Scene>
+	<Task sr="task60">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>60</id>
+		<Action sr="act0" ve="7">
+			<code>49</code>
+			<Str sr="arg0" ve="3">Remote control</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task61">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>61</id>
+		<Action sr="act0" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">held</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task62">
+		<cdate>1604448827988</cdate>
+		<edate>1714196297613</edate>
+		<id>62</id>
+		<Action sr="act0" ve="7">
+			<code>307</code>
+			<Int sr="arg0">
+				<var>%new_val</var>
+			</Int>
+			<Int sr="arg1" val="0"/>
+			<Int sr="arg2" val="0"/>
+		</Action>
+		<Action sr="act1" ve="7">
+			<code>548</code>
+			<Str sr="arg0" ve="3">%tap_label</Str>
+			<Int sr="arg1" val="0"/>
+		</Action>
+	</Task>
+</TaskerData>

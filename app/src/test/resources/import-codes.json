@@ -1,2868 +1,580 @@
 {
 "actions": [
-{
-"code": 15,
-"name": "Lock",
-"group": "Display"
-},
-{
-"code": 16,
-"name": "System Lock",
-"group": "Display"
-},
-{
-"code": 18,
-"name": "Kill App",
-"group": "App"
-},
-{
-"code": 20,
-"name": "Launch App",
-"group": "App"
-},
-{
-"code": 22,
-"name": "Load Last App",
-"group": "App"
-},
-{
-"code": 25,
-"name": "Go Home",
-"group": "App"
-},
-{
-"code": 30,
-"name": "Wait",
-"group": "Task"
-},
-{
-"code": 35,
-"name": "Wait Until",
-"group": "Task"
-},
-{
-"code": 37,
-"name": "If",
-"group": "Task"
-},
-{
-"code": 38,
-"name": "End If",
-"group": "Task"
-},
-{
-"code": 39,
-"name": "For",
-"group": "Task"
-},
-{
-"code": 40,
-"name": "End For",
-"group": "Task"
-},
-{
-"code": 41,
-"name": "Send SMS",
-"group": "Phone"
-},
-{
-"code": 42,
-"name": "Send Data SMS",
-"group": "Phone"
-},
-{
-"code": 43,
-"name": "Else",
-"group": "Task"
-},
-{
-"code": 46,
-"name": "Create Scene",
-"group": "Scene"
-},
-{
-"code": 47,
-"name": "Show Scene",
-"group": "Scene"
-},
-{
-"code": 48,
-"name": "Hide Scene",
-"group": "Scene"
-},
-{
-"code": 49,
-"name": "Destroy Scene",
-"group": "Scene"
-},
-{
-"code": 50,
-"name": "Element Value",
-"group": "Scene"
-},
-{
-"code": 51,
-"name": "Element Text",
-"group": "Scene"
-},
-{
-"code": 53,
-"name": "Element Web Control",
-"group": "Scene"
-},
-{
-"code": 54,
-"name": "Element Text Colour",
-"group": "Scene"
-},
-{
-"code": 55,
-"name": "Element Back Colour",
-"group": "Scene"
-},
-{
-"code": 56,
-"name": "Element Border",
-"group": "Scene"
-},
-{
-"code": 57,
-"name": "Element Position",
-"group": "Scene"
-},
-{
-"code": 58,
-"name": "Element Size",
-"group": "Scene"
-},
-{
-"code": 59,
-"name": "Reboot",
-"group": "System"
-},
-{
-"code": 60,
-"name": "Element Add GeoMarker",
-"group": "Scene"
-},
-{
-"code": 61,
-"name": "Vibrate",
-"group": "Alert"
-},
-{
-"code": 62,
-"name": "Vibrate Pattern",
-"group": "Alert"
-},
-{
-"code": 63,
-"name": "Element Delete GeoMarker",
-"group": "Scene"
-},
-{
-"code": 64,
-"name": "Element Map Control",
-"group": "Scene"
-},
-{
-"code": 65,
-"name": "Element Visibility",
-"group": "Scene"
-},
-{
-"code": 66,
-"name": "Element Image",
-"group": "Scene"
-},
-{
-"code": 67,
-"name": "Element Depth",
-"group": "Scene"
-},
-{
-"code": 68,
-"name": "Element Focus",
-"group": "Scene"
-},
-{
-"code": 69,
-"name": "Element Create",
-"group": "Scene"
-},
-{
-"code": 71,
-"name": "Element Text Size",
-"group": "Scene"
-},
-{
-"code": 73,
-"name": "Element Destroy",
-"group": "Scene"
-},
-{
-"code": 90,
-"name": "Call",
-"group": "Phone"
-},
-{
-"code": 95,
-"name": "Call Block",
-"group": "Phone"
-},
-{
-"code": 97,
-"name": "Call Divert",
-"group": "Phone"
-},
-{
-"code": 99,
-"name": "Call Revert",
-"group": "Phone"
-},
-{
-"code": 100,
-"name": "Search",
-"group": "System"
-},
-{
-"code": 101,
-"name": "Take Photo",
-"group": "Media"
-},
-{
-"code": 102,
-"name": "Open File",
-"group": "File"
-},
-{
-"code": 104,
-"name": "Browse URL",
-"group": "Net"
-},
-{
-"code": 105,
-"name": "Set Clipboard",
-"group": "System"
-},
-{
-"code": 109,
-"name": "Set Wallpaper",
-"group": "Display"
-},
-{
-"code": 111,
-"name": "Compose MMS",
-"group": "Phone"
-},
-{
-"code": 112,
-"name": "Run SL4A Script",
-"group": "Code"
-},
-{
-"code": 113,
-"name": "WiFi Tether (Hotspot)",
-"group": "Net"
-},
-{
-"code": 114,
-"name": "USB Tether",
-"group": "Net"
-},
-{
-"code": 115,
-"name": "Test",
-"group": "Deprecated"
-},
-{
-"code": 116,
-"name": "HTTP Post",
-"group": "Net"
-},
-{
-"code": 117,
-"name": "HTTP Head",
-"group": "Net"
-},
-{
-"code": 118,
-"name": "HTTP Get",
-"group": "Net"
-},
-{
-"code": 119,
-"name": "Open Map",
-"group": "Location"
-},
-{
-"code": 123,
-"name": "Run Shell",
-"group": "Code"
-},
-{
-"code": 124,
-"name": "Remount",
-"group": "File"
-},
-{
-"code": 125,
-"name": "Compose Email",
-"group": "Net"
-},
-{
-"code": 126,
-"name": "Return",
-"group": "Task"
-},
-{
-"code": 129,
-"name": "JavaScriptlet",
-"group": "Code"
-},
-{
-"code": 130,
-"name": "Perform Task",
-"group": "Task"
-},
-{
-"code": 131,
-"name": "JavaScript",
-"group": "Code"
-},
-{
-"code": 133,
-"name": "Set Tasker Pref",
-"group": "App itself"
-},
-{
-"code": 134,
-"name": "Query Action",
-"group": "App itself"
-},
-{
-"code": 135,
-"name": "Goto",
-"group": "Task"
-},
-{
-"code": 136,
-"name": "Sound Effects",
-"group": "Audio"
-},
-{
-"code": 137,
-"name": "Stop",
-"group": "Task"
-},
-{
-"code": 138,
-"name": "Set Tasker Icon",
-"group": "App itself"
-},
-{
-"code": 139,
-"name": "Disable",
-"group": "App itself"
-},
-{
-"code": 140,
-"name": "Change Icon Set",
-"group": "App itself"
-},
-{
-"code": 142,
-"name": "Edit Task",
-"group": "App itself"
-},
-{
-"code": 143,
-"name": "Edit Scene",
-"group": "App itself"
-},
-{
-"code": 147,
-"name": "Show Prefs",
-"group": "App itself"
-},
-{
-"code": 148,
-"name": "Show Runlog",
-"group": "App itself"
-},
-{
-"code": 150,
-"name": "Keyguard",
-"group": "Display"
-},
-{
-"code": 151,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 152,
-"name": "Set Widget Icon",
-"group": "App itself"
-},
-{
-"code": 153,
-"name": "Import Data",
-"group": "App itself"
-},
-{
-"code": 155,
-"name": "Set Widget Label",
-"group": "App itself"
-},
-{
-"code": 156,
-"name": "MIDI Play",
-"group": "Media"
-},
-{
-"code": 157,
-"name": "Quick Setting Add",
-"group": "System"
-},
-{
-"code": 158,
-"name": "Quick Setting Remove",
-"group": "System"
-},
-{
-"code": 159,
-"name": "Profile Status",
-"group": "App itself"
-},
-{
-"code": 161,
-"name": "Setup App Shortcuts",
-"group": "App itself"
-},
-{
-"code": 162,
-"name": "Set up Quick Setting Tile",
-"group": "App itself"
-},
-{
-"code": 165,
-"name": "Cancel Alarm",
-"group": "System"
-},
-{
-"code": 166,
-"name": "Show Alarms",
-"group": "System"
-},
-{
-"code": 171,
-"name": "Beep",
-"group": "Alert"
-},
-{
-"code": 172,
-"name": "Morse",
-"group": "Alert"
-},
-{
-"code": 173,
-"name": "Network Access",
-"group": "Net"
-},
-{
-"code": 175,
-"name": "Power Mode",
-"group": "System"
-},
-{
-"code": 176,
-"name": "Take Screenshot",
-"group": "Display"
-},
-{
-"code": 177,
-"name": "Haptic Feedback",
-"group": "Audio"
-},
-{
-"code": 185,
-"name": "Filter Image",
-"group": "Image"
-},
-{
-"code": 187,
-"name": "Save Image",
-"group": "Image"
-},
-{
-"code": 188,
-"name": "Load Image",
-"group": "Image"
-},
-{
-"code": 189,
-"name": "Crop Image",
-"group": "Image"
-},
-{
-"code": 190,
-"name": "Flip Image",
-"group": "Image"
-},
-{
-"code": 191,
-"name": "Rotate Image",
-"group": "Image"
-},
-{
-"code": 192,
-"name": "Play Ringtone",
-"group": "Media"
-},
-{
-"code": 193,
-"name": "Resize Image",
-"group": "Image"
-},
-{
-"code": 194,
-"name": "Test Scene",
-"group": "Scene"
-},
-{
-"code": 195,
-"name": "Test Element",
-"group": "Scene"
-},
-{
-"code": 197,
-"name": "Developer Settings",
-"group": "Settings"
-},
-{
-"code": 198,
-"name": "Device Info Settings",
-"group": "Settings"
-},
-{
-"code": 199,
-"name": "Add Account Settings",
-"group": "Settings"
-},
-{
-"code": 200,
-"name": "All Settings",
-"group": "Settings"
-},
-{
-"code": 201,
-"name": "Airplane Mode Settings",
-"group": "Settings"
-},
-{
-"code": 202,
-"name": "APN Settings",
-"group": "Settings"
-},
-{
-"code": 203,
-"name": "Date Settings",
-"group": "Settings"
-},
-{
-"code": 204,
-"name": "Internal Storage Settings",
-"group": "Settings"
-},
-{
-"code": 206,
-"name": "WIFI Settings",
-"group": "Settings"
-},
-{
-"code": 208,
-"name": "Location Settings",
-"group": "Settings"
-},
-{
-"code": 210,
-"name": "InputMethod Settings",
-"group": "Settings"
-},
-{
-"code": 211,
-"name": "Sync Settings",
-"group": "Settings"
-},
-{
-"code": 212,
-"name": "WIFI IP Settings",
-"group": "Settings"
-},
-{
-"code": 214,
-"name": "Wireless Settings",
-"group": "Settings"
-},
-{
-"code": 216,
-"name": "App Settings",
-"group": "Settings"
-},
-{
-"code": 218,
-"name": "Bluetooth Settings",
-"group": "Settings"
-},
-{
-"code": 219,
-"name": "Quick Settings",
-"group": "Settings"
-},
-{
-"code": 220,
-"name": "Mobile Data Settings",
-"group": "Settings"
-},
-{
-"code": 222,
-"name": "Display Settings",
-"group": "Settings"
-},
-{
-"code": 224,
-"name": "Locale Settings",
-"group": "Settings"
-},
-{
-"code": 226,
-"name": "App Manage Settings",
-"group": "Settings"
-},
-{
-"code": 227,
-"name": "Memory Card Settings",
-"group": "Settings"
-},
-{
-"code": 228,
-"name": "Network Operator Settings",
-"group": "Settings"
-},
-{
-"code": 229,
-"name": "Quick Launch Settings",
-"group": "Settings"
-},
-{
-"code": 230,
-"name": "Security Settings",
-"group": "Settings"
-},
-{
-"code": 231,
-"name": "Search Settings",
-"group": "Settings"
-},
-{
-"code": 232,
-"name": "Sound Settings",
-"group": "Settings"
-},
-{
-"code": 234,
-"name": "Dictionary Settings",
-"group": "Settings"
-},
-{
-"code": 235,
-"name": "Custom Setting",
-"group": "Settings"
-},
-{
-"code": 236,
-"name": "Accessibility Settings",
-"group": "Settings"
-},
-{
-"code": 237,
-"name": "Notification Listener Settings",
-"group": "Settings"
-},
-{
-"code": 238,
-"name": "Privacy Settings",
-"group": "Settings"
-},
-{
-"code": 239,
-"name": "Print Settings",
-"group": "Settings"
-},
-{
-"code": 244,
-"name": "Toggle Split Screen",
-"group": "App"
-},
-{
-"code": 245,
-"name": "Back Button",
-"group": "Input"
-},
-{
-"code": 246,
-"name": "Long Power Button",
-"group": "Input"
-},
-{
-"code": 247,
-"name": "Show Recents",
-"group": "App"
-},
-{
-"code": 248,
-"name": "Turn Off",
-"group": "Display"
-},
-{
-"code": 249,
-"name": "System Screenshot",
-"group": "Input"
-},
-{
-"code": 250,
-"name": "Compose SMS",
-"group": "Phone"
-},
-{
-"code": 251,
-"name": "Battery Settings",
-"group": "Settings"
-},
-{
-"code": 252,
-"name": "Set SMS App",
-"group": "Phone"
-},
-{
-"code": 254,
-"name": "Speakerphone",
-"group": "Audio"
-},
-{
-"code": 256,
-"name": "Vibrate On Ringer",
-"group": "Audio"
-},
-{
-"code": 257,
-"name": "Power Usage Settings",
-"group": "Settings"
-},
-{
-"code": 258,
-"name": "Vibrate On Notify",
-"group": "Audio"
-},
-{
-"code": 259,
-"name": "Notification Pulse",
-"group": "Audio"
-},
-{
-"code": 294,
-"name": "Bluetooth",
-"group": "Net"
-},
-{
-"code": 295,
-"name": "Bluetooth ID",
-"group": "Net"
-},
-{
-"code": 296,
-"name": "Bluetooth Voice",
-"group": "Phone"
-},
-{
-"code": 300,
-"name": "Anchor",
-"group": "Task"
-},
-{
-"code": 301,
-"name": "Mic Mute",
-"group": "Audio"
-},
-{
-"code": 303,
-"name": "Alarm Volume",
-"group": "Audio"
-},
-{
-"code": 304,
-"name": "Ringer Volume",
-"group": "Audio"
-},
-{
-"code": 305,
-"name": "Notification Volume",
-"group": "Audio"
-},
-{
-"code": 306,
-"name": "In-Call Volume",
-"group": "Audio"
-},
-{
-"code": 307,
-"name": "Media Volume",
-"group": "Audio"
-},
-{
-"code": 308,
-"name": "System Volume",
-"group": "Audio"
-},
-{
-"code": 309,
-"name": "DTMF Volume",
-"group": "Audio"
-},
-{
-"code": 310,
-"name": "Silent Mode",
-"group": "Audio"
-},
-{
-"code": 311,
-"name": "BT Voice Volume",
-"group": "Audio"
-},
-{
-"code": 312,
-"name": "Interrupt Mode",
-"group": "Audio"
-},
-{
-"code": 313,
-"name": "Sound Mode",
-"group": "Audio"
-},
-{
-"code": 314,
-"name": "Authentication Dialog",
-"group": "Input"
-},
-{
-"code": 316,
-"name": "Display Size",
-"group": "Display"
-},
-{
-"code": 318,
-"name": "Force Rotation",
-"group": "Display"
-},
-{
-"code": 319,
-"name": "Ask Permissions",
-"group": "System"
-},
-{
-"code": 320,
-"name": "Ping",
-"group": "Net"
-},
-{
-"code": 321,
-"name": "GD Upload",
-"group": "Google Drive"
-},
-{
-"code": 322,
-"name": "Data Backup",
-"group": "App itself"
-},
-{
-"code": 323,
-"name": "Airplane Radios",
-"group": "Net"
-},
-{
-"code": 324,
-"name": "GD List",
-"group": "Google Drive"
-},
-{
-"code": 325,
-"name": "GD Trash",
-"group": "Google Drive"
-},
-{
-"code": 326,
-"name": "GD Download",
-"group": "Google Drive"
-},
-{
-"code": 327,
-"name": "GD Sign In",
-"group": "Google Drive"
-},
-{
-"code": 328,
-"name": "Keyboard",
-"group": "Input"
-},
-{
-"code": 329,
-"name": "Navigation Bar",
-"group": "Input"
-},
-{
-"code": 330,
-"name": "NFC Tag",
-"group": "Net"
-},
-{
-"code": 331,
-"name": "Auto-Sync",
-"group": "Net"
-},
-{
-"code": 332,
-"name": "GPS",
-"group": "Location"
-},
-{
-"code": 334,
-"name": "Say WaveNet",
-"group": "Alert"
-},
-{
-"code": 335,
-"name": "App Info",
-"group": "App"
-},
-{
-"code": 337,
-"name": "Notification Settings",
-"group": "Settings"
-},
-{
-"code": 338,
-"name": "Notification Category Info",
-"group": "Settings"
-},
-{
-"code": 339,
-"name": "HTTP Request",
-"group": "Net"
-},
-{
-"code": 340,
-"name": "Bluetooth Connection",
-"group": "Net"
-},
-{
-"code": 341,
-"name": "Test Net",
-"group": "Net"
-},
-{
-"code": 342,
-"name": "Test File",
-"group": "File"
-},
-{
-"code": 343,
-"name": "Test Media",
-"group": "Media"
-},
-{
-"code": 344,
-"name": "Test App",
-"group": "App"
-},
-{
-"code": 345,
-"name": "Test Variable",
-"group": "Variables"
-},
-{
-"code": 346,
-"name": "Test Phone",
-"group": "Phone"
-},
-{
-"code": 347,
-"name": "Test Tasker",
-"group": "App itself"
-},
-{
-"code": 348,
-"name": "Test Display",
-"group": "Display"
-},
-{
-"code": 349,
-"name": "Test System",
-"group": "System"
-},
-{
-"code": 351,
-"name": "HTTP Auth",
-"group": "Net"
-},
-{
-"code": 352,
-"name": "Get Network Data Usage",
-"group": "Net"
-},
-{
-"code": 354,
-"name": "Array Set",
-"group": "Variables"
-},
-{
-"code": 355,
-"name": "Array Push",
-"group": "Variables"
-},
-{
-"code": 356,
-"name": "Array Pop",
-"group": "Variables"
-},
-{
-"code": 357,
-"name": "Array Clear",
-"group": "Variables"
-},
-{
-"code": 358,
-"name": "Bluetooth Info",
-"group": "Net"
-},
-{
-"code": 360,
-"name": "Input Dialog",
-"group": "Input"
-},
-{
-"code": 362,
-"name": "Set Assistant",
-"group": "System"
-},
-{
-"code": 363,
-"name": "Mobile Network Type",
-"group": "Net"
-},
-{
-"code": 364,
-"name": "Test Next Alarm",
-"group": "System"
-},
-{
-"code": 365,
-"name": "Tasker Function",
-"group": "App itself"
-},
-{
-"code": 366,
-"name": "Get Location v2",
-"group": "Location"
-},
-{
-"code": 368,
-"name": "Pick Location",
-"group": "Location"
-},
-{
-"code": 369,
-"name": "Array Process",
-"group": "Variables"
-},
-{
-"code": 370,
-"name": "Shortcut",
-"group": "App"
-},
-{
-"code": 371,
-"name": "Astrid",
-"group": "3rd party"
-},
-{
-"code": 372,
-"name": "Sensor Info",
-"group": "System"
-},
-{
-"code": 373,
-"name": "Test Sensor",
-"group": "System"
-},
-{
-"code": 374,
-"name": "Screen Capture",
-"group": "Display"
-},
-{
-"code": 375,
-"name": "ADB Wifi",
-"group": "Code"
-},
-{
-"code": 376,
-"name": "Share File",
-"group": "File"
-},
-{
-"code": 377,
-"name": "Text/Image Dialog",
-"group": "Input"
-},
-{
-"code": 378,
-"name": "List Dialog",
-"group": "Input"
-},
-{
-"code": 379,
-"name": "Device Admin/Owner",
-"group": "System"
-},
-{
-"code": 380,
-"name": "HTTP Response",
-"group": "Net"
-},
-{
-"code": 381,
-"name": "Contact Via App",
-"group": "Phone"
-},
-{
-"code": 383,
-"name": "Settings Panel",
-"group": "Settings"
-},
-{
-"code": 384,
-"name": "Device Control (Power Menu Action)",
-"group": "Input"
-},
-{
-"code": 385,
-"name": "Command",
-"group": "App itself"
-},
-{
-"code": 386,
-"name": "Call Screening",
-"group": "Phone"
-},
-{
-"code": 387,
-"name": "Accessibility Volume",
-"group": "Audio"
-},
-{
-"code": 389,
-"name": "Multiple Variables Set",
-"group": "Variables"
-},
-{
-"code": 390,
-"name": "Pick Input Dialog",
-"group": "Input"
-},
-{
-"code": 391,
-"name": "Progress Dialog",
-"group": "Input"
-},
-{
-"code": 392,
-"name": "Set Variable Structure Type",
-"group": "Variables"
-},
-{
-"code": 393,
-"name": "Arrays Merge",
-"group": "Variables"
-},
-{
-"code": 394,
-"name": "Parse/Format DateTime",
-"group": "Variables"
-},
-{
-"code": 395,
-"name": "JD Status",
-"group": "3rd party"
-},
-{
-"code": 396,
-"name": "Simple Match/Regex",
-"group": "Variables"
-},
-{
-"code": 397,
-"name": "Get Material You Colors",
-"group": "System"
-},
-{
-"code": 398,
-"name": "Connect To WiFi",
-"group": "Net"
-},
-{
-"code": 399,
-"name": "Variable Map",
-"group": "Variables"
-},
-{
-"code": 400,
-"name": "Move",
-"group": "File"
-},
-{
-"code": 402,
-"name": "Get Clipboard",
-"group": "System"
-},
-{
-"code": 404,
-"name": "Copy File",
-"group": "File"
-},
-{
-"code": 405,
-"name": "Copy Dir",
-"group": "File"
-},
-{
-"code": 406,
-"name": "Delete File",
-"group": "File"
-},
-{
-"code": 407,
-"name": "Pick Photos",
-"group": "Input"
-},
-{
-"code": 408,
-"name": "Delete Directory",
-"group": "File"
-},
-{
-"code": 409,
-"name": "Create Directory",
-"group": "File"
-},
-{
-"code": 410,
-"name": "Write File",
-"group": "File"
-},
-{
-"code": 411,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 412,
-"name": "List Files",
-"group": "File"
-},
-{
-"code": 413,
-"name": "Request Add Tile",
-"group": "Input"
-},
-{
-"code": 414,
-"name": "Get Pixel Colors",
-"group": "Image"
-},
-{
-"code": 415,
-"name": "Read Line",
-"group": "File"
-},
-{
-"code": 416,
-"name": "Read Paragraph",
-"group": "File"
-},
-{
-"code": 417,
-"name": "Read File",
-"group": "File"
-},
-{
-"code": 418,
-"name": "Get Calendar Events",
-"group": "Calendar"
-},
-{
-"code": 420,
-"name": "Zip",
-"group": "File"
-},
-{
-"code": 421,
-"name": "Get Screen Info (Assistant)",
-"group": "Display"
-},
-{
-"code": 422,
-"name": "UnZip",
-"group": "File"
-},
-{
-"code": 424,
-"name": "Get Battery Info",
-"group": "System"
-},
-{
-"code": 425,
-"name": "WiFi",
-"group": "Net"
-},
-{
-"code": 426,
-"name": "WiFi Net",
-"group": "Net"
-},
-{
-"code": 427,
-"name": "WiFi Sleep",
-"group": "Net"
-},
-{
-"code": 430,
-"name": "Restart Tasker",
-"group": "App itself"
-},
-{
-"code": 431,
-"name": "Accessibility Services",
-"group": "System"
-},
-{
-"code": 432,
-"name": "Get Network Info",
-"group": "Net"
-},
-{
-"code": 438,
-"name": "Matter Light (Experimental)",
-"group": "Matter"
-},
-{
-"code": 439,
-"name": "WiMax",
-"group": "Net"
-},
-{
-"code": 440,
-"name": "Set Timezone",
-"group": "System"
-},
-{
-"code": 442,
-"name": "SleepBot",
-"group": "3rd party"
-},
-{
-"code": 443,
-"name": "Media Control",
-"group": "Media"
-},
-{
-"code": 444,
-"name": "TeslaLED",
-"group": "3rd party"
-},
-{
-"code": 445,
-"name": "Music Play",
-"group": "Media"
-},
-{
-"code": 446,
-"name": "Get Files/Folders Properties",
-"group": "File"
-},
-{
-"code": 447,
-"name": "Music Play Dir",
-"group": "Media"
-},
-{
-"code": 448,
-"name": "Array Compare",
-"group": "Variables"
-},
-{
-"code": 449,
-"name": "Music Stop",
-"group": "Media"
-},
-{
-"code": 450,
-"name": "APN Droid",
-"group": "3rd party"
-},
-{
-"code": 451,
-"name": "Music Skip",
-"group": "Media"
-},
-{
-"code": 452,
-"name": "Show Running Tasks",
-"group": "App itself"
-},
-{
-"code": 453,
-"name": "Music Back",
-"group": "Media"
-},
-{
-"code": 454,
-"name": "Show Active Profiles",
-"group": "App itself"
-},
-{
-"code": 455,
-"name": "Record Audio",
-"group": "Media"
-},
-{
-"code": 456,
-"name": "JD APN",
-"group": "3rd party"
-},
-{
-"code": 457,
-"name": "Default Ringtone",
-"group": "Audio"
-},
-{
-"code": 458,
-"name": "WidgetLocker",
-"group": "3rd party"
-},
-{
-"code": 459,
-"name": "Scan Media",
-"group": "Media"
-},
-{
-"code": 460,
-"name": "Set Device Effects",
-"group": "System"
-},
-{
-"code": 461,
-"name": "Widget v2",
-"group": "App itself"
-},
-{
-"code": 462,
-"name": "Remote Action Execution",
-"group": "App itself"
-},
-{
-"code": 463,
-"name": "Edit Calendar Via App",
-"group": "Calendar"
-},
-{
-"code": 464,
-"name": "Edit Calendar Event",
-"group": "Calendar"
-},
-{
-"code": 465,
-"name": "Edit Calendar Reminder",
-"group": "Calendar"
-},
-{
-"code": 466,
-"name": "Get Calendar Reminders",
-"group": "Calendar"
-},
-{
-"code": 467,
-"name": "Edit Calendar Attendee",
-"group": "Calendar"
-},
-{
-"code": 468,
-"name": "Get Calendar Attendees",
-"group": "Calendar"
-},
-{
-"code": 469,
-"name": "Set Keyboard",
-"group": "System"
-},
-{
-"code": 470,
-"name": "Get Keyboard Info",
-"group": "System"
-},
-{
-"code": 473,
-"name": "Get Sunrise/Sunset Times",
-"group": "Location"
-},
-{
-"code": 474,
-"name": "Java Code",
-"group": "Code"
-},
-{
-"code": 475,
-"name": "GZip",
-"group": "File"
-},
-{
-"code": 476,
-"name": "GUnzip",
-"group": "File"
-},
-{
-"code": 477,
-"name": "Assistant Volume",
-"group": "Audio"
-},
-{
-"code": 478,
-"name": "Wait For Command",
-"group": "App itself"
-},
-{
-"code": 479,
-"name": "Show Scene v2",
-"group": "Scene v2"
-},
-{
-"code": 480,
-"name": "Dismiss Scene v2",
-"group": "Scene v2"
-},
-{
-"code": 481,
-"name": "Update Scene v2",
-"group": "Scene v2"
-},
-{
-"code": 482,
-"name": "Update Scene v2 Overlay",
-"group": "Scene v2"
-},
-{
-"code": 483,
-"name": "Get Scene v2 Values",
-"group": "Scene v2"
-},
-{
-"code": 484,
-"name": "Wait For Scene v2 Result",
-"group": "Scene v2"
-},
-{
-"code": 485,
-"name": "Run Scene v2 Action",
-"group": "Scene v2"
-},
-{
-"code": 487,
-"name": "Clear Quick Setting Tile",
-"group": "App itself"
-},
-{
-"code": 488,
-"name": "Format JSON",
-"group": "Variables"
-},
-{
-"code": 489,
-"name": "Stop Ringtone",
-"group": "Media"
-},
-{
-"code": 490,
-"name": "Media Button Events",
-"group": "Media"
-},
-{
-"code": 500,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 510,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 511,
-"name": "Torch",
-"group": "Alert"
-},
-{
-"code": 512,
-"name": "Status Bar",
-"group": "Display"
-},
-{
-"code": 513,
-"name": "Close System Dialogs",
-"group": "Input"
-},
-{
-"code": 520,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 523,
-"name": "Notify",
-"group": "Alert"
-},
-{
-"code": 525,
-"name": "Notify LED",
-"group": "Alert"
-},
-{
-"code": 530,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 536,
-"name": "Notify Vibrate",
-"group": "Alert"
-},
-{
-"code": 538,
-"name": "Notify Sound",
-"group": "Alert"
-},
-{
-"code": 540,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 543,
-"name": "Start System Timer",
-"group": "System"
-},
-{
-"code": 544,
-"name": "Timer Widget Control",
-"group": "App itself"
-},
-{
-"code": 545,
-"name": "Variable Randomize",
-"group": "Variables"
-},
-{
-"code": 546,
-"name": "Timer Widget Set",
-"group": "App itself"
-},
-{
-"code": 547,
-"name": "Variable Set",
-"group": "Variables"
-},
-{
-"code": 548,
-"name": "Flash",
-"group": "Alert"
-},
-{
-"code": 549,
-"name": "Variable Clear",
-"group": "Variables"
-},
-{
-"code": 550,
-"name": "Popup",
-"group": "Alert"
-},
-{
-"code": 551,
-"name": "Menu",
-"group": "Alert"
-},
-{
-"code": 552,
-"name": "Popup Task Buttons",
-"group": "Alert"
-},
-{
-"code": 553,
-"name": "SMS Backup+",
-"group": "3rd party"
-},
-{
-"code": 555,
-"name": "BeyondPod",
-"group": "3rd party"
-},
-{
-"code": 556,
-"name": "GrazeRSS",
-"group": "3rd party"
-},
-{
-"code": 557,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 558,
-"name": "Android Notifier",
-"group": "3rd party"
-},
-{
-"code": 559,
-"name": "Say",
-"group": "Alert"
-},
-{
-"code": 566,
-"name": "Set Alarm",
-"group": "System"
-},
-{
-"code": 567,
-"name": "Calendar Insert",
-"group": "Calendar"
-},
-{
-"code": 568,
-"name": "DailyRoads Voyager",
-"group": "3rd party"
-},
-{
-"code": 590,
-"name": "Variable Split",
-"group": "Variables"
-},
-{
-"code": 592,
-"name": "Variable Join",
-"group": "Variables"
-},
-{
-"code": 594,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 595,
-"name": "Variable Query",
-"group": "Variables"
-},
-{
-"code": 596,
-"name": "Variable Convert",
-"group": "Variables"
-},
-{
-"code": 597,
-"name": "Variable Section",
-"group": "Variables"
-},
-{
-"code": 598,
-"name": "Variable Search Replace",
-"group": "Variables"
-},
-{
-"code": 599,
-"name": "Due Today",
-"group": "3rd party"
-},
-{
-"code": 612,
-"name": "Element Video Control",
-"group": "Scene"
-},
-{
-"code": 643,
-"name": "OfficeTalk",
-"group": "3rd party"
-},
-{
-"code": 657,
-"name": "Record Audio Stop",
-"group": "Media"
-},
-{
-"code": 664,
-"name": "Java Function",
-"group": "Code"
-},
-{
-"code": 665,
-"name": "Java Object",
-"group": "Code"
-},
-{
-"code": 667,
-"name": "SQL Query",
-"group": "File"
-},
-{
-"code": 696,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 697,
-"name": "Shut Up",
-"group": "Alert"
-},
-{
-"code": 699,
-"name": "Say To File",
-"group": "Alert"
-},
-{
-"code": 701,
-"name": "Dpad",
-"group": "Input"
-},
-{
-"code": 702,
-"name": "Type",
-"group": "Input"
-},
-{
-"code": 703,
-"name": "Button",
-"group": "Input"
-},
-{
-"code": 721,
-"name": "Zoom Visibility",
-"group": "Zoom"
-},
-{
-"code": 731,
-"name": "Take Call",
-"group": "Phone"
-},
-{
-"code": 732,
-"name": "Radio",
-"group": "Phone"
-},
-{
-"code": 733,
-"name": "End Call",
-"group": "Phone"
-},
-{
-"code": 734,
-"name": "Silence Ringer",
-"group": "Phone"
-},
-{
-"code": 735,
-"name": "Mobile Data 2G/3G",
-"group": "Net"
-},
-{
-"code": 740,
-"name": "Zoom Text",
-"group": "Zoom"
-},
-{
-"code": 741,
-"name": "Zoom Text Size",
-"group": "Zoom"
-},
-{
-"code": 742,
-"name": "Zoom Text Colour",
-"group": "Zoom"
-},
-{
-"code": 760,
-"name": "Zoom Alpha",
-"group": "Zoom"
-},
-{
-"code": 761,
-"name": "Zoom Image",
-"group": "Zoom"
-},
-{
-"code": 762,
-"name": "Zoom Colour",
-"group": "Zoom"
-},
-{
-"code": 775,
-"name": "Write Binary",
-"group": "File"
-},
-{
-"code": 776,
-"name": "Read Binary",
-"group": "File"
-},
-{
-"code": 777,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 779,
-"name": "Notify Cancel",
-"group": "Alert"
-},
-{
-"code": 793,
-"name": "Zoom State",
-"group": "Zoom"
-},
-{
-"code": 794,
-"name": "Zoom Position",
-"group": "Zoom"
-},
-{
-"code": 795,
-"name": "Zoom Size",
-"group": "Zoom"
-},
-{
-"code": 804,
-"name": "Input Method Select",
-"group": "Input"
-},
-{
-"code": 806,
-"name": "Turn On",
-"group": "Display"
-},
-{
-"code": 808,
-"name": "Auto Brightness",
-"group": "Display"
-},
-{
-"code": 810,
-"name": "Display Brightness",
-"group": "Display"
-},
-{
-"code": 812,
-"name": "Display Timeout",
-"group": "Display"
-},
-{
-"code": 815,
-"name": "List Apps",
-"group": "App"
-},
-{
-"code": 820,
-"name": "Stay On",
-"group": "Display"
-},
-{
-"code": 822,
-"name": "Display AutoRotate",
-"group": "Display"
-},
-{
-"code": 876,
-"name": "Deprecated",
-"group": "Deprecated"
-},
-{
-"code": 877,
-"name": "Send Intent",
-"group": "System"
-},
-{
-"code": 888,
-"name": "Variable Add",
-"group": "Variables"
-},
-{
-"code": 890,
-"name": "Variable Subtract",
-"group": "Variables"
-},
-{
-"code": 900,
-"name": "Browse Files",
-"group": "File"
-},
-{
-"code": 901,
-"name": "Stop Location",
-"group": "Location"
-},
-{
-"code": 902,
-"name": "Get Location",
-"group": "Location"
-},
-{
-"code": 903,
-"name": "Get Voice",
-"group": "Input"
-},
-{
-"code": 904,
-"name": "Voice Command",
-"group": "Input"
-},
-{
-"code": 905,
-"name": "Location Mode",
-"group": "Location"
-},
-{
-"code": 906,
-"name": "Immersive Mode",
-"group": "Display"
-},
-{
-"code": 907,
-"name": "Status Bar Icons",
-"group": "Display"
-},
-{
-"code": 909,
-"name": "Contacts",
-"group": "Phone"
-},
-{
-"code": 910,
-"name": "Call Log",
-"group": "Phone"
-},
-{
-"code": 911,
-"name": "Gentle Alarm",
-"group": "3rd party"
-},
-{
-"code": 915,
-"name": "CPU",
-"group": "System"
-},
-{
-"code": 941,
-"name": "HTML Popup",
-"group": "Alert"
-},
-{
-"code": 956,
-"name": "NFC Settings",
-"group": "Settings"
-},
-{
-"code": 957,
-"name": "Android Beam Settings",
-"group": "Settings"
-},
-{
-"code": 958,
-"name": "NFC Payment Settings",
-"group": "Settings"
-},
-{
-"code": 959,
-"name": "Dream Settings",
-"group": "Settings"
-},
-{
-"code": 987,
-"name": "Soft Keyboard",
-"group": "Input"
-},
-{
-"code": 988,
-"name": "Car Mode",
-"group": "Display"
-},
-{
-"code": 989,
-"name": "Night Mode",
-"group": "Display"
-},
-{
-"code": 991,
-"name": "Trigger Scene v2 Event",
-"group": "Scene v2"
-},
-{
-"code": 999,
-"name": "Set Light",
-"group": "Alert"
-},
-{
-"code": 1000,
-"name": "Plugin",
-"group": "Plugin"
-}
+{"code": 15, "name": "Lock", "group": "Display", "args": ["Title", "Code", "Allow Cancel", "Remember Till Off", "Full Screen", "Background Image", "Layout"]},
+{"code": 16, "name": "System Lock", "group": "Display", "args": []},
+{"code": 18, "name": "Kill App", "group": "App", "args": ["App", "Use Root"]},
+{"code": 20, "name": "Launch App", "group": "App", "args": ["Package/App Name", "Data", "Exclude From Recent Apps", "Always Start New Copy"]},
+{"code": 22, "name": "Load Last App", "group": "App", "args": []},
+{"code": 25, "name": "Go Home", "group": "App", "args": ["Page", "Package"]},
+{"code": 30, "name": "Wait", "group": "Task", "args": ["MS", "Seconds", "Minutes", "Hours", "Days"]},
+{"code": 35, "name": "Wait Until", "group": "Task", "args": ["MS", "Seconds", "Minutes", "Hours", "Days"]},
+{"code": 37, "name": "If", "group": "Task", "args": []},
+{"code": 38, "name": "End If", "group": "Task", "args": []},
+{"code": 39, "name": "For", "group": "Task", "args": ["Variable", "Items", "Structure Output (JSON, etc)"]},
+{"code": 40, "name": "End For", "group": "Task", "args": []},
+{"code": 41, "name": "Send SMS", "group": "Phone", "args": ["Number", "Message", "Store In Messaging App", "SIM Card", "Wait For Result"]},
+{"code": 42, "name": "Send Data SMS", "group": "Phone", "args": ["Number", "Port", "Data"]},
+{"code": 43, "name": "Else", "group": "Task", "args": []},
+{"code": 46, "name": "Create Scene", "group": "Scene", "args": ["Name"]},
+{"code": 47, "name": "Show Scene", "group": "Scene", "args": ["Name", "Display As", "Horizontal Position", "Vertical Position", "Animation", "Show Exit Button", "Show Over Keyguard", "Continue Task Immediately", "Allow Outside Boundaries", "Blocking Overlay +", "Overlay +"]},
+{"code": 48, "name": "Hide Scene", "group": "Scene", "args": ["Name", "Animation"]},
+{"code": 49, "name": "Destroy Scene", "group": "Scene", "args": ["Name"]},
+{"code": 50, "name": "Element Value", "group": "Scene", "args": ["Scene Name", "Element Match", "Value"]},
+{"code": 51, "name": "Element Text", "group": "Scene", "args": ["Scene Name", "Element", "Position", "Text", "Selection"]},
+{"code": 53, "name": "Element Web Control", "group": "Scene", "args": ["Scene Name", "Element", "Mode", "Value"]},
+{"code": 54, "name": "Element Text Colour", "group": "Scene", "args": ["Scene Name", "Element", "Colour"]},
+{"code": 55, "name": "Element Back Colour", "group": "Scene", "args": ["Scene Name", "Element", "Colour", "End Colour"]},
+{"code": 56, "name": "Element Border", "group": "Scene", "args": ["Scene Name", "Element", "Width", "Colour"]},
+{"code": 57, "name": "Element Position", "group": "Scene", "args": ["Scene Name", "Element", "Orientation", "X", "Y", "Animation Time (MS)"]},
+{"code": 58, "name": "Element Size", "group": "Scene", "args": ["Scene Name", "Element", "Orientation", "Width", "Height", "Animation Time (MS)"]},
+{"code": 59, "name": "Reboot", "group": "System", "args": ["Type"]},
+{"code": 60, "name": "Element Add GeoMarker", "group": "Scene", "args": ["Scene Name", "Element", "Lat,Long", "Label", "Text Colour", "Text Size", "Spot Radius (Metres)", "Spot Colour", "Icon"]},
+{"code": 61, "name": "Vibrate", "group": "Alert", "args": ["Time"]},
+{"code": 62, "name": "Vibrate Pattern", "group": "Alert", "args": ["Pattern", "Intensity Pattern"]},
+{"code": 63, "name": "Element Delete GeoMarker", "group": "Scene", "args": ["Scene Name", "Element", "Lat,Long", "Label"]},
+{"code": 64, "name": "Element Map Control", "group": "Scene", "args": ["Scene Name", "Element", "Mode", "Value"]},
+{"code": 65, "name": "Element Visibility", "group": "Scene", "args": ["Scene Name", "Element Match", "Set", "Animation Time (MS)", "Continue Task Immediately"]},
+{"code": 66, "name": "Element Image", "group": "Scene", "args": ["Scene Name", "Element", "Image"]},
+{"code": 67, "name": "Element Depth", "group": "Scene", "args": ["Scene Name", "Element", "Set Depth"]},
+{"code": 68, "name": "Element Focus", "group": "Scene", "args": ["Scene Name", "Element", "Set"]},
+{"code": 69, "name": "Element Create", "group": "Scene", "args": ["Scene Name", "Type", "Visible", "Content"]},
+{"code": 71, "name": "Element Text Size", "group": "Scene", "args": ["Scene Name", "Element", "Text Size"]},
+{"code": 73, "name": "Element Destroy", "group": "Scene", "args": ["Scene Name", "Element"]},
+{"code": 90, "name": "Call", "group": "Phone", "args": ["Number", "Auto Dial", "SIM Card"]},
+{"code": 95, "name": "Call Block", "group": "Phone", "args": ["Number Match", "Info"]},
+{"code": 97, "name": "Call Divert", "group": "Phone", "args": ["From Match", "To", "Info"]},
+{"code": 99, "name": "Call Revert", "group": "Phone", "args": ["Number", "Info"]},
+{"code": 100, "name": "Search", "group": "System", "args": ["For", "Web Search"]},
+{"code": 101, "name": "Take Photo", "group": "Media", "args": ["Camera", "Filename", "Naming Sequence", "Insert In Gallery", "Discreet", "Resolution", "Scene Mode", "White Balance", "Flash Mode", "Focus Mode"]},
+{"code": 102, "name": "Open File", "group": "File", "args": ["File", "Mime Type"]},
+{"code": 104, "name": "Browse URL", "group": "Net", "args": ["URL", "Package/App Name", "\"'Open With' Dialog\"", "\"'Open With' Title\""]},
+{"code": 105, "name": "Set Clipboard", "group": "System", "args": ["Text", "Add", "Image", "Is Sensitive Data"]},
+{"code": 109, "name": "Set Wallpaper", "group": "Display", "args": ["Type", "Image", "Scale", "Crop", "Center"]},
+{"code": 111, "name": "Compose MMS", "group": "Phone", "args": ["Recipient(s)", "Subject", "Message", "Attachment"]},
+{"code": 112, "name": "Run SL4A Script", "group": "Code", "args": ["Name", "Terminal", "Pass Variables"]},
+{"code": 113, "name": "WiFi Tether (Hotspot)", "group": "Net", "args": ["Set", "Keep Wi-Fi when turning on"]},
+{"code": 114, "name": "USB Tether", "group": "Net", "args": ["Set"]},
+{"code": 115, "name": "Test", "group": "Deprecated", "args": ["Type", "Data", "Store Result In"]},
+{"code": 116, "name": "HTTP Post", "group": "Net", "args": ["Server:Port", "Path", "Data / File", "Cookies", "User Agent", "Timeout", "Content Type", "Output File", "Trust Any Certificate"]},
+{"code": 117, "name": "HTTP Head", "group": "Net", "args": ["Server:Port", "Path", "Attributes", "Cookies", "User Agent", "Timeout", "Trust Any Certificate"]},
+{"code": 118, "name": "HTTP Get", "group": "Net", "args": ["Server:Port", "Path", "Attributes", "Cookies", "User Agent", "Timeout", "Mime Type", "Output File", "Trust Any Certificate"]},
+{"code": 119, "name": "Open Map", "group": "Location", "args": ["Mode", "Address", "Lat,Long", "Zoom", "Label"]},
+{"code": 123, "name": "Run Shell", "group": "Code", "args": ["Command", "Timeout (Seconds)", "Use Root", "Store Output In", "Store Errors In", "Store Result In", "Use Global Namespace", "Use Tasker Settings", "Use Shizuku"]},
+{"code": 124, "name": "Remount", "group": "File", "args": ["Path", "Writeable"]},
+{"code": 125, "name": "Compose Email", "group": "Net", "args": ["Recipient(s)", "Subject", "Message"]},
+{"code": 126, "name": "Return", "group": "Task", "args": ["Value", "Stop", "Local Variable Passthrough", "Replace On Passthrough", "Limit Passthrough To"]},
+{"code": 129, "name": "JavaScriptlet", "group": "Code", "args": ["Code", "Libraries", "Auto Exit", "Timeout (Seconds)"]},
+{"code": 130, "name": "Perform Task", "group": "Task", "args": ["Name", "Priority", "Parameter 1 (%par1)", "Parameter 2 (%par2)", "Return Value Variable", "Stop", "Local Variable Passthrough", "Limit Passthrough To", "Reset Return Variable", "Allow Overwrite Variables", "Structure Output (JSON, etc)"]},
+{"code": 131, "name": "JavaScript", "group": "Code", "args": ["Path", "Libraries", "Auto Exit", "Timeout (Seconds)"]},
+{"code": 133, "name": "Set Tasker Pref", "group": "App itself", "args": ["Set", "Value", "Value"]},
+{"code": 134, "name": "Query Action", "group": "App itself", "args": ["Action"]},
+{"code": 135, "name": "Goto", "group": "Task", "args": ["Type", "Number", "Label"]},
+{"code": 136, "name": "Sound Effects", "group": "Audio", "args": ["Set"]},
+{"code": 137, "name": "Stop", "group": "Task", "args": ["With Error", "Task"]},
+{"code": 138, "name": "Set Tasker Icon", "group": "App itself", "args": ["Icon"]},
+{"code": 139, "name": "Disable", "group": "App itself", "args": []},
+{"code": 140, "name": "Change Icon Set", "group": "App itself", "args": ["Old", "New"]},
+{"code": 142, "name": "Edit Task", "group": "App itself", "args": ["Task", "Action"]},
+{"code": 143, "name": "Edit Scene", "group": "App itself", "args": ["Scene Name", "Element"]},
+{"code": 147, "name": "Show Prefs", "group": "App itself", "args": ["Section"]},
+{"code": 148, "name": "Show Runlog", "group": "App itself", "args": []},
+{"code": 150, "name": "Keyguard", "group": "Display", "args": ["Set"]},
+{"code": 151, "name": "Deprecated", "group": "Deprecated", "args": ["Deprecated", "Deprecated", "Deprecated"]},
+{"code": 152, "name": "Set Widget Icon", "group": "App itself", "args": ["Name", "Icon"]},
+{"code": 153, "name": "Import Data", "group": "App itself", "args": ["Type", "Source", "Variable"]},
+{"code": 155, "name": "Set Widget Label", "group": "App itself", "args": ["Name", "Label"]},
+{"code": 156, "name": "MIDI Play", "group": "Media", "args": ["Format", "Locality", "Beat Timing", "Score"]},
+{"code": 157, "name": "Quick Setting Add", "group": "System", "args": ["Label", "Icon", "Collapse Panel On Click"]},
+{"code": 158, "name": "Quick Setting Remove", "group": "System", "args": ["Label"]},
+{"code": 159, "name": "Profile Status", "group": "App itself", "args": ["Name", "Set"]},
+{"code": 161, "name": "Setup App Shortcuts", "group": "App itself", "args": ["Task", "Task", "Task", "Task"]},
+{"code": 162, "name": "Set up Quick Setting Tile", "group": "App itself", "args": ["Number", "Task", "Status", "Can Use On Locked Device", "Long Click Task", "Double Click Task", "Subtitle", "Icon", "Title", "Command", "Long Click Command", "Double Click Command", "Command Prefix", "Hide Notification Shade"]},
+{"code": 165, "name": "Cancel Alarm", "group": "System", "args": ["Mode", "Hours", "Minutes", "Label"]},
+{"code": 166, "name": "Show Alarms", "group": "System", "args": []},
+{"code": 171, "name": "Beep", "group": "Alert", "args": ["Frequency", "Duration", "Amplitude", "Stream", "Do At Time"]},
+{"code": 172, "name": "Morse", "group": "Alert", "args": ["Text", "Frequency", "Speed", "Amplitude", "Stream"]},
+{"code": 173, "name": "Network Access", "group": "Net", "args": ["Mode", "Package/App Name"]},
+{"code": 175, "name": "Power Mode", "group": "System", "args": ["Mode"]},
+{"code": 176, "name": "Take Screenshot", "group": "Display", "args": ["File", "Insert In Gallery"]},
+{"code": 177, "name": "Haptic Feedback", "group": "Audio", "args": ["Set"]},
+{"code": 185, "name": "Filter Image", "group": "Image", "args": ["Mode", "Value"]},
+{"code": 187, "name": "Save Image", "group": "Image", "args": ["File", "Image Quality", "Delete From Memory After"]},
+{"code": 188, "name": "Load Image", "group": "Image", "args": ["Source", "Max Width Or Height", "Respect EXIF Orientation"]},
+{"code": 189, "name": "Crop Image", "group": "Image", "args": ["From Left (%)", "From Right (%)", "From Top (%)", "From Bottom (%)"]},
+{"code": 190, "name": "Flip Image", "group": "Image", "args": ["Direction"]},
+{"code": 191, "name": "Rotate Image", "group": "Image", "args": ["Direction", "Degrees"]},
+{"code": 192, "name": "Play Ringtone", "group": "Media", "args": ["Type", "Sound", "Stream"]},
+{"code": 193, "name": "Resize Image", "group": "Image", "args": ["Width", "Height"]},
+{"code": 194, "name": "Test Scene", "group": "Scene", "args": ["Name", "Test", "Store Result In"]},
+{"code": 195, "name": "Test Element", "group": "Scene", "args": ["Scene Name", "Element", "Test", "Store Result In"]},
+{"code": 197, "name": "Developer Settings", "group": "Settings", "args": []},
+{"code": 198, "name": "Device Info Settings", "group": "Settings", "args": []},
+{"code": 199, "name": "Add Account Settings", "group": "Settings", "args": []},
+{"code": 200, "name": "All Settings", "group": "Settings", "args": []},
+{"code": 201, "name": "Airplane Mode Settings", "group": "Settings", "args": []},
+{"code": 202, "name": "APN Settings", "group": "Settings", "args": []},
+{"code": 203, "name": "Date Settings", "group": "Settings", "args": []},
+{"code": 204, "name": "Internal Storage Settings", "group": "Settings", "args": []},
+{"code": 206, "name": "WIFI Settings", "group": "Settings", "args": []},
+{"code": 208, "name": "Location Settings", "group": "Settings", "args": []},
+{"code": 210, "name": "InputMethod Settings", "group": "Settings", "args": []},
+{"code": 211, "name": "Sync Settings", "group": "Settings", "args": []},
+{"code": 212, "name": "WIFI IP Settings", "group": "Settings", "args": []},
+{"code": 214, "name": "Wireless Settings", "group": "Settings", "args": []},
+{"code": 216, "name": "App Settings", "group": "Settings", "args": ["App"]},
+{"code": 218, "name": "Bluetooth Settings", "group": "Settings", "args": []},
+{"code": 219, "name": "Quick Settings", "group": "Settings", "args": []},
+{"code": 220, "name": "Mobile Data Settings", "group": "Settings", "args": []},
+{"code": 222, "name": "Display Settings", "group": "Settings", "args": []},
+{"code": 224, "name": "Locale Settings", "group": "Settings", "args": []},
+{"code": 226, "name": "App Manage Settings", "group": "Settings", "args": []},
+{"code": 227, "name": "Memory Card Settings", "group": "Settings", "args": []},
+{"code": 228, "name": "Network Operator Settings", "group": "Settings", "args": []},
+{"code": 229, "name": "Quick Launch Settings", "group": "Settings", "args": []},
+{"code": 230, "name": "Security Settings", "group": "Settings", "args": []},
+{"code": 231, "name": "Search Settings", "group": "Settings", "args": []},
+{"code": 232, "name": "Sound Settings", "group": "Settings", "args": []},
+{"code": 234, "name": "Dictionary Settings", "group": "Settings", "args": []},
+{"code": 235, "name": "Custom Setting", "group": "Settings", "args": ["Type", "Name", "Value", "Use Root", "Read Setting To"]},
+{"code": 236, "name": "Accessibility Settings", "group": "Settings", "args": []},
+{"code": 237, "name": "Notification Listener Settings", "group": "Settings", "args": []},
+{"code": 238, "name": "Privacy Settings", "group": "Settings", "args": []},
+{"code": 239, "name": "Print Settings", "group": "Settings", "args": []},
+{"code": 244, "name": "Toggle Split Screen", "group": "App", "args": []},
+{"code": 245, "name": "Back Button", "group": "Input", "args": []},
+{"code": 246, "name": "Long Power Button", "group": "Input", "args": []},
+{"code": 247, "name": "Show Recents", "group": "App", "args": []},
+{"code": 248, "name": "Turn Off", "group": "Display", "args": ["Dim", "Lock"]},
+{"code": 249, "name": "System Screenshot", "group": "Input", "args": []},
+{"code": 250, "name": "Compose SMS", "group": "Phone", "args": ["Recipient(s)", "Message"]},
+{"code": 251, "name": "Battery Settings", "group": "Settings", "args": []},
+{"code": 252, "name": "Set SMS App", "group": "Phone", "args": ["App"]},
+{"code": 254, "name": "Speakerphone", "group": "Audio", "args": ["Set"]},
+{"code": 256, "name": "Vibrate On Ringer", "group": "Audio", "args": ["Set"]},
+{"code": 257, "name": "Power Usage Settings", "group": "Settings", "args": []},
+{"code": 258, "name": "Vibrate On Notify", "group": "Audio", "args": ["Set"]},
+{"code": 259, "name": "Notification Pulse", "group": "Audio", "args": ["Set"]},
+{"code": 294, "name": "Bluetooth", "group": "Net", "args": ["Set"]},
+{"code": 295, "name": "Bluetooth ID", "group": "Net", "args": ["Name"]},
+{"code": 296, "name": "Bluetooth Voice", "group": "Phone", "args": ["Set"]},
+{"code": 300, "name": "Anchor", "group": "Task", "args": []},
+{"code": 301, "name": "Mic Mute", "group": "Audio", "args": ["Set"]},
+{"code": 303, "name": "Alarm Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 304, "name": "Ringer Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 305, "name": "Notification Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 306, "name": "In-Call Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 307, "name": "Media Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 308, "name": "System Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 309, "name": "DTMF Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 310, "name": "Silent Mode", "group": "Audio", "args": ["Mode"]},
+{"code": 311, "name": "BT Voice Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 312, "name": "Interrupt Mode", "group": "Audio", "args": ["Mode", "Allow Callers", "Allow Repeat Callers", "Allow SMS Senders", "Allow Categories", "Suppressed Effects", "Output Variables"]},
+{"code": 313, "name": "Sound Mode", "group": "Audio", "args": ["Mode", "Ignore DND"]},
+{"code": 314, "name": "Authentication Dialog", "group": "Input", "args": ["Type", "Title", "Subtitle", "Description", "Cancel Button Text", "Number Of Attempts", "Read Result To", "Timeout (Seconds)", "Confirmation Required", "Device Credentials Allowed"]},
+{"code": 316, "name": "Display Size", "group": "Display", "args": ["Size", "Manual"]},
+{"code": 318, "name": "Force Rotation", "group": "Display", "args": ["Mode", "Alternative Method (Check Help)"]},
+{"code": 319, "name": "Ask Permissions", "group": "System", "args": ["Required Permissions", "Prompt If Not Granted"]},
+{"code": 320, "name": "Ping", "group": "Net", "args": ["Host", "Number", "Average Result Variable", "Min Result Variable", "Max Result Variable"]},
+{"code": 321, "name": "GD Upload", "group": "Google Drive", "args": ["Output Variables", "Google Drive Account", "Data / File", "Remote File Name", "Remote Folder", "Content Description", "Overwrite If Exists", "Publicly Share File", "Mime Type"]},
+{"code": 322, "name": "Data Backup", "group": "App itself", "args": ["Path", "Google Drive Account", "Include User Vars/Prefs"]},
+{"code": 323, "name": "Airplane Radios", "group": "Net", "args": ["Bluetooth", "Cell", "NFC", "Wifi", "Wimax"]},
+{"code": 324, "name": "GD List", "group": "Google Drive", "args": ["Output Variables", "Google Drive Account", "Type", "Files or Folders", "Remote Folder", "Query"]},
+{"code": 325, "name": "GD Trash", "group": "Google Drive", "args": ["Output Variables", "Google Drive Account", "Trash Value", "Type", "File Id", "Remote Folder", "Remote File Name", "Remote Name"]},
+{"code": 326, "name": "GD Download", "group": "Google Drive", "args": ["Output Variables", "Google Drive Account", "Type", "File Id", "Remote Folder", "Remote File Name", "Local Path"]},
+{"code": 327, "name": "GD Sign In", "group": "Google Drive", "args": ["Output Variables", "Google Drive Account", "Full Access"]},
+{"code": 328, "name": "Keyboard", "group": "Input", "args": ["Output Variables", "Input", "Time Between Inputs", "\"Don't Restore Keyboard\""]},
+{"code": 329, "name": "Navigation Bar", "group": "Input", "args": ["Left", "Center", "Right"]},
+{"code": 330, "name": "NFC Tag", "group": "Net", "args": ["Output Variables", "Payload To Write", "Payload Type"]},
+{"code": 331, "name": "Auto-Sync", "group": "Net", "args": ["Set"]},
+{"code": 332, "name": "GPS", "group": "Location", "args": ["Set"]},
+{"code": 334, "name": "Say WaveNet", "group": "Alert", "args": ["Text/SSML", "Voice", "Stream", "Pitch", "Speed", "Continue Task Immediately", "File", "Override API Key", "Respect Audio Focus"]},
+{"code": 335, "name": "App Info", "group": "App", "args": ["Output Variables", "Package/App Name", "Ignore Packages", "Ignore Unlaunchable Apps", "Get All Details"]},
+{"code": 337, "name": "Notification Settings", "group": "Settings", "args": ["Package", "Category"]},
+{"code": 338, "name": "Notification Category Info", "group": "Settings", "args": ["Output Variables", "Category"]},
+{"code": 339, "name": "HTTP Request", "group": "Net", "args": ["Output Variables", "Method", "URL", "Headers", "Query Parameters", "Body", "File To Send", "File/Directory To Save With Output", "Timeout (Seconds)", "Trust Any Certificate", "Automatically Follow Redirects", "Use Cookies", "Structure Output (JSON, etc)"]},
+{"code": 340, "name": "Bluetooth Connection", "group": "Net", "args": ["Output Variables", "Action", "Device", "Timeout (Seconds)"]},
+{"code": 341, "name": "Test Net", "group": "Net", "args": ["Type", "Data", "Store Result In"]},
+{"code": 342, "name": "Test File", "group": "File", "args": ["Type", "Data", "Store Result In", "Use Root", "Use Global Namespace"]},
+{"code": 343, "name": "Test Media", "group": "Media", "args": ["Type", "Data", "Store Result In"]},
+{"code": 344, "name": "Test App", "group": "App", "args": ["Type", "Data", "Store Result In"]},
+{"code": 345, "name": "Test Variable", "group": "Variables", "args": ["Type", "Data", "Store Result In"]},
+{"code": 346, "name": "Test Phone", "group": "Phone", "args": ["Type", "Data", "Store Result In"]},
+{"code": 347, "name": "Test Tasker", "group": "App itself", "args": ["Type", "Data", "Store Result In"]},
+{"code": 348, "name": "Test Display", "group": "Display", "args": ["Type", "Data", "Store Result In"]},
+{"code": 349, "name": "Test System", "group": "System", "args": ["Type", "Data", "Store Result In"]},
+{"code": 351, "name": "HTTP Auth", "group": "Net", "args": ["Output Variables", "Method", "Client ID", "Client Secret", "Endpoint To Get Code", "Endpoint To Get Refresh Token", "Scopes", "Force Re-Authentication", "Timeout (Seconds)", "Username", "Password"]},
+{"code": 352, "name": "Get Network Data Usage", "group": "Net", "args": ["Output Variables", "Network Type", "From", "To", "Package", "SIM Card"]},
+{"code": 354, "name": "Array Set", "group": "Variables", "args": ["Variable Array", "Values", "Splitter"]},
+{"code": 355, "name": "Array Push", "group": "Variables", "args": ["Variable Array", "Position", "Value", "Fill Spaces"]},
+{"code": 356, "name": "Array Pop", "group": "Variables", "args": ["Variable Array", "Position", "To Var"]},
+{"code": 357, "name": "Array Clear", "group": "Variables", "args": ["Variable Array"]},
+{"code": 358, "name": "Bluetooth Info", "group": "Net", "args": ["Output Variables", "Type", "Device", "Timeout (Seconds)"]},
+{"code": 360, "name": "Input Dialog", "group": "Input", "args": ["Output Variables", "Title", "Text", "Default Input", "Close After (Seconds)", "Input Type", "Use HTML", "Pre-Select Input", "Output Variable Name"]},
+{"code": 362, "name": "Set Assistant", "group": "System", "args": ["Assistant"]},
+{"code": 363, "name": "Mobile Network Type", "group": "Net", "args": ["Type", "SIM Card"]},
+{"code": 364, "name": "Test Next Alarm", "group": "System", "args": ["Output Variables", "Minutes Difference"]},
+{"code": 365, "name": "Tasker Function", "group": "App itself", "args": ["Output Variables", "Function"]},
+{"code": 366, "name": "Get Location v2", "group": "Location", "args": ["Output Variables", "Timeout (Seconds)", "Minimum Accuracy (meters)", "Speed (meters/second)", "Altitude (meters)", "Near Location", "Enable Location If Needed", "Last Location If Timeout", "Min Speed Accuracy (m/s)", "Force High Accuracy"]},
+{"code": 368, "name": "Pick Location", "group": "Location", "args": ["Output Variables", "Title", "Select Radius", "Initial Location", "Type"]},
+{"code": 369, "name": "Array Process", "group": "Variables", "args": ["Variable Array", "Type"]},
+{"code": 370, "name": "Shortcut", "group": "App", "args": ["Output Variables", "Shortcut"]},
+{"code": 371, "name": "Astrid", "group": "3rd party", "args": ["Cmd"]},
+{"code": 372, "name": "Sensor Info", "group": "System", "args": ["Output Variables", "Type"]},
+{"code": 373, "name": "Test Sensor", "group": "System", "args": ["Output Variables", "Type", "Timeout (Seconds)", "Convert Orientation"]},
+{"code": 374, "name": "Screen Capture", "group": "Display", "args": ["Output Variables", "Mode", "Output File", "Sound", "Video Encoder", "Resolution", "Video Bitrate", "Video Framerate"]},
+{"code": 375, "name": "ADB Wifi", "group": "Code", "args": ["Output Variables", "Command", "Host", "Port", "Timeout (Seconds)", "Enable Debugging (Check Help)", "Result Encoding"]},
+{"code": 376, "name": "Share File", "group": "File", "args": ["File", "Mime Type", "Show Chooser Dialog", "Chooser Dialog Title"]},
+{"code": 377, "name": "Text/Image Dialog", "group": "Input", "args": ["Output Variables", "Title", "Text", "Button 1", "Button 2", "Button 3", "Close After (Seconds)", "Use HTML", "Image", "Max Width Or Height"]},
+{"code": 378, "name": "List Dialog", "group": "Input", "args": ["Output Variables", "Mode", "Title", "Items", "Selected Items", "Long Click Task", "Button 1", "Button 2", "Button 3", "Close After (Seconds)", "Use HTML", "First Visible Index", "Hide Filter", "Text"]},
+{"code": 379, "name": "Device Admin/Owner", "group": "System", "args": ["Output Variables", "Action", "Package/App Name", "Function", "Enable", "User Restrictions", "Permission"]},
+{"code": 380, "name": "HTTP Response", "group": "Net", "args": ["Output Variables", "Request ID", "Status Code", "Headers", "Type", "Body", "File", "Mime Type", "File Inline", "URL"]},
+{"code": 381, "name": "Contact Via App", "group": "Phone", "args": ["Output Variables", "Contact", "App", "Text", "Back Out"]},
+{"code": 383, "name": "Settings Panel", "group": "Settings", "args": ["Type", "Continue Task Immediately"]},
+{"code": 384, "name": "Device Control (Power Menu Action)", "group": "Input", "args": ["Output Variables", "ID", "Action", "Type", "Title", "Subtitle", "Icon", "Command", "Active", "Range Min", "Range Max", "Range Current", "Range Step", "Range Format", "Can Use On Locked Device"]},
+{"code": 385, "name": "Command", "group": "App itself", "args": ["Command"]},
+{"code": 386, "name": "Call Screening", "group": "Phone", "args": ["Output Variables", "Disallow/Allow", "Reject", "Silence", "Skip Call Log", "Skip Notification"]},
+{"code": 387, "name": "Accessibility Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 389, "name": "Multiple Variables Set", "group": "Variables", "args": ["Output Variables", "Names", "Variable Names Splitter", "Values", "Values Splitter", "Do Maths", "Max Rounding Digits", "Keep Existing", "Structure Output (JSON, etc)"]},
+{"code": 390, "name": "Pick Input Dialog", "group": "Input", "args": ["Output Variables", "Type", "Title", "Text", "Default Input", "Close After (Seconds)"]},
+{"code": 391, "name": "Progress Dialog", "group": "Input", "args": ["Output Variables", "Action", "Title", "Text", "Type", "Animation Images", "Animation Tint", "Frame Duration", "Progress", "Max", "Use HTML"]},
+{"code": 392, "name": "Set Variable Structure Type", "group": "Variables", "args": ["Output Variables", "Name", "Structure Type", "Prevent JSON Smart Search"]},
+{"code": 393, "name": "Arrays Merge", "group": "Variables", "args": ["Output Variables", "Names", "Merge Type", "Joiner", "Format", "Output", "Join Output", "Replace Variables In Arrays"]},
+{"code": 394, "name": "Parse/Format DateTime", "group": "Variables", "args": ["Output Variables", "Input Type", "Input", "Input Format", "Input Separator", "Output Format", "Output Format Separator", "Formatted Variable Names", "Get All Details", "Do Maths", "Output Offset Type", "Output Offset", "Time Zone"]},
+{"code": 395, "name": "JD Status", "group": "3rd party", "args": ["Set"]},
+{"code": 396, "name": "Simple Match/Regex", "group": "Variables", "args": ["Output Variables", "Type", "Text", "Regex", "Match Pattern"]},
+{"code": 397, "name": "Get Material You Colors", "group": "System", "args": ["Output Variables", "Output Hashtags"]},
+{"code": 398, "name": "Connect To WiFi", "group": "Net", "args": ["SSID"]},
+{"code": 399, "name": "Variable Map", "group": "Variables", "args": ["Output Variables", "Input", "Input Minimum", "Input Maximum", "Output Minimum", "Output Maximum", "Invert", "Restrict Range", "Max Rounding Digits", "Output Variable Name"]},
+{"code": 400, "name": "Move", "group": "File", "args": ["From", "To", "Use Root", "Use Global Namespace"]},
+{"code": 402, "name": "Get Clipboard", "group": "System", "args": ["Output Variables"]},
+{"code": 404, "name": "Copy File", "group": "File", "args": ["From", "To", "Use Root", "Use Global Namespace"]},
+{"code": 405, "name": "Copy Dir", "group": "File", "args": ["From", "To", "Use Root", "Use Global Namespace"]},
+{"code": 406, "name": "Delete File", "group": "File", "args": ["File", "Shred Level", "Use Root", "Use Global Namespace"]},
+{"code": 407, "name": "Pick Photos", "group": "Input", "args": ["Output Variables", "Max Number", "Mime Type", "Copy To Cache"]},
+{"code": 408, "name": "Delete Directory", "group": "File", "args": ["Directory", "Recurse", "Use Root", "Use Global Namespace"]},
+{"code": 409, "name": "Create Directory", "group": "File", "args": ["Directory", "Create All", "Use Root", "Use Global Namespace"]},
+{"code": 410, "name": "Write File", "group": "File", "args": ["File", "Text", "Append", "Add Newline"]},
+{"code": 411, "name": "Deprecated", "group": "Deprecated", "args": ["Deprecated"]},
+{"code": 412, "name": "List Files", "group": "File", "args": ["Directory", "Match", "Include Hidden Files", "Use Root", "Sort Select", "Variable Array", "Use Global Namespace"]},
+{"code": 413, "name": "Request Add Tile", "group": "Input", "args": ["Output Variables", "Tile To Add", "Title", "Icon"]},
+{"code": 414, "name": "Get Pixel Colors", "group": "Image", "args": ["Output Variables", "Image", "Pixel Coordinates"]},
+{"code": 415, "name": "Read Line", "group": "File", "args": ["File", "Line", "To Var", "Structure Output (JSON, etc)"]},
+{"code": 416, "name": "Read Paragraph", "group": "File", "args": ["File", "Para", "To Var"]},
+{"code": 417, "name": "Read File", "group": "File", "args": ["File", "To Var", "Structure Output (JSON, etc)"]},
+{"code": 418, "name": "Get Calendar Events", "group": "Calendar", "args": ["Output Variables", "Event ID", "Number Of Events", "Calendar", "Start Time", "End Time", "Title", "Description"]},
+{"code": 420, "name": "Zip", "group": "File", "args": ["File", "Delete Orig", "Level", "Output File"]},
+{"code": 421, "name": "Get Screen Info (Assistant)", "group": "Display", "args": ["Output Variables"]},
+{"code": 422, "name": "UnZip", "group": "File", "args": ["File", "Delete Zip"]},
+{"code": 424, "name": "Get Battery Info", "group": "System", "args": ["Output Variables"]},
+{"code": 425, "name": "WiFi", "group": "Net", "args": ["Set"]},
+{"code": 426, "name": "WiFi Net", "group": "Net", "args": ["Action", "Force", "Report Failure"]},
+{"code": 427, "name": "WiFi Sleep", "group": "Net", "args": ["Policy"]},
+{"code": 430, "name": "Restart Tasker", "group": "App itself", "args": ["Output Variables", "Only Monitor"]},
+{"code": 431, "name": "Accessibility Services", "group": "System", "args": ["Output Variables", "Action", "Services", "Services"]},
+{"code": 432, "name": "Get Network Info", "group": "Net", "args": ["Output Variables", "Get Cell Info"]},
+{"code": 438, "name": "Matter Light (Experimental)", "group": "Matter", "args": ["Output Variables", "Device IDs/Names", "Set", "Colour", "Brightness"]},
+{"code": 439, "name": "WiMax", "group": "Net", "args": ["Set"]},
+{"code": 440, "name": "Set Timezone", "group": "System", "args": ["To"]},
+{"code": 442, "name": "SleepBot", "group": "3rd party", "args": ["Punch", "Note"]},
+{"code": 443, "name": "Media Control", "group": "Media", "args": ["Cmd", "Simulate Media Button", "Package/App Name", "Use Notification If Available"]},
+{"code": 444, "name": "TeslaLED", "group": "3rd party", "args": ["Set", "Strobe (Hertz)"]},
+{"code": 445, "name": "Music Play", "group": "Media", "args": ["File", "Start", "Loop", "Stream", "Continue Task Immediately"]},
+{"code": 446, "name": "Get Files/Folders Properties", "group": "File", "args": ["Output Variables", "Path", "Type", "Name/Path Filter", "Other Filters", "Recurse", "Sort"]},
+{"code": 447, "name": "Music Play Dir", "group": "Media", "args": ["Directory", "Subdirs", "Audio Only", "Random", "Flash", "Maximum Tracks"]},
+{"code": 448, "name": "Array Compare", "group": "Variables", "args": ["Output Variables", "Names"]},
+{"code": 449, "name": "Music Stop", "group": "Media", "args": ["Clear Dir"]},
+{"code": 450, "name": "APN Droid", "group": "3rd party", "args": ["Enable", "Keep MMS", "Notify"]},
+{"code": 451, "name": "Music Skip", "group": "Media", "args": ["Jump"]},
+{"code": 452, "name": "Show Running Tasks", "group": "App itself", "args": []},
+{"code": 453, "name": "Music Back", "group": "Media", "args": ["Jump"]},
+{"code": 454, "name": "Show Active Profiles", "group": "App itself", "args": []},
+{"code": 455, "name": "Record Audio", "group": "Media", "args": ["File", "Source", "MaxSize", "Codec", "Format"]},
+{"code": 456, "name": "JD APN", "group": "3rd party", "args": ["Set"]},
+{"code": 457, "name": "Default Ringtone", "group": "Audio", "args": ["Type", "Sound"]},
+{"code": 458, "name": "WidgetLocker", "group": "3rd party", "args": ["Cmd"]},
+{"code": 459, "name": "Scan Media", "group": "Media", "args": ["File"]},
+{"code": 460, "name": "Set Device Effects", "group": "System", "args": ["Output Variables", "Grayscale", "Dim Wallpaper", "Disable Always On Display"]},
+{"code": 461, "name": "Widget v2", "group": "App itself", "args": ["Output Variables", "Widget Name", "Layout", "Background Colour", "Title", "Texts", "Text Styles", "Images", "Image Tints", "Image Sizes", "Tasks", "Commands", "Command Prefix", "Custom Layout", "Material You Colors", "Number of Columns", "Ask To Add If Not Present", "Separator", "Continue Task Immediately"]},
+{"code": 462, "name": "Remote Action Execution", "group": "App itself", "args": ["Output Variables", "Mode"]},
+{"code": 463, "name": "Edit Calendar Via App", "group": "Calendar", "args": ["Output Variables", "Continue Task Immediately", "Action", "Event ID", "Title", "Description", "Start Time", "End Time"]},
+{"code": 464, "name": "Edit Calendar Event", "group": "Calendar", "args": ["Output Variables", "Action", "Calendar", "Event ID", "Title", "Description", "All Day", "Start Time", "End Time", "Organizer", "Location", "Availability", "Colour"]},
+{"code": 465, "name": "Edit Calendar Reminder", "group": "Calendar", "args": ["Output Variables", "Action", "Event ID", "Reminder ID", "Minutes Prior", "Method"]},
+{"code": 466, "name": "Get Calendar Reminders", "group": "Calendar", "args": ["Output Variables", "Reminder ID", "Event ID", "Calendar"]},
+{"code": 467, "name": "Edit Calendar Attendee", "group": "Calendar", "args": ["Output Variables", "Action", "Event ID", "Attendee ID", "Name", "Email", "Status", "Relationship", "Type"]},
+{"code": 468, "name": "Get Calendar Attendees", "group": "Calendar", "args": ["Output Variables", "Attendee ID", "Event ID", "Calendar"]},
+{"code": 469, "name": "Set Keyboard", "group": "System", "args": ["Keyboard"]},
+{"code": 470, "name": "Get Keyboard Info", "group": "System", "args": ["Output Variables"]},
+{"code": 473, "name": "Get Sunrise/Sunset Times", "group": "Location", "args": ["Output Variables", "Latitude", "Longitude", "Seconds Since Epoch", "Custom Sun Elevation Angle"]},
+{"code": 474, "name": "Java Code", "group": "Code", "args": ["Code", "Return", "Structure Output (JSON, etc)"]},
+{"code": 475, "name": "GZip", "group": "File", "args": ["File", "Delete Orig"]},
+{"code": 476, "name": "GUnzip", "group": "File", "args": ["File", "Delete Zip"]},
+{"code": 477, "name": "Assistant Volume", "group": "Audio", "args": ["Level", "Display", "Sound"]},
+{"code": 478, "name": "Wait For Command", "group": "App itself", "args": ["Output Variables", "Command Pattern", "Timeout (Seconds)"]},
+{"code": 479, "name": "Show Scene v2", "group": "Scene v2", "args": ["Output Variables", "Name/JSON", "Screen ID", "Display Mode", "X Position", "Y Position", "Width", "Height", "Blocking Overlay", "Show Animation", "Dismiss Animation", "Auto Dismiss (ms)", "Show Over Everything", "Continue Task Immediately", "Long-Click Root To Dismiss", "Physical Display", "Drag Off Screen"]},
+{"code": 480, "name": "Dismiss Scene v2", "group": "Scene v2", "args": ["Screen ID"]},
+{"code": 481, "name": "Update Scene v2", "group": "Scene v2", "args": ["Screen ID", "Element ID", "Property", "Value", "Local Variable Passthrough", "Limit Passthrough To"]},
+{"code": 482, "name": "Update Scene v2 Overlay", "group": "Scene v2", "args": ["Screen ID", "X Position", "Y Position", "Width", "Height", "Blocking Overlay", "Transition Duration (ms)", "Transition Easing"]},
+{"code": 483, "name": "Get Scene v2 Values", "group": "Scene v2", "args": ["Output Variables", "Screen ID", "Element ID", "Property"]},
+{"code": 484, "name": "Wait For Scene v2 Result", "group": "Scene v2", "args": ["Output Variables", "Screen ID", "Timeout (ms)"]},
+{"code": 485, "name": "Run Scene v2 Action", "group": "Scene v2", "args": ["Output Variables", "Screen ID", "Element ID", "Action Name", "Names", "Values", "Property Type"]},
+{"code": 487, "name": "Clear Quick Setting Tile", "group": "App itself", "args": ["Number"]},
+{"code": 488, "name": "Format JSON", "group": "Variables", "args": ["Output Variables", "JSON", "Format", "Indent", "Overwrite Source Variable"]},
+{"code": 489, "name": "Stop Ringtone", "group": "Media", "args": []},
+{"code": 490, "name": "Media Button Events", "group": "Media", "args": ["Action", "Use New API"]},
+{"code": 500, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 510, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 511, "name": "Torch", "group": "Alert", "args": ["Set", "Level"]},
+{"code": 512, "name": "Status Bar", "group": "Display", "args": ["Set"]},
+{"code": 513, "name": "Close System Dialogs", "group": "Input", "args": []},
+{"code": 520, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 523, "name": "Notify", "group": "Alert", "args": ["Title", "Text", "Icon", "Number", "Permanent", "Priority", "Repeat Alert", "LED Colour", "LED Rate", "Sound File", "Vibration Pattern", "Category", "Intensity Pattern", "Live Update", "Short Critical Text", "Group"]},
+{"code": 525, "name": "Notify LED", "group": "Alert", "args": ["Title", "Text", "Icon", "Number", "Colour", "Rate", "Priority", "Repeat Alert"]},
+{"code": 530, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 536, "name": "Notify Vibrate", "group": "Alert", "args": ["Title", "Text", "Icon", "Number", "Pattern", "Priority", "Repeat Alert"]},
+{"code": 538, "name": "Notify Sound", "group": "Alert", "args": ["Title", "Text", "Icon", "Number", "Sound File", "Priority", "Repeat Alert"]},
+{"code": 540, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 543, "name": "Start System Timer", "group": "System", "args": ["Seconds", "Message", "Show UI"]},
+{"code": 544, "name": "Timer Widget Control", "group": "App itself", "args": ["Name", "Type"]},
+{"code": 545, "name": "Variable Randomize", "group": "Variables", "args": ["Name", "Min", "Max"]},
+{"code": 546, "name": "Timer Widget Set", "group": "App itself", "args": ["Name", "Seconds", "Minutes", "Hours", "Days"]},
+{"code": 547, "name": "Variable Set", "group": "Variables", "args": ["Name", "To", "Recurse Variables", "Do Maths", "Append", "Max Rounding Digits", "Structure Output (JSON, etc)"]},
+{"code": 548, "name": "Flash", "group": "Alert", "args": ["Text", "Long", "Tasker Layout", "Title", "Icon", "Icon Size", "Background Colour", "Task", "Timeout", "Continue Task Immediately", "Text Colour", "Dismiss On Click", "Show Over Everything", "Position", "Use HTML", "ID"]},
+{"code": 549, "name": "Variable Clear", "group": "Variables", "args": ["Name", "Pattern Matching", "Local Variables Only", "Clear All Variables"]},
+{"code": 550, "name": "Popup", "group": "Alert", "args": ["Title", "Text", "Background Image", "Layout", "Timeout (Seconds)", "Show Over Keyguard"]},
+{"code": 551, "name": "Menu", "group": "Alert", "args": ["Title", "Background Image", "Layout", "Timeout (Seconds)", "Show Over Keyguard"]},
+{"code": 552, "name": "Popup Task Buttons", "group": "Alert", "args": ["Text", "Mode", "Task", "Task", "Task", "Background Image", "Layout", "Timeout (Seconds)", "Show Over Keyguard"]},
+{"code": 553, "name": "SMS Backup+", "group": "3rd party", "args": []},
+{"code": 555, "name": "BeyondPod", "group": "3rd party", "args": ["Cmd"]},
+{"code": 556, "name": "GrazeRSS", "group": "3rd party", "args": ["Cmd"]},
+{"code": 557, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 558, "name": "Android Notifier", "group": "3rd party", "args": ["Title", "Message"]},
+{"code": 559, "name": "Say", "group": "Alert", "args": ["Text", "Engine:Voice", "Stream", "Pitch", "Speed", "Respect Audio Focus", "Network", "Continue Task Immediately"]},
+{"code": 566, "name": "Set Alarm", "group": "System", "args": ["Hours", "Minutes", "Label", "Sound", "Vibrate", "Confirm"]},
+{"code": 567, "name": "Calendar Insert", "group": "Calendar", "args": ["In / For (Minutes)", "Calendar", "Title", "Description", "Location", "Available", "All Day"]},
+{"code": 568, "name": "DailyRoads Voyager", "group": "3rd party", "args": ["Cmd"]},
+{"code": 590, "name": "Variable Split", "group": "Variables", "args": ["Name", "Splitter", "Delete Base", "Regex"]},
+{"code": 592, "name": "Variable Join", "group": "Variables", "args": ["Name", "Joiner", "Delete Parts"]},
+{"code": 594, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 595, "name": "Variable Query", "group": "Variables", "args": ["Title", "Variable", "Input Type", "Default", "Background Image", "Layout", "Timeout (Seconds)", "Show Over Keyguard"]},
+{"code": 596, "name": "Variable Convert", "group": "Variables", "args": ["Name", "Function", "Store Result In", "Mode"]},
+{"code": 597, "name": "Variable Section", "group": "Variables", "args": ["Name", "From", "Length", "Adapt To Fit", "Store Result In"]},
+{"code": 598, "name": "Variable Search Replace", "group": "Variables", "args": ["Variable", "Search", "Ignore Case", "Multi-Line", "One Match Only", "Store Matches In Array", "Replace Matches", "Replace With"]},
+{"code": 599, "name": "Due Today", "group": "3rd party", "args": ["Cmd"]},
+{"code": 612, "name": "Element Video Control", "group": "Scene", "args": ["Scene Name", "Element", "Mode", "Value"]},
+{"code": 643, "name": "OfficeTalk", "group": "3rd party", "args": ["Cmd", "Status"]},
+{"code": 657, "name": "Record Audio Stop", "group": "Media", "args": []},
+{"code": 664, "name": "Java Function", "group": "Code", "args": ["Return", "Class Or Object", "Function", "Param", "Param", "Param", "Param", "Param", "Param", "Param"]},
+{"code": 665, "name": "Java Object", "group": "Code", "args": ["Mode", "Name"]},
+{"code": 667, "name": "SQL Query", "group": "File", "args": ["Mode", "File", "Table", "Columns", "Query", "Selection Parameters", "Order By", "Output Column Divider", "Variable Array", "Use Root", "Use Global Namespace"]},
+{"code": 696, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 697, "name": "Shut Up", "group": "Alert", "args": []},
+{"code": 699, "name": "Say To File", "group": "Alert", "args": ["Text", "Engine:Voice", "File", "Pitch", "Speed", "Network", "Continue Task Immediately"]},
+{"code": 701, "name": "Dpad", "group": "Input", "args": ["Button", "Repeat Times"]},
+{"code": 702, "name": "Type", "group": "Input", "args": ["Text", "Repeat Times"]},
+{"code": 703, "name": "Button", "group": "Input", "args": ["Button"]},
+{"code": 721, "name": "Zoom Visibility", "group": "Zoom", "args": ["Element", "Set"]},
+{"code": 731, "name": "Take Call", "group": "Phone", "args": []},
+{"code": 732, "name": "Radio", "group": "Phone", "args": ["Set"]},
+{"code": 733, "name": "End Call", "group": "Phone", "args": ["Output Variables"]},
+{"code": 734, "name": "Silence Ringer", "group": "Phone", "args": []},
+{"code": 735, "name": "Mobile Data 2G/3G", "group": "Net", "args": ["Mode"]},
+{"code": 740, "name": "Zoom Text", "group": "Zoom", "args": ["Element", "Text"]},
+{"code": 741, "name": "Zoom Text Size", "group": "Zoom", "args": ["Element", "Text Size"]},
+{"code": 742, "name": "Zoom Text Colour", "group": "Zoom", "args": ["Element", "Colour"]},
+{"code": 760, "name": "Zoom Alpha", "group": "Zoom", "args": ["Element", "Set"]},
+{"code": 761, "name": "Zoom Image", "group": "Zoom", "args": ["Element", "URI"]},
+{"code": 762, "name": "Zoom Colour", "group": "Zoom", "args": ["Element", "Colour", "End Colour"]},
+{"code": 775, "name": "Write Binary", "group": "File", "args": ["Variable", "File"]},
+{"code": 776, "name": "Read Binary", "group": "File", "args": ["File", "To Var"]},
+{"code": 777, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 779, "name": "Notify Cancel", "group": "Alert", "args": ["Title", "Warn Not Exist"]},
+{"code": 793, "name": "Zoom State", "group": "Zoom", "args": ["Element", "State"]},
+{"code": 794, "name": "Zoom Position", "group": "Zoom", "args": ["Element", "Orientation", "X", "Y"]},
+{"code": 795, "name": "Zoom Size", "group": "Zoom", "args": ["Element", "Orientation", "Width", "Height"]},
+{"code": 804, "name": "Input Method Select", "group": "Input", "args": []},
+{"code": 806, "name": "Turn On", "group": "Display", "args": ["Block Time (Check Help)"]},
+{"code": 808, "name": "Auto Brightness", "group": "Display", "args": ["Set"]},
+{"code": 810, "name": "Display Brightness", "group": "Display", "args": ["Level", "Disable Safeguard", "Ignore Current Level", "Immediate Effect"]},
+{"code": 812, "name": "Display Timeout", "group": "Display", "args": ["Secs", "Mins", "Hours"]},
+{"code": 815, "name": "List Apps", "group": "App", "args": ["Type", "Match", "Store Result In"]},
+{"code": 820, "name": "Stay On", "group": "Display", "args": ["Mode"]},
+{"code": 822, "name": "Display AutoRotate", "group": "Display", "args": ["Set"]},
+{"code": 876, "name": "Deprecated", "group": "Deprecated", "args": []},
+{"code": 877, "name": "Send Intent", "group": "System", "args": ["Action", "Cat", "Mime Type", "Data", "Extra", "Extra", "Extra", "Package", "Class", "Target"]},
+{"code": 888, "name": "Variable Add", "group": "Variables", "args": ["Name", "Value", "Wrap Around"]},
+{"code": 890, "name": "Variable Subtract", "group": "Variables", "args": ["Name", "Value", "Wrap Around"]},
+{"code": 900, "name": "Browse Files", "group": "File", "args": ["Directory", "Match", "Include Hidden Files"]},
+{"code": 901, "name": "Stop Location", "group": "Location", "args": ["Source"]},
+{"code": 902, "name": "Get Location", "group": "Location", "args": ["Source", "Timeout (Seconds)", "Continue Task Immediately", "Keep Tracking"]},
+{"code": 903, "name": "Get Voice", "group": "Input", "args": ["Title", "Language Model", "Language", "Maximum Results", "Timeout (Seconds)", "Hide Dialog", "Output Variables"]},
+{"code": 904, "name": "Voice Command", "group": "Input", "args": []},
+{"code": 905, "name": "Location Mode", "group": "Location", "args": ["Mode"]},
+{"code": 906, "name": "Immersive Mode", "group": "Display", "args": ["Mode"]},
+{"code": 907, "name": "Status Bar Icons", "group": "Display", "args": ["Icons To Hide"]},
+{"code": 909, "name": "Contacts", "group": "Phone", "args": ["Type"]},
+{"code": 910, "name": "Call Log", "group": "Phone", "args": ["Action"]},
+{"code": 911, "name": "Gentle Alarm", "group": "3rd party", "args": ["Name", "Set"]},
+{"code": 915, "name": "CPU", "group": "System", "args": ["CPU", "Governor", "Min. Frequency", "Max. Frequency"]},
+{"code": 941, "name": "HTML Popup", "group": "Alert", "args": ["Code", "Layout", "Timeout (Seconds)", "Show Over Keyguard"]},
+{"code": 956, "name": "NFC Settings", "group": "Settings", "args": []},
+{"code": 957, "name": "Android Beam Settings", "group": "Settings", "args": []},
+{"code": 958, "name": "NFC Payment Settings", "group": "Settings", "args": []},
+{"code": 959, "name": "Dream Settings", "group": "Settings", "args": []},
+{"code": 987, "name": "Soft Keyboard", "group": "Input", "args": []},
+{"code": 988, "name": "Car Mode", "group": "Display", "args": ["Set", "Go Home"]},
+{"code": 989, "name": "Night Mode", "group": "Display", "args": ["Mode"]},
+{"code": 991, "name": "Trigger Scene v2 Event", "group": "Scene v2", "args": ["Screen ID", "Element ID", "Event ID", "Event Param Names", "Event Param Values", "Event Output Names", "Event Output Values"]},
+{"code": 999, "name": "Set Light", "group": "Alert", "args": ["Set", "To"]},
+{"code": 1000, "name": "Plugin", "group": "Plugin", "args": ["Configuration", "Package", "Name", "Timeout (Seconds)", "Structure Output (JSON, etc)"]}
 ],
 "events": [
-{
-"code": 2,
-"name": "Phone Offhook",
-"group": "Event"
-},
-{
-"code": 4,
-"name": "Phone Idle",
-"group": "Event"
-},
-{
-"code": 6,
-"name": "Phone Ringing",
-"group": "Event"
-},
-{
-"code": 7,
-"name": "Received Text",
-"group": "Event"
-},
-{
-"code": 8,
-"name": "Received Data SMS",
-"group": "Event"
-},
-{
-"code": 134,
-"name": "Card Mounted",
-"group": "Event"
-},
-{
-"code": 135,
-"name": "Card Unmounted",
-"group": "Event"
-},
-{
-"code": 136,
-"name": "Card Removed",
-"group": "Event"
-},
-{
-"code": 201,
-"name": "Assistance Request",
-"group": "Event"
-},
-{
-"code": 203,
-"name": "Battery Changed",
-"group": "Event"
-},
-{
-"code": 205,
-"name": "Battery Full",
-"group": "Event"
-},
-{
-"code": 206,
-"name": "Battery Overheating",
-"group": "Event"
-},
-{
-"code": 208,
-"name": "Display On",
-"group": "Event"
-},
-{
-"code": 210,
-"name": "Display Off",
-"group": "Event"
-},
-{
-"code": 215,
-"name": "Button: Camera",
-"group": "Event"
-},
-{
-"code": 216,
-"name": "Button: Long Search",
-"group": "Event"
-},
-{
-"code": 220,
-"name": "File Moved",
-"group": "Event"
-},
-{
-"code": 222,
-"name": "File Modified",
-"group": "Event"
-},
-{
-"code": 224,
-"name": "File Closed",
-"group": "Event"
-},
-{
-"code": 226,
-"name": "File Opened",
-"group": "Event"
-},
-{
-"code": 228,
-"name": "File Deleted",
-"group": "Event"
-},
-{
-"code": 230,
-"name": "File Attribute Change",
-"group": "Event"
-},
-{
-"code": 300,
-"name": "Date Set",
-"group": "Event"
-},
-{
-"code": 302,
-"name": "Time/Date Set",
-"group": "Event"
-},
-{
-"code": 303,
-"name": "Timer Change",
-"group": "Event"
-},
-{
-"code": 304,
-"name": "Timezone Set",
-"group": "Event"
-},
-{
-"code": 305,
-"name": "Alarm Clock",
-"group": "Event"
-},
-{
-"code": 306,
-"name": "Alarm Done",
-"group": "Event"
-},
-{
-"code": 307,
-"name": "Monitor Start",
-"group": "Event"
-},
-{
-"code": 309,
-"name": "Steps Taken",
-"group": "Event"
-},
-{
-"code": 411,
-"name": "Device Boot",
-"group": "Event"
-},
-{
-"code": 413,
-"name": "Device Shutdown",
-"group": "Event"
-},
-{
-"code": 422,
-"name": "Device Storage Low",
-"group": "Event"
-},
-{
-"code": 424,
-"name": "Screebl / TSC",
-"group": "Third-party apps"
-},
-{
-"code": 425,
-"name": "K9 Email Received",
-"group": "Third-party apps"
-},
-{
-"code": 426,
-"name": "Widget Locker",
-"group": "Third-party apps"
-},
-{
-"code": 427,
-"name": "OpenWatch",
-"group": "Third-party apps"
-},
-{
-"code": 428,
-"name": "Kaloer Clock",
-"group": "Third-party apps"
-},
-{
-"code": 429,
-"name": "Locale Changed",
-"group": "Event"
-},
-{
-"code": 444,
-"name": "Pomodroido",
-"group": "Third-party apps"
-},
-{
-"code": 445,
-"name": "Radardroid",
-"group": "Third-party apps"
-},
-{
-"code": 446,
-"name": "Gentle Alarm",
-"group": "Third-party apps"
-},
-{
-"code": 447,
-"name": "Reddit Notify",
-"group": "Third-party apps"
-},
-{
-"code": 448,
-"name": "Notify My Android",
-"group": "Third-party apps"
-},
-{
-"code": 450,
-"name": "New Package",
-"group": "Event"
-},
-{
-"code": 451,
-"name": "Package Removed",
-"group": "Event"
-},
-{
-"code": 453,
-"name": "Package Updated",
-"group": "Event"
-},
-{
-"code": 460,
-"name": "Wallpaper Changed",
-"group": "Event"
-},
-{
-"code": 461,
-"name": "Notification",
-"group": "Event"
-},
-{
-"code": 462,
-"name": "Button Widget Clicked",
-"group": "Event"
-},
-{
-"code": 463,
-"name": "New Window",
-"group": "Event"
-},
-{
-"code": 464,
-"name": "Notification Removed",
-"group": "Event"
-},
-{
-"code": 599,
-"name": "Intent Received",
-"group": "Event"
-},
-{
-"code": 1000,
-"name": "Display Unlocked",
-"group": "Event"
-},
-{
-"code": 2000,
-"name": "Notification Click",
-"group": "Event"
-},
-{
-"code": 2003,
-"name": "Missed Call",
-"group": "Event"
-},
-{
-"code": 2005,
-"name": "SMS Success",
-"group": "Event"
-},
-{
-"code": 2010,
-"name": "SMS Failure",
-"group": "Event"
-},
-{
-"code": 2050,
-"name": "Quick Setting Clicked",
-"group": "Event"
-},
-{
-"code": 2075,
-"name": "Custom Setting",
-"group": "Event"
-},
-{
-"code": 2076,
-"name": "NFC Tag",
-"group": "Event"
-},
-{
-"code": 2077,
-"name": "Secondary App Opened",
-"group": "Event"
-},
-{
-"code": 2078,
-"name": "App Changed",
-"group": "Event"
-},
-{
-"code": 2079,
-"name": "Volume Long Press",
-"group": "Event"
-},
-{
-"code": 2080,
-"name": "BT Connection",
-"group": "Event"
-},
-{
-"code": 2081,
-"name": "Music Track Changed",
-"group": "Event"
-},
-{
-"code": 2083,
-"name": "Significant Motion",
-"group": "Event"
-},
-{
-"code": 2084,
-"name": "Alarm Changed",
-"group": "Event"
-},
-{
-"code": 2085,
-"name": "Logcat Entry",
-"group": "Event"
-},
-{
-"code": 2087,
-"name": "Fingerprint Gesture",
-"group": "Event"
-},
-{
-"code": 2088,
-"name": "Any Sensor",
-"group": "Event"
-},
-{
-"code": 2089,
-"name": "HTTP Request",
-"group": "Event"
-},
-{
-"code": 2091,
-"name": "Command",
-"group": "Event"
-},
-{
-"code": 2092,
-"name": "Device Control Shown",
-"group": "Event"
-},
-{
-"code": 2093,
-"name": "Assistant Action",
-"group": "Event"
-},
-{
-"code": 2094,
-"name": "Call Screened",
-"group": "Event"
-},
-{
-"code": 2095,
-"name": "Tick",
-"group": "Event"
-},
-{
-"code": 2096,
-"name": "Sleeping",
-"group": "Event"
-},
-{
-"code": 2097,
-"name": "Clipboard Changed",
-"group": "Event"
-},
-{
-"code": 2098,
-"name": "Accessibility Services Changed",
-"group": "Event"
-},
-{
-"code": 2099,
-"name": "Device Unlock Failed",
-"group": "Event"
-},
-{
-"code": 2100,
-"name": "Remote Action Token Changed",
-"group": "Event"
-},
-{
-"code": 2101,
-"name": "Received Share",
-"group": "Event"
-},
-{
-"code": 2102,
-"name": "Calendar Changed",
-"group": "Event"
-},
-{
-"code": 2103,
-"name": "Extra Trigger",
-"group": "Event"
-},
-{
-"code": 2104,
-"name": "Scene V2",
-"group": "Event"
-},
-{
-"code": 2105,
-"name": "Wifi Changed",
-"group": "Event"
-},
-{
-"code": 3000,
-"name": "Gesture",
-"group": "Event"
-},
-{
-"code": 3001,
-"name": "Shake",
-"group": "Event"
-},
-{
-"code": 3050,
-"name": "Variable Set",
-"group": "Event"
-},
-{
-"code": 3060,
-"name": "Variable Cleared",
-"group": "Event"
-},
-{
-"code": 3071,
-"name": "Zoom Click",
-"group": "Third-party apps"
-},
-{
-"code": 10000,
-"name": "Plugin",
-"group": "Event"
-}
+{"code": 2, "name": "Phone Offhook", "group": "Event", "args": []},
+{"code": 4, "name": "Phone Idle", "group": "Event", "args": []},
+{"code": 6, "name": "Phone Ringing", "group": "Event", "args": ["Caller"]},
+{"code": 7, "name": "Received Text", "group": "Event", "args": ["Type", "Sender", "Content", "SIM Card", "MMS Body", "?"]},
+{"code": 8, "name": "Received Data SMS", "group": "Event", "args": ["Sender", "Port", "?"]},
+{"code": 134, "name": "Card Mounted", "group": "Event", "args": ["Card Title", "?"]},
+{"code": 135, "name": "Card Unmounted", "group": "Event", "args": []},
+{"code": 136, "name": "Card Removed", "group": "Event", "args": []},
+{"code": 201, "name": "Assistance Request", "group": "Event", "args": ["App", "URL", "Texts", "Extras", "?"]},
+{"code": 203, "name": "Battery Changed", "group": "Event", "args": []},
+{"code": 205, "name": "Battery Full", "group": "Event", "args": []},
+{"code": 206, "name": "Battery Overheating", "group": "Event", "args": []},
+{"code": 208, "name": "Display On", "group": "Event", "args": []},
+{"code": 210, "name": "Display Off", "group": "Event", "args": []},
+{"code": 215, "name": "Button: Camera", "group": "Event", "args": []},
+{"code": 216, "name": "Button: Long Search", "group": "Event", "args": []},
+{"code": 220, "name": "File Moved", "group": "Event", "args": ["File", "?"]},
+{"code": 222, "name": "File Modified", "group": "Event", "args": ["File", "?"]},
+{"code": 224, "name": "File Closed", "group": "Event", "args": ["File", "?"]},
+{"code": 226, "name": "File Opened", "group": "Event", "args": ["File", "?"]},
+{"code": 228, "name": "File Deleted", "group": "Event", "args": ["File", "?"]},
+{"code": 230, "name": "File Attribute Change", "group": "Event", "args": ["File", "?"]},
+{"code": 300, "name": "Date Set", "group": "Event", "args": []},
+{"code": 302, "name": "Time/Date Set", "group": "Event", "args": []},
+{"code": 303, "name": "Timer Change", "group": "Event", "args": ["Task", "?"]},
+{"code": 304, "name": "Timezone Set", "group": "Event", "args": []},
+{"code": 305, "name": "Alarm Clock", "group": "Event", "args": ["Label"]},
+{"code": 306, "name": "Alarm Done", "group": "Event", "args": []},
+{"code": 307, "name": "Monitor Start", "group": "Event", "args": []},
+{"code": 309, "name": "Steps Taken", "group": "Event", "args": ["Number"]},
+{"code": 411, "name": "Device Boot", "group": "Event", "args": []},
+{"code": 413, "name": "Device Shutdown", "group": "Event", "args": []},
+{"code": 422, "name": "Device Storage Low", "group": "Event", "args": []},
+{"code": 424, "name": "Screebl / TSC", "group": "Third-party apps", "args": []},
+{"code": 425, "name": "K9 Email Received", "group": "Third-party apps", "args": ["From", "Subject", "?"]},
+{"code": 426, "name": "Widget Locker", "group": "Third-party apps", "args": []},
+{"code": 427, "name": "OpenWatch", "group": "Third-party apps", "args": []},
+{"code": 428, "name": "Kaloer Clock", "group": "Third-party apps", "args": ["Event", "?"]},
+{"code": 429, "name": "Locale Changed", "group": "Event", "args": []},
+{"code": 444, "name": "Pomodroido", "group": "Third-party apps", "args": []},
+{"code": 445, "name": "Radardroid", "group": "Third-party apps", "args": []},
+{"code": 446, "name": "Gentle Alarm", "group": "Third-party apps", "args": ["Event", "Name", "Message", "Profile", "Type", "?"]},
+{"code": 447, "name": "Reddit Notify", "group": "Third-party apps", "args": ["Event", "Number", "?"]},
+{"code": 448, "name": "Notify My Android", "group": "Third-party apps", "args": ["App", "Event", "Description", "URL", "?"]},
+{"code": 450, "name": "New Package", "group": "Event", "args": ["Name", "?"]},
+{"code": 451, "name": "Package Removed", "group": "Event", "args": ["Package"]},
+{"code": 453, "name": "Package Updated", "group": "Event", "args": ["Name", "?"]},
+{"code": 460, "name": "Wallpaper Changed", "group": "Event", "args": []},
+{"code": 461, "name": "Notification", "group": "Event", "args": ["Owner Application", "Title", "Text", "Subtext", "Messages", "Other Text", "Cat", "?"]},
+{"code": 462, "name": "Button Widget Clicked", "group": "Event", "args": ["Label", "Button Type", "Click Length", "New Button State", "?"]},
+{"code": 463, "name": "New Window", "group": "Event", "args": ["Label", "?"]},
+{"code": 464, "name": "Notification Removed", "group": "Event", "args": ["Owner Application", "Title", "Text", "Subtext", "Other Text", "?"]},
+{"code": 599, "name": "Intent Received", "group": "Event", "args": ["Action", "Cat", "Cat", "Scheme", "Mime Type", "?"]},
+{"code": 1000, "name": "Display Unlocked", "group": "Event", "args": []},
+{"code": 2000, "name": "Notification Click", "group": "Event", "args": ["Owner Application", "?"]},
+{"code": 2003, "name": "Missed Call", "group": "Event", "args": ["Caller"]},
+{"code": 2005, "name": "SMS Success", "group": "Event", "args": ["Number"]},
+{"code": 2010, "name": "SMS Failure", "group": "Event", "args": ["Number"]},
+{"code": 2050, "name": "Quick Setting Clicked", "group": "Event", "args": []},
+{"code": 2075, "name": "Custom Setting", "group": "Event", "args": ["Type", "Name", "?"]},
+{"code": 2076, "name": "NFC Tag", "group": "Event", "args": ["ID", "?"]},
+{"code": 2077, "name": "Secondary App Opened", "group": "Event", "args": []},
+{"code": 2078, "name": "App Changed", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2079, "name": "Volume Long Press", "group": "Event", "args": ["Type", "?"]},
+{"code": 2080, "name": "BT Connection", "group": "Event", "args": ["Output Variables", "Name", "?"]},
+{"code": 2081, "name": "Music Track Changed", "group": "Event", "args": ["Output Variables", "Track", "Album", "Artist", "Package", "?"]},
+{"code": 2083, "name": "Significant Motion", "group": "Event", "args": []},
+{"code": 2084, "name": "Alarm Changed", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2085, "name": "Logcat Entry", "group": "Event", "args": ["Output Variables", "Component", "Filter", "Grep Filter (Check Help)", "?"]},
+{"code": 2087, "name": "Fingerprint Gesture", "group": "Event", "args": ["Output Variables", "Left", "Right", "Up", "Down", "?"]},
+{"code": 2088, "name": "Any Sensor", "group": "Event", "args": ["Output Variables", "Type", "Interval (ms)", "Interval Type (Check Help)", "Convert Orientation", "?"]},
+{"code": 2089, "name": "HTTP Request", "group": "Event", "args": ["Output Variables", "Port", "Method", "Path", "Quick Response", "Timeout (Seconds)", "Only On Wifi", "?"]},
+{"code": 2091, "name": "Command", "group": "Event", "args": ["Output Variables", "Command", "Variables", "Last Variable Is Array", "Structure Output (JSON, etc)", "?"]},
+{"code": 2092, "name": "Device Control Shown", "group": "Event", "args": []},
+{"code": 2093, "name": "Assistant Action", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2094, "name": "Call Screened", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2095, "name": "Tick", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2096, "name": "Sleeping", "group": "Event", "args": ["Output Variables", "Minimum Confidence", "Maximum Light", "Maximum Motion", "?"]},
+{"code": 2097, "name": "Clipboard Changed", "group": "Event", "args": ["Output Variables", "?"]},
+{"code": 2098, "name": "Accessibility Services Changed", "group": "Event", "args": []},
+{"code": 2099, "name": "Device Unlock Failed", "group": "Event", "args": []},
+{"code": 2100, "name": "Remote Action Token Changed", "group": "Event", "args": []},
+{"code": 2101, "name": "Received Share", "group": "Event", "args": ["Output Variables", "Package Name", "Share Trigger", "Subject", "Text", "Files", "Mime Type", "Action", "Categories", "?"]},
+{"code": 2102, "name": "Calendar Changed", "group": "Event", "args": ["Output Variables", "Added", "Updated", "Deleted", "Other", "?"]},
+{"code": 2103, "name": "Extra Trigger", "group": "Event", "args": []},
+{"code": 2104, "name": "Scene V2", "group": "Event", "args": ["Output Variables", "Scene Name", "Element ID", "Interaction Type", "?"]},
+{"code": 2105, "name": "Wifi Changed", "group": "Event", "args": ["Output Variables", "Get SSID", "SSID", "MAC", "State", "?"]},
+{"code": 3000, "name": "Gesture", "group": "Event", "args": ["Name", "?"]},
+{"code": 3001, "name": "Shake", "group": "Event", "args": ["Axis", "Sensitivity", "?"]},
+{"code": 3050, "name": "Variable Set", "group": "Event", "args": ["Variable", "Value", "?"]},
+{"code": 3060, "name": "Variable Cleared", "group": "Event", "args": ["Variable", "?"]},
+{"code": 3071, "name": "Zoom Click", "group": "Third-party apps", "args": ["Widget Name", "?"]},
+{"code": 10000, "name": "Plugin", "group": "Event", "args": ["Configuration", "Package", "Name", "Structure Output (JSON, etc)", "?"]}
 ],
 "states": [
-{
-"code": 2,
-"name": "BT Status",
-"group": "State"
-},
-{
-"code": 3,
-"name": "BT Connected",
-"group": "State"
-},
-{
-"code": 4,
-"name": "BT Near",
-"group": "State"
-},
-{
-"code": 5,
-"name": "Calendar Entry",
-"group": "State"
-},
-{
-"code": 7,
-"name": "Cell Near",
-"group": "State"
-},
-{
-"code": 10,
-"name": "Power",
-"group": "State"
-},
-{
-"code": 12,
-"name": "HDMI Plugged",
-"group": "State"
-},
-{
-"code": 14,
-"name": "Power Save Mode",
-"group": "State"
-},
-{
-"code": 16,
-"name": "Device Idle",
-"group": "State"
-},
-{
-"code": 30,
-"name": "Headset Plugged",
-"group": "State"
-},
-{
-"code": 40,
-"name": "Call",
-"group": "State"
-},
-{
-"code": 50,
-"name": "Keyboard Out",
-"group": "State"
-},
-{
-"code": 80,
-"name": "Docked",
-"group": "State"
-},
-{
-"code": 100,
-"name": "Airplane Mode",
-"group": "State"
-},
-{
-"code": 103,
-"name": "Light Level",
-"group": "State"
-},
-{
-"code": 104,
-"name": "Pressure",
-"group": "State"
-},
-{
-"code": 105,
-"name": "Media Button",
-"group": "State"
-},
-{
-"code": 106,
-"name": "Magnetic Field",
-"group": "State"
-},
-{
-"code": 107,
-"name": "Missed Call",
-"group": "State"
-},
-{
-"code": 110,
-"name": "Mobile Network",
-"group": "State"
-},
-{
-"code": 120,
-"name": "Orientation",
-"group": "State"
-},
-{
-"code": 122,
-"name": "Display Orientation",
-"group": "State"
-},
-{
-"code": 123,
-"name": "Display State",
-"group": "State"
-},
-{
-"code": 125,
-"name": "Proximity Sensor",
-"group": "State"
-},
-{
-"code": 135,
-"name": "Auto-Sync",
-"group": "State"
-},
-{
-"code": 136,
-"name": "VPN Connected",
-"group": "State"
-},
-{
-"code": 140,
-"name": "Battery Level",
-"group": "State"
-},
-{
-"code": 141,
-"name": "Battery Temperature",
-"group": "State"
-},
-{
-"code": 142,
-"name": "Profile Active",
-"group": "State"
-},
-{
-"code": 143,
-"name": "Task Running",
-"group": "State"
-},
-{
-"code": 145,
-"name": "Signal Strength",
-"group": "State"
-},
-{
-"code": 147,
-"name": "Unread Text",
-"group": "State"
-},
-{
-"code": 148,
-"name": "Pen Out",
-"group": "State"
-},
-{
-"code": 149,
-"name": "Pen Menu",
-"group": "State"
-},
-{
-"code": 150,
-"name": "USB Connected",
-"group": "State"
-},
-{
-"code": 154,
-"name": "Active User",
-"group": "State"
-},
-{
-"code": 160,
-"name": "Wifi Connected",
-"group": "State"
-},
-{
-"code": 161,
-"name": "Ethernet Connect",
-"group": "State"
-},
-{
-"code": 165,
-"name": "Variable Value",
-"group": "State"
-},
-{
-"code": 170,
-"name": "Wifi Near",
-"group": "State"
-},
-{
-"code": 175,
-"name": "Dreaming",
-"group": "State"
-},
-{
-"code": 180,
-"name": "Temperature",
-"group": "State"
-},
-{
-"code": 182,
-"name": "Heart Rate",
-"group": "State"
-},
-{
-"code": 185,
-"name": "Humidity",
-"group": "State"
-},
-{
-"code": 186,
-"name": "Custom Setting",
-"group": "State"
-},
-{
-"code": 188,
-"name": "Dark Mode",
-"group": "State"
-},
-{
-"code": 190,
-"name": "Any Sensor",
-"group": "State"
-},
-{
-"code": 192,
-"name": "Sleeping",
-"group": "State"
-},
-{
-"code": 193,
-"name": "Matter Light (Experimental)",
-"group": "State"
-},
-{
-"code": 194,
-"name": "Work Profile",
-"group": "State"
-},
-{
-"code": 195,
-"name": "NFC Status",
-"group": "State"
-},
-{
-"code": 198,
-"name": "Shizuku Available",
-"group": "State"
-},
-{
-"code": 1000,
-"name": "Plugin",
-"group": "State"
-}
+{"code": 2, "name": "BT Status", "group": "State", "args": ["Status"]},
+{"code": 3, "name": "BT Connected", "group": "State", "args": ["Name", "Address"]},
+{"code": 4, "name": "BT Near", "group": "State", "args": ["Name", "Address", "Major Device Class", "Standard Devices", "Low-Energy (LE) Devices", "Unpaired Devices", "Toggle BlueTooth"]},
+{"code": 5, "name": "Calendar Entry", "group": "State", "args": ["Title", "Location", "Description", "Available", "Calendar", "Start Early (Minutes)", "End Later (Minutes)"]},
+{"code": 7, "name": "Cell Near", "group": "State", "args": ["Cell Tower / Last Signal", "Ignore Cells"]},
+{"code": 10, "name": "Power", "group": "State", "args": ["Source"]},
+{"code": 12, "name": "HDMI Plugged", "group": "State", "args": []},
+{"code": 14, "name": "Power Save Mode", "group": "State", "args": ["Enabled"]},
+{"code": 16, "name": "Device Idle", "group": "State", "args": []},
+{"code": 30, "name": "Headset Plugged", "group": "State", "args": ["Type"]},
+{"code": 40, "name": "Call", "group": "State", "args": ["Type", "Number"]},
+{"code": 50, "name": "Keyboard Out", "group": "State", "args": []},
+{"code": 80, "name": "Docked", "group": "State", "args": ["Type"]},
+{"code": 100, "name": "Airplane Mode", "group": "State", "args": []},
+{"code": 103, "name": "Light Level", "group": "State", "args": ["From", "To"]},
+{"code": 104, "name": "Pressure", "group": "State", "args": ["From", "To"]},
+{"code": 105, "name": "Media Button", "group": "State", "args": ["Button", "Held Down", "Grab", "Stop Event"]},
+{"code": 106, "name": "Magnetic Field", "group": "State", "args": ["Axis", "From", "To"]},
+{"code": 107, "name": "Missed Call", "group": "State", "args": ["Caller"]},
+{"code": 110, "name": "Mobile Network", "group": "State", "args": ["2G", "3G", "3G - HSPA", "4G", "5G", "Active"]},
+{"code": 120, "name": "Orientation", "group": "State", "args": ["Is"]},
+{"code": 122, "name": "Display Orientation", "group": "State", "args": ["Is"]},
+{"code": 123, "name": "Display State", "group": "State", "args": ["Is"]},
+{"code": 125, "name": "Proximity Sensor", "group": "State", "args": []},
+{"code": 135, "name": "Auto-Sync", "group": "State", "args": []},
+{"code": 136, "name": "VPN Connected", "group": "State", "args": ["Active", "Check After Screen Unlock"]},
+{"code": 140, "name": "Battery Level", "group": "State", "args": ["From", "To"]},
+{"code": 141, "name": "Battery Temperature", "group": "State", "args": ["From", "To"]},
+{"code": 142, "name": "Profile Active", "group": "State", "args": ["Name"]},
+{"code": 143, "name": "Task Running", "group": "State", "args": ["Name"]},
+{"code": 145, "name": "Signal Strength", "group": "State", "args": ["From", "To"]},
+{"code": 147, "name": "Unread Text", "group": "State", "args": ["Type", "Sender", "Content"]},
+{"code": 148, "name": "Pen Out", "group": "State", "args": []},
+{"code": 149, "name": "Pen Menu", "group": "State", "args": []},
+{"code": 150, "name": "USB Connected", "group": "State", "args": ["Class"]},
+{"code": 154, "name": "Active User", "group": "State", "args": ["User ID"]},
+{"code": 160, "name": "Wifi Connected", "group": "State", "args": ["SSID", "MAC", "IP", "Active", "Check After Screen Unlock"]},
+{"code": 161, "name": "Ethernet Connect", "group": "State", "args": ["Active"]},
+{"code": 165, "name": "Variable Value", "group": "State", "args": ["Name", "Op", "Value"]},
+{"code": 170, "name": "Wifi Near", "group": "State", "args": ["SSID", "MAC", "Capabilities", "Min. Activate Signal Level", "Channel", "Toggle Wifi"]},
+{"code": 175, "name": "Dreaming", "group": "State", "args": []},
+{"code": 180, "name": "Temperature", "group": "State", "args": ["From", "To"]},
+{"code": 182, "name": "Heart Rate", "group": "State", "args": ["From", "To"]},
+{"code": 185, "name": "Humidity", "group": "State", "args": ["From", "To"]},
+{"code": 186, "name": "Custom Setting", "group": "State", "args": ["Type", "Name", "Value"]},
+{"code": 188, "name": "Dark Mode", "group": "State", "args": []},
+{"code": 190, "name": "Any Sensor", "group": "State", "args": ["Output Variables", "Type", "Interval (ms)", "Interval Type (Check Help)", "Convert Orientation"]},
+{"code": 192, "name": "Sleeping", "group": "State", "args": ["Output Variables", "Minimum Confidence", "Maximum Light", "Maximum Motion"]},
+{"code": 193, "name": "Matter Light (Experimental)", "group": "State", "args": ["Output Variables", "Device IDs/Names"]},
+{"code": 194, "name": "Work Profile", "group": "State", "args": []},
+{"code": 195, "name": "NFC Status", "group": "State", "args": ["Status"]},
+{"code": 198, "name": "Shizuku Available", "group": "State", "args": []},
+{"code": 1000, "name": "Plugin", "group": "State", "args": ["Configuration", "Package", "Name", "Structure Output (JSON, etc)"]}
 ]
 }
