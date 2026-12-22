@@ -118,6 +118,20 @@ class StepScope internal constructor(
 
 fun truthy(s: String) = when (s.trim().lowercase()) { "true", "on", "yes", "1" -> true; else -> (s.trim().toDoubleOrNull() ?: 0.0) != 0.0 }
 
+/** Keeps passwords, tokens and keys out of traces, and so out of the log, the browser and notifications. */
+object Redact {
+    const val MASK = "••••"
+    private val NAME = Regex("password|passphrase|secret|token|api_?key|auth_headers", RegexOption.IGNORE_CASE)
+    private val HEADER = Regex("^([ \\t]*(?:proxy-)?(?:authorization|cookie|x-api-key|x-goog-api-key)[ \\t]*:[ \\t]*)\\S.*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    private val QUERY = Regex("([?&](?:access_|api_?)?(?:token|key|password|secret)=)[^&#\\s]+", RegexOption.IGNORE_CASE)
+    /** The browser address carries its token after the #. */
+    private val FRAGMENT = Regex("#[0-9a-f]{32,}")
+
+    fun isSecret(name: String) = name == "key" || NAME.containsMatchIn(name)
+    fun text(s: String): String = FRAGMENT.replace(QUERY.replace(HEADER.replace(s, "$1$MASK"), "$1$MASK"), "#$MASK")
+    fun value(name: String, v: String) = if (v.isNotEmpty() && isSecret(name)) MASK else text(v.take(400))
+}
+
 class Run internal constructor(
     val id: Long, val request: RunRequest, val runner: TaskRunner, val depth: Int, val locals: MemoryVarStore,
     internal val debugger: Debugger?, val root: Run?,
@@ -373,9 +387,13 @@ class TaskRunner(
         record(run, step, i, StepStatus.FAILED, t0, now() - t0, scope, message = msg, need = need, attempt = attempt, title = title)
 
     private fun record(run: Run, s: Step, index: Int, status: StepStatus, at: Long, ms: Long, scope: StepScope? = null, args: Map<String, String> = emptyMap(), message: String = scope?.message.orEmpty(), need: Need? = null, attempt: Int = 1, title: String = Blocks.title(s)): StepTrace {
-        val secret = scope?.spec?.fields?.filter { "password" in it.key || "secret" in it.key || it.key == "key" }?.map { it.key }.orEmpty().toSet()
-        val a = scope?.resolved?.filterValues { it.isNotEmpty() }?.mapValues { (k, v) -> if (k in secret) "••••" else v.take(400) } ?: args
-        val t = StepTrace(index, s.id, s.type, title, status, at, ms, run.depth, run.task.name, a, scope?.changed?.mapValues { it.value.take(400) }.orEmpty(), message.take(2000), need, attempt)
+        // A step that asks for a password, or that fills a variable such as %HassToken, holds the secret in fields with ordinary names.
+        val asks = scope?.resolved?.get("type").let { it == "password" || it == "pin" }
+        val fills = scope?.spec?.fields.orEmpty().any { it.type == FieldType.VARIABLE && Redact.isSecret(cleanName(scope?.resolved?.get(it.key).orEmpty())) }
+        val typed = if (fills) scope?.spec?.fields.orEmpty().filter { it.type == FieldType.TEXT || it.type == FieldType.LONG_TEXT }.map { it.key }.toSet() else emptySet()
+        val a = scope?.resolved?.filterValues { it.isNotEmpty() }?.mapValues { (k, v) -> if (k in typed) Redact.MASK else Redact.value(k, v) } ?: args
+        val c = scope?.changed?.mapValues { (k, v) -> if (asks) Redact.MASK else Redact.value(cleanName(k), v) }.orEmpty()
+        val t = StepTrace(index, s.id, s.type, title, status, at, ms, run.depth, run.task.name, a, c, Redact.text(message.take(2000)), need, attempt)
         val sink = run.top.steps
         synchronized(sink) { if (sink.size >= maxTraceSteps) sink.removeAt(0); sink.add(t) }
         listener.onStep(run.top.id, t)
