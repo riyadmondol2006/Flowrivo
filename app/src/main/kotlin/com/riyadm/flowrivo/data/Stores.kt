@@ -1,8 +1,8 @@
 package com.riyadm.flowrivo.data
 
 import android.content.Context
-import android.util.AtomicFile
 import android.util.Log
+import androidx.core.util.AtomicFile
 import com.riyadm.flowrivo.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -11,57 +11,69 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 private fun AtomicFile.writeText(s: String) { val o = startWrite(); try { o.write(s.toByteArray()); finishWrite(o) } catch (e: Exception) { failWrite(o); throw e } }
 
+/** Saves soon after a change, however often changes come, and keeps trying if the phone is full. */
+private class Saver<T : Any>(private val gap: Long, private val now: () -> T, private val write: (T) -> Unit) {
+    private var saved: T? = null
+    fun start(scope: CoroutineScope, changes: Flow<*>) { saved = now(); scope.launch(Dispatchers.IO) { changes.conflate().collect { delay(gap); while (!save()) delay(10_000) } } }
+    @Synchronized fun save(): Boolean {
+        val v = now(); if (v == saved) return true
+        return runCatching { write(v) }.onSuccess { saved = v }.onFailure { Log.e("Flowrivo", "save", it) }.isSuccess
+    }
+}
+/** Puts a file we couldn't read out of harm's way. The next save would replace it. */
+private fun setAside(f: File): File? = File(f.parentFile, "${f.nameWithoutExtension}-unreadable-${System.currentTimeMillis()}.${f.extension}").takeIf { k -> runCatching { f.copyTo(k) }.isSuccess || f.renameTo(k) }
+
 /** The user's flows, tasks and screens: one readable JSON file, with undo and per-item history. */
 class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
+    // Above _ws, because reading the workspace is what sets it.
+    var loadProblem: String? = null; private set
+    private var stuck = false
     private val file = AtomicFile(File(ctx.filesDir, "workspace.json"))
     private val historyDir = File(ctx.filesDir, "history").apply { mkdirs() }
     private val _ws = MutableStateFlow(load())
     val flow: StateFlow<Workspace> = _ws
     val now: Workspace get() = _ws.value
 
-    private val undo = ArrayDeque<Pair<String, Workspace>>()
-    private val redo = ArrayDeque<Pair<String, Workspace>>()
+    private class Edit(val label: String, val before: Workspace, val after: Workspace)
+    private val undo = ArrayDeque<Edit>()
+    private val redo = ArrayDeque<Edit>()
     /** What Undo and Redo would do right now, or null. */
     val undoLabel = MutableStateFlow<String?>(null)
     val redoLabel = MutableStateFlow<String?>(null)
 
-    var loadProblem: String? = null; private set
-
-    init {
-        scope.launch(Dispatchers.IO) { _ws.drop(1).debounce(250).collect { save(it) } }
-    }
+    private val saver = Saver(250, { _ws.value }) { check(!stuck) { "The unreadable workspace is still in place" }; file.writeText(FlowrivoJson.encodeToString(Workspace.serializer(), it)) }
+    init { saver.start(scope, _ws) }
 
     private fun load(): Workspace {
         if (!file.baseFile.exists()) return Workspace()
         return try { FlowrivoJson.decodeFromString(Workspace.serializer(), String(file.readFully())) } catch (e: Exception) {
             // Never overwrite something we failed to read.
-            val keep = File(file.baseFile.parentFile, "workspace-unreadable-${System.currentTimeMillis()}.json")
-            runCatching { file.baseFile.copyTo(keep) }
-            loadProblem = "Your flows couldn't be read and were set aside as ${keep.name}. ${e.message.orEmpty().take(120)}"
+            val keep = setAside(file.baseFile)
+            stuck = keep == null
+            loadProblem = "Your flows couldn't be read" + (if (keep != null) " and were set aside as ${keep.name}. " else ", and there's no room to set them aside, so nothing new is saved. Free some space and restart Flowrivo. ") + e.message.orEmpty().take(120)
             Log.e("Flowrivo", "workspace load", e)
             Workspace()
         }
     }
 
-    fun save(w: Workspace = now) = runCatching { synchronized(file) { file.writeText(FlowrivoJson.encodeToString(Workspace.serializer(), w)) } }.onFailure { Log.e("Flowrivo", "workspace save", it) }
+    fun flush() = saver.save()
 
     /** Applies a change. [label] names it for the undo button; null skips undo, for changes a task makes. */
     fun edit(label: String?, f: (Workspace) -> Workspace) {
         synchronized(this) {
             val old = _ws.value; val new = f(old)
             if (new == old) return
-            if (label != null) { undo.addLast(label to old); if (undo.size > 100) undo.removeFirst(); redo.clear(); labels() }
+            if (label != null) { undo.addLast(Edit(label, old, new)); if (undo.size > 100) undo.removeFirst(); redo.clear(); labels() }
             _ws.value = new
             if (label != null) scope.launch(Dispatchers.IO) { snapshot(old, new) }
         }
     }
-    fun undo() { synchronized(this) { val (l, w) = undo.removeLastOrNull() ?: return; redo.addLast(l to _ws.value); _ws.value = w; labels() } }
-    fun redo() { synchronized(this) { val (l, w) = redo.removeLastOrNull() ?: return; undo.addLast(l to _ws.value); _ws.value = w; labels() } }
-    private fun labels() { undoLabel.value = undo.lastOrNull()?.first; redoLabel.value = redo.lastOrNull()?.first }
+    fun undo() { synchronized(this) { val e = undo.removeLastOrNull() ?: return; redo.addLast(e); _ws.value = now.replay(e.after, e.before); labels() } }
+    fun redo() { synchronized(this) { val e = redo.removeLastOrNull() ?: return; undo.addLast(e); _ws.value = now.replay(e.before, e.after); labels() } }
+    private fun labels() { undoLabel.value = undo.lastOrNull()?.label; redoLabel.value = redo.lastOrNull()?.label }
 
     fun putTask(t: TaskDef, label: String? = "Edit ${t.name}") = edit(label) { w -> if (w.task(t.id) == null) w.copy(tasks = w.tasks + t) else w.copy(tasks = w.tasks.map { if (it.id == t.id) t else it }) }
     fun putFlow(f: FlowDef, label: String? = "Edit ${f.name}") = edit(label) { w -> if (w.flow(f.id) == null) w.copy(flows = w.flows + f) else w.copy(flows = w.flows.map { if (it.id == f.id) f else it }) }
@@ -76,15 +88,17 @@ class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
         diff(old.flows, new.flows, { it.id }) { put(it.id, "flow", FlowrivoJson.encodeToString(FlowDef.serializer(), it)) }
         diff(old.screens, new.screens, { it.id }) { put(it.id, "screen", FlowrivoJson.encodeToString(ScreenDef.serializer(), it)) }
     }
-    private fun put(id: String, kind: String, json: String) {
-        val dir = File(historyDir, id).apply { mkdirs() }
+    /** Ids in a shared file are whatever its author typed, so they can't be trusted as folder names. */
+    private fun dir(id: String) = File(historyDir, if (isPlainId(id)) id else "x" + id.hashCode().toUInt())
+    @Synchronized private fun put(id: String, kind: String, json: String) {
+        val dir = dir(id).apply { mkdirs() }
         val files = dir.listFiles().orEmpty().sortedBy { it.name }
         // Typing makes many tiny edits; keep one version per half minute.
-        if (files.lastOrNull()?.let { System.currentTimeMillis() - it.name.substringBefore('.').toLong() < 30_000 } == true) return
+        if (files.lastOrNull()?.let { System.currentTimeMillis() - (it.name.substringBefore('.').toLongOrNull() ?: 0) in 0 until 30_000 } == true) return
         File(dir, "${System.currentTimeMillis()}.$kind.json").writeText(json)
         files.dropLast(39).forEach { it.delete() }
     }
-    fun versions(id: String): List<Version> = File(historyDir, id).listFiles().orEmpty().sortedByDescending { it.name }.mapNotNull { f ->
+    fun versions(id: String): List<Version> = dir(id).listFiles().orEmpty().sortedByDescending { it.name }.mapNotNull { f ->
         val p = f.name.split('.'); Version(p[0].toLongOrNull() ?: return@mapNotNull null, p.getOrElse(1) { "" }, f.name, f.path)
     }
     fun readTask(v: Version) = runCatching { FlowrivoJson.decodeFromString(TaskDef.serializer(), File(v.file).readText()) }.getOrNull()
@@ -96,21 +110,23 @@ class GlobalsStore(ctx: Context, scope: CoroutineScope) : VarStore {
     data class Change(val name: String, val value: String?, val old: String?)
     private val file = AtomicFile(File(ctx.filesDir, "variables.json"))
     private val ser = MapSerializer(String.serializer(), String.serializer())
-    private val mem = MemoryVarStore(runCatching { FlowrivoJson.decodeFromString(ser, String(file.readFully())) }.getOrDefault(emptyMap()))
+    private val mem = MemoryVarStore(if (!file.baseFile.exists()) emptyMap() else runCatching { FlowrivoJson.decodeFromString(ser, String(file.readFully())) }.getOrElse { setAside(file.baseFile); Log.e("Flowrivo", "variables load", it); emptyMap() })
     private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 256, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val changes: SharedFlow<Change> = _changes
     val version = MutableStateFlow(0)
 
-    init { scope.launch(Dispatchers.IO) { version.drop(1).debounce(400).collect { save() } } }
-    fun save() { runCatching { synchronized(file) { file.writeText(FlowrivoJson.encodeToString(ser, mem.snapshot())) } } }
+    private val saver = Saver(400, { mem.snapshot() }) { file.writeText(FlowrivoJson.encodeToString(ser, it)) }
+    init { saver.start(scope, version) }
+    fun flush() = saver.save()
+    private fun changed(c: Change) { version.update { it + 1 }; _changes.tryEmit(c) }
 
     override fun get(name: String) = mem.get(name)
-    override fun set(name: String, value: String?) { val old = mem.get(name); mem.set(name, value); if (old != value) { version.value++; _changes.tryEmit(Change(name, value, old)) } }
+    @Synchronized override fun set(name: String, value: String?) { val old = mem.get(name); mem.set(name, value); if (old != value) changed(Change(name, value, old)) }
     override fun array(name: String) = mem.array(name)
-    override fun setArray(name: String, values: List<String>?) { val old = mem.array(name); mem.setArray(name, values); if (old.values.toList() != values.orEmpty()) { version.value++; _changes.tryEmit(Change(name, values?.joinToString(","), old.values.joinToString(","))) } }
+    @Synchronized override fun setArray(name: String, values: List<String>?) { val old = mem.array(name); mem.setArray(name, values); if (old.values.toList() != values.orEmpty()) changed(Change(name, values?.joinToString(","), old.values.joinToString(","))) }
     override fun names() = mem.names()
     fun snapshot() = mem.snapshot()
-    fun replaceAll(m: Map<String, String>) { mem.clearAll(); m.forEach { (k, v) -> mem.set(k, v) }; version.value++ }
+    @Synchronized fun replaceAll(m: Map<String, String>) { val old = mem.snapshot(); mem.clearAll(); m.forEach { (k, v) -> mem.set(k, v) }; (old.keys + m.keys).filter { old[it] != m[it] }.forEach { changed(Change(it, m[it], old[it])) } }
 }
 
 /** Finished and running task runs, newest first. Traces live in files; the list stays light. */
@@ -122,18 +138,18 @@ class RunLog(ctx: Context, private val prefs: Prefs, private val scope: Coroutin
     val runs: StateFlow<List<RunTrace>> = _runs
     private val _live = MutableStateFlow<Map<Long, RunTrace>>(emptyMap())
     val live: StateFlow<Map<Long, RunTrace>> = _live
-    private val stats = ConcurrentHashMap<String, Int>()
+    init { scope.launch(Dispatchers.IO) { _runs.drop(1).conflate().collect { persist(); delay(1000) } } }
 
-    fun started(t: RunTrace) { _live.update { it + (t.id to t) } }
+    /** Inputs can be whole web pages or messages. The log needs a glimpse, not a second copy of each in every save. */
+    private fun RunTrace.brief() = copy(inputs = inputs.mapValues { (k, v) -> Redact.value(k, v) }, result = result?.let { Redact.text(it.take(2000)) }, message = Redact.text(message.take(2000)))
+    fun started(t: RunTrace) { _live.update { it + (t.id to t.brief()) } }
     fun step(runId: Long, s: StepTrace) { _live.update { m -> val t = m[runId] ?: return@update m; m + (runId to t.copy(steps = (t.steps + s).takeLast(300))) } }
     fun ended(t: RunTrace, keep: Boolean) {
         _live.update { it - t.id }
         if (!keep || !prefs.logRuns) return
-        _runs.update { (listOf(t.copy(steps = emptyList())) + it).take(prefs.keepRuns) }
-        scope.launch(Dispatchers.IO) {
-            runCatching { File(dir, "${t.id}.json").writeText(FlowrivoJson.encodeToString(RunTrace.serializer(), t)) }
-            persist()
-        }
+        val b = t.brief()
+        _runs.update { (listOf(b.copy(steps = emptyList())) + it).take(prefs.keepRuns.coerceAtLeast(0)) }
+        scope.launch(Dispatchers.IO) { runCatching { File(dir, "${t.id}.json").writeText(FlowrivoJson.encodeToString(RunTrace.serializer(), b)) } }
     }
     @Synchronized private fun persist() = runCatching {
         val keep = _runs.value.map { "${it.id}.json" }.toSet()
@@ -141,5 +157,5 @@ class RunLog(ctx: Context, private val prefs: Prefs, private val scope: Coroutin
         dir.listFiles()?.forEach { if (it.name != "index.json" && !it.name.startsWith("index") && it.name !in keep) it.delete() }
     }
     fun full(id: Long): RunTrace? = _live.value[id] ?: runCatching { FlowrivoJson.decodeFromString(RunTrace.serializer(), File(dir, "$id.json").readText()) }.getOrNull() ?: _runs.value.firstOrNull { it.id == id }
-    fun clear() { _runs.value = emptyList(); scope.launch(Dispatchers.IO) { persist() } }
+    fun clear() { _runs.value = emptyList() }
 }

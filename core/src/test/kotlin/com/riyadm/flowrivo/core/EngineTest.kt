@@ -212,3 +212,16 @@ class ImportTest {
     @Test fun workspaceRoundTrips() { val w = Workspace(flows = listOf(FlowDef(name = "a", trigger = TriggerNode.Group(children = listOf(TriggerNode.Leaf(type = "x", args = mapOf("k" to "v")))))), tasks = listOf(TaskDef(name = "t", steps = listOf(Step(type = "var.set", cond = Cond.Test("%a", Op.SET)))))); val s = FlowrivoJson.encodeToString(Workspace.serializer(), w); assertEquals(w, FlowrivoJson.decodeFromString(Workspace.serializer(), s)) }
     @Test fun renameLeavesLongerNamesAlone() = assertEquals("%b %abc %b(1) %b2", Refactor.rename("%a %abc %a(1) %a2", "a", "b"))
 }
+
+class ReplayTest {
+    private val f = FlowDef(id = "f", name = "F"); private val g = FlowDef(id = "g", name = "G"); private val h = FlowDef(id = "h", name = "H")
+    private fun ws(vararg x: FlowDef) = Workspace(flows = x.toList())
+
+    @Test fun undoKeepsWhatTasksChangedSince() {
+        val before = ws(f, g); val after = ws(f.copy(name = "New"), g); val now = after.copy(flows = after.flows.map { if (it.id == "g") it.copy(enabled = false) else it }, tiles = listOf(TileDef(1, active = true)))
+        val u = now.replay(after, before); assertEquals(listOf(f, g.copy(enabled = false)), u.flows); assertEquals(1, u.tiles.size); assertEquals(now, u.replay(before, after)); assertSame(before, after.replay(after, before))
+    }
+    @Test fun undoDoesntSwitchAFlowBackOn() { val now = ws(f.copy(name = "New", enabled = false)); assertEquals(listOf(f.copy(enabled = false)), now.replay(ws(f.copy(name = "New")), ws(f)).flows); assertEquals(listOf(f), ws(f.copy(enabled = false), g).replay(ws(f.copy(enabled = false)), ws(f)).flows.filter { it.id == "f" }) }
+    @Test fun undoPutsDeletedItemsBackInPlace() { val now = ws(f, h.copy(enabled = false)); assertEquals(listOf("f", "g", "h"), now.replay(ws(f, h), ws(f, g, h)).flows.map { it.id }); assertEquals(listOf("f", "h"), ws(f, g, h.copy(enabled = false)).replay(ws(f, g, h), ws(f, h)).flows.map { it.id }) }
+    @Test fun undoRestoresOrder() = assertEquals(listOf("h", "f", "g"), ws(f, g, h.copy(enabled = false)).replay(ws(f, g, h), ws(h, f, g)).flows.map { it.id })
+}
