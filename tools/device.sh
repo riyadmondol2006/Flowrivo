@@ -3,7 +3,9 @@
 # setup installs the debug build with every permission a computer can give, gets past the welcome page, turns on browser access,
 # forwards PORT to it and prints the token file for tools/device_test.py. Several checkouts can share a device: run a whole session
 # inside  flock -w 3000 ~/.cache/flowrivo-build/<serial>.lock <script>
-SELF="$(realpath "$0")"; A="adb -s $1"; cd "$(dirname "$0")/.."; R="${FLOWRIVO_CACHE:-$HOME/.cache/flowrivo-build}"; mkdir -p "$R/shots"; P=com.riyadm.Flowrivo; shift
+SELF="$(realpath "$0")"; A="adb -s $1"; cd "$(dirname "$0")/.."; R="${FLOWRIVO_CACHE:-$HOME/.cache/flowrivo-build}"; mkdir -p "$R/shots"; P=com.riyadm.Flowrivo; S=$1; shift
+# Ports get reused. Another project's emulator may sit where ours was, and must be left alone.
+case $S in emulator-*) n=$(adb -s "$S" emu avd name 2>/dev/null | head -1 | tr -d '\r'); case $n in flowrivo*|"") ;; *) echo "$S is $n, not one of ours"; exit 1;; esac;; esac
 case $1 in
  boot) for i in $(seq 70); do [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo booted && exit; sleep 2; done; echo "not booted";;
  install) $A install -r -g app/build/outputs/apk/debug/app-debug.apk 2>&1 | tail -1;;
