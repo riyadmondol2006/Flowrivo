@@ -212,7 +212,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 |---|---|---|---|
 | Projects as tabs, with an icon | The same | Same | Home |
 | Projects switched on or off, with a comment | Turn flow on or off works on a whole project. Comments are kept from an import | Same | `fl.flow` |
-| Sorting by name or age | By name, or your own order by dragging | Limited: not by age | Lists, menu |
+| Sorting by name or age | By name, by last run, or your own order by dragging | Limited: not by age | Lists, menu |
 | Several at once: copy, move, delete, switch off | Flows, tasks, screens and steps. Steps also go from one task to another | Same | Lists and task editor, `editors.py` |
 | Search in everything | The same | Same | Search everything |
 | Play, step, stop | Step through with values, stop flags, dry run, try one step | Better | Ways to test |
