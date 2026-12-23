@@ -1,5 +1,5 @@
 """Every kind of picker, nested conditions, import review, sharing, search, Health check, recipes, one action, folding: used by hand, then read back.
-Run seed.py first. Usage: hands.py <port> <token file> <serial> [mix,pick,cond,import,share,search,health,recipes,one,fold,settings]   Pictures: shots/hd-*"""
+Run seed.py first. Usage: hands.py <port> <token file> <serial> [mix,pick,sound,cond,import,share,search,health,recipes,one,fold,settings,quick]   Pictures: shots/hd-*"""
 from ui import *
 W=lambda: api('/api/workspace')
 def args(t,i=0): return [x for x in W()['tasks'] if x['id']==t][0]['steps'][i].get('args',{})
@@ -25,17 +25,19 @@ if on('pick'):
         if not find('aa-folder') and not tap('Download',1.5):
             print('     sees',texts()[:30]); l=[box(n) for n in tree().iter('node') if 'Download' in (n.get('text','')+n.get('content-desc',''))]; l and sh('input tap %d %d'%((l[0][0]+l[0][2])//2,(l[0][1]+l[0][3])//2)); time.sleep(1.5)
         tap('aa-folder',1.5); (tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)); (tap('ALLOW',1.5) or tap('Allow',1.5))
-    def sound():
-        if tap('Pixel Sounds',2): t=texts(); shot('hd-sound2'); tap(t[4] if len(t)>4 else t[-1],1.5); tap('SAVE',1.5) or tap('Save',1.5) or tap('Done',1.5) or sh('input keyevent 4')
-        else: tap(texts()[4],1); tap('OK',1.5)
     field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and (tap('Chrome',1.2,nth=0 if not find('Chrome',nth=1) else 1), tap('Done',1.5) if find('Choose apps') else None),lambda v: 'chrome' in v)
     field('ICON',None,lambda: tap('moon',1.5) or tap('star',1.5),lambda v: v in ('moon','star')); field('COLOR','Pick a colour',lambda: tap('Purple') and tap('OK',1.2),lambda v: v.upper()=='#8E24AA')
     field('TIME','Pick a time',lambda: tap('Type it') and tap('OK',1.2),lambda v: re.match(r'\d\d:\d\d',v)) if first('TIME')[0] else None
-    field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder')); field('SOUND','Choose a sound',sound,lambda v: v.startswith('content:'))
+    field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder'));
     field('CONTACT','Choose a contact',lambda: tap('Ada Tester',2),lambda v: '555' in v.replace('-','')); field('PLACE','Pick on a map',lambda: (time.sleep(2),sh('input tap 540 1300'),time.sleep(1.5),shot('hd-map'),tap('Done',1.5)),lambda v: ',' in v) if first('PLACE')[0] else None
     trig('hw','net.wifi'); tap(title('net.wifi',True),1.5); shot('hd-wifi'); u=[t for t in texts() if t.startswith('Use "')]; tap(u[0]) if u else print('note: no Wi-Fi name to offer here'); tap('Done',1); print('     wifi',targs('hw'))
     trig('hb','net.bt_connected'); tap(title('net.bt_connected',True),1.5); shot('hd-bluetooth'); tap('Back')
     trig('hm','place.near'); tap(title('place.near',True),1.5); tap('Pick on a map',3); sh('input tap 540 1200'); time.sleep(1.5); shot('hd-place'); tap('Done',1.5); tap('Done',1.5); expect('a place for a trigger',lambda: ',' in targs('hm').get('place',''),4)
+if on('sound') or which is None:
+    def sound():
+        if tap('Pixel Sounds',2): tap('Drip',1.5); shot('hd-sound2'); tap('SAVE',2) or tap('Save',2); find('SAVE') and tap('SAVE',2); print('     then',texts()[:6]); shot('hd-sound3')
+        else: tap(texts()[4],1); tap('OK',1.5)
+    field('SOUND','Choose a sound',sound,lambda v: v.startswith('content:'))
 if on('cond'):
     step('hc','var.set',{'name':'x','to':'1'}); tap(title('var.set'),1.2); tap('Condition, errors and label',1.2); sh('input swipe 500 1700 500 900 300'); time.sleep(.8); tap('Only run if',1.2); sh('input swipe 500 1700 500 700 300'); time.sleep(.8); tap('Add another check',1.2); tap('Add group',1.2); shot('hd-cond')
     l=[n for n in tree().iter('node') if n.get('class','').endswith('EditText') and 'Check this' in words(n)]; print('     checks on screen',len(l)); b=box(l[0]) if l else None
@@ -74,11 +76,11 @@ if on('fold'):
     k=lambda: [s['type'] for s in [t for t in W()['tasks'] if t['id']=='tnight'][0]['steps']]; expect('a folded If moves with everything in it',lambda: k().index('flow.for')<k().index('flow.if')<k().index('flow.endif') and sorted(k())==sorted(before) and k()[-1]=='flow.endif',4); tap('More'); tap('Unfold everything',1); expect('and unfolds',lambda: says('Notification'),3); tap('Set variable',1.2); sh('input swipe 500 1700 500 700 300'); time.sleep(.6); shot('hd-label'); tap('Pick a colour'); tap('Red'); tap('OK',1); expect('a label takes a colour',lambda: 'E53935' in json.dumps(W()['tasks']),4); tap('Done',1); shot('hd-labelled')
 if on('mix'):
     page('task/tnight',2); hold('Do Not Disturb'); page('task/tday',2); expect('another task opens without the first one\'s ticks',lambda: not says('1 selected') and says('Back to normal'),4); page('flow/fnight',1.5); page('flow/fcar',1.5); page('home',1); expect('and no name was changed',lambda: {'Wind down','Back to normal'}<={t['name'] for t in W()['tasks']} and {'Quiet nights','In the car'}<={f['name'] for f in W()['flows']},3)
-if on('settings'):
+if on('settings') or on('quick'):
     def to(k):
         for _ in range(14):
             b=find(k)
             if b and b[3]<2250: return True
             sh('input swipe 500 1700 500 900 200'); time.sleep(.6)
-    page('settings',1.5); expect('Settings has a Bluetooth scan time',lambda: to('Scan for Bluetooth every'),40); shot('hd-set1'); expect('and Google Drive',lambda: to('Client secret'),40); tap('Client id'); typ('test-client'); shot('hd-drive'); tap('Save',1.2); expect('a client id is kept',lambda: find('Forget Client id') is not None,4); tap('Forget Client id',1); expect('and can be forgotten',lambda: find('Forget Client id') is None,4)
-    page('quick',1.5); tap('First button',1.2); tap('Wind down',1.5); shot('hd-quick'); sh('cmd statusbar expand-notifications'); time.sleep(2); shot('hd-note'); sh('cmd statusbar collapse')
+    if on('settings'): page('settings',1.5); expect('Settings has a Bluetooth scan time',lambda: to('Scan for Bluetooth every'),40); shot('hd-set1'); expect('and Google Drive',lambda: to('Client secret'),40); tap('Client id'); typ('test-client'); shot('hd-drive'); tap('Save',1.2); expect('a client id is kept',lambda: find('Forget Client id') is not None,4); tap('Forget Client id',1); expect('and can be forgotten',lambda: find('Forget Client id') is None,4)
+    page('quick',1.5); tap('First button',1.2); tap('Wind down',1.5); shot('hd-quick'); expect('a button chosen in Quick access is on the notification',lambda: '"Wind down"' in sh(f"dumpsys notification --noredact | grep -A60 'pkg={P} '"),8)

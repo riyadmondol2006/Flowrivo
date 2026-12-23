@@ -33,7 +33,7 @@ try:
             print('ok  ' if not low else 'LOW ',k,'dark' if night=='yes' else 'light',n,'texts measured',flush=True); [print(f'     {x[0]}: {x[1]:.1f} "{x[2]}" {x[3]} on {x[4]}') for x in sorted(set(low),key=lambda x:x[1])[:10]]
     if on('icon'):
         def themed():
-            sh('am start -a android.intent.action.SET_WALLPAPER -p com.google.android.apps.wallpaper'); time.sleep(3)
+            sh('am start -a android.intent.action.SET_WALLPAPER -p com.google.android.apps.wallpaper'); time.sleep(3); tap('Home screen',2)
             for _ in range(6):
                 for k in ('Themed icons','Themed icon'):
                     if find(k): return tap(k,2)
