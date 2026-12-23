@@ -100,7 +100,9 @@ class Runner:
         return ('bad',' ; '.join(why),time.time()-t0) if why else ('ok',c.get('skip',''),time.time()-t0)
 def main(data,dt,serial,only):
     # Ports get reused, and another project's emulator may sit where ours was.
-    if serial.startswith('emulator-') and not subprocess.run(['adb','-s',serial,'emu','avd','name'],capture_output=True,text=True).stdout.startswith('flowrivo'): print(serial,'is not one of ours'); return 1
+    if serial.startswith('emulator-'):
+        n=subprocess.run(['adb','-s',serial,'emu','avd','name'],capture_output=True,text=True).stdout.strip()
+        if not n.startswith('flowrivo'): print(serial,f'is {n.splitlines()[0]}, not one of ours' if n else "doesn't answer. Is it running?"); return 1
     fakes.start(); s=Runner(dt,serial)
     for p in (fakes.HTTP,fakes.MQTT,fakes.TCP): subprocess.run(s.adb+['reverse',f'tcp:{p}',f'tcp:{p}'],capture_output=True)
     s.sh('logcat -b crash -c'); ids={a['id'] for a in dt.api('/api/specs').get('actions',[])}; used=set(); ran=0
