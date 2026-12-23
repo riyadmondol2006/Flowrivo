@@ -154,8 +154,8 @@
   {"n": "pick true or false", "do": [["ask.pick", {"type": "truefalse", "title": "Well?"}]], "ui": [["tap", "False"]], "is": {"input": "false"}},
   {"n": "pick task", "do": [["ask.pick", {"type": "task", "title": "Which task"}]], "tasks": {"Aardvark": [["var.set", {"name": "a", "to": "1"}]]}, "ui": [["see", "Which task"], ["type", "ardvar"], ["wait", 1], ["tap", "Aardvark"]], "is": {"input": "Aardvark"}},
   {"n": "pick place", "do": [["ask.pick", {"type": "place", "default": "51.5,-0.12"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
-  {"n": "pick file and back", "do": [["ask.pick", {"type": "file"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
-  {"n": "pick folder and back", "do": [["ask.pick", {"type": "folder"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
+  {"n": "pick file and back", "do": [["ask.pick", {"type": "file"}]], "ui": [["wait", 3], ["key", "4"], ["sh", "sleep 1; dumpsys window windows | grep -q 'mCurrentFocus.*documentsui' && input keyevent 4"]], "is": {"input": "(cleared)"}},
+  {"n": "pick folder and back", "do": [["ask.pick", {"type": "folder"}]], "ui": [["wait", 3], ["key", "4"], ["sh", "sleep 1; dumpsys window windows | grep -q 'mCurrentFocus.*documentsui' && input keyevent 4"]], "is": {"input": "(cleared)"}},
   {"n": "pick contact and back", "do": [["ask.pick", {"type": "contact"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
   {"n": "tasks popup", "do": [["var.set", {"name": "Tpop", "to": "-"}], ["ask.tasks", {"title": "What now", "text": "Choose", "t1": "popa", "t2": "popb"}], ["flow.wait", {"s": "1"}], ["var.set", {"name": "x", "to": "%Tpop"}]], "tasks": {"popa": [["var.set", {"name": "Tpop", "to": "a"}]], "popb": [["var.set", {"name": "Tpop", "to": "b"}]]}, "ui": [["tap", "popb"]], "is": {"button": "popb", "x": "b"}},
   {"n": "tasks popup empty", "do": [["ask.tasks", {"text": "x"}]], "fails": "Choose at least one task"},
@@ -191,7 +191,7 @@
   {"n": "shortcut nonsense", "do": [["app.shortcut", {"uri": "intent:#Nope;x"}]], "fails": "isn't a shortcut|No app"},
   {"n": "close in background", "do": [["app.close", {"app": "com.android.settings", "force": "false"}]]},
   {"n": "close itself", "do": [["app.close", {"app": "Flowrivo"}]], "fails": "can't close itself"},
-  {"n": "split screen", "do": [["app.launch", {"app": "com.android.settings"}], ["flow.wait", {"s": "2"}], ["app.split", {}, {"onError": {"mode": "CONTINUE"}}]], "after": ["input keyevent 3"]},
+  {"n": "split screen", "do": [["app.launch", {"app": "com.android.settings"}], ["flow.wait", {"s": "2"}], ["app.split", {}, {"onError": {"mode": "CONTINUE"}}]], "after": ["input keyevent 3", "am force-stop com.android.settings"]},
   {"n": "screen time", "do": [["app.usage", {"app": "com.android.settings", "since": "week"}]], "is": {"minutes": "~^\\d+$"}},
   {"n": "install asks", "do": [["app.install", {"file": "~/none.apk"}]], "fails": "doesn't exist"},
   {"n": "uninstall asks", "do": [["app.uninstall", {"app": "com.android.calendar", "silent": "false"}]], "sdk": [0, 28], "ui": [["wait", 2], ["key", "4"]]}
@@ -502,7 +502,7 @@
   {"n": "share nothing", "do": [["file.share", {}]], "fails": "Nothing to share"},
   {"n": "share missing", "do": [["file.share", {"file": "~/none"}]], "fails": "doesn't exist"},
   {"n": "share with missing app", "do": [["file.share", {"text": "x", "app": "Nope"}]], "fails": "isn't installed"},
-  {"n": "browse and back", "do": [["file.browse", {}]], "ui": [["wait", 8], ["key", "4"]], "fails": "Nothing was picked"}
+  {"n": "browse and back", "do": [["file.browse", {}]], "ui": [["wait", 8], ["key", "4"], ["sh", "sleep 1; dumpsys window windows | grep -q 'mCurrentFocus.*documentsui' && input keyevent 4"]], "fails": "Nothing was picked"}
 ]},
 "Images": {"parallel": true, "cases": [
   {"n": "load colours resize save", "do": [["img.load", {"image": "{H}/x.png"}], ["img.colors", {"points": "50%,50%\n0,0"}], ["img.resize", {"w": "96"}], ["img.save", {"file": "~/im/a.jpg", "quality": "80"}], ["file.info", {"file": "~/im/a.jpg"}]], "is": {"img_width": "96", "img_height": "64", "colors()": "#FFC81E1E, #FFC81E1E", "file_mime": "image/jpeg"}},
@@ -574,7 +574,7 @@
   {"n": "button recents", "do": [["ui.button", {"button": "recents"}], ["flow.wait", {"s": "1"}]], "after": ["cmd statusbar collapse", "input keyevent 3"]},
   {"n": "button back", "do": [["ui.button", {"button": "back"}], ["flow.wait", {"s": "1"}]], "after": ["cmd statusbar collapse", "input keyevent 3"]},
   {"n": "button power", "do": [["ui.button", {"button": "power"}]], "after": ["input keyevent 4", "input keyevent 3"]},
-  {"n": "button split", "do": [["app.launch", {"app": "com.android.settings", "fresh": "true"}], ["flow.wait", {"s": "2"}], ["ui.button", {"button": "split"}, {"onError": {"mode": "CONTINUE"}}], ["flow.wait", {"s": "1"}]], "after": ["input keyevent 3"], "sdk": [29, 99]},
+  {"n": "button split", "do": [["app.launch", {"app": "com.android.settings", "fresh": "true"}], ["flow.wait", {"s": "2"}], ["ui.button", {"button": "split"}, {"onError": {"mode": "CONTINUE"}}], ["flow.wait", {"s": "1"}]], "after": ["input keyevent 3", "am force-stop com.android.settings"], "sdk": [29, 99]},
   {"n": "button screenshot", "do": [["ui.button", {"button": "screenshot"}]], "sdk": [30, 99]},
   {"n": "button too new", "do": [["ui.button", {"button": "all_apps"}]], "sdk": [0, 30], "fails": "Android 12|accept that button"},
   {"n": "button lock", "do": [["ui.button", {"button": "lock"}], ["flow.wait", {"s": "2"}], ["var.set", {"name": "x", "to": "%SCREEN"}], ["disp.on", {}]], "sdk": [28, 99], "is": {"x": "off"}, "after": ["input keyevent 224", "wm dismiss-keyguard"]},
@@ -895,7 +895,7 @@
   {"n": "record stopped halfway", "do": [["media.record", {"file": "~/r3.m4a", "sec": "30"}]], "stop": 2},
   {"n": "photo", "do": [["media.photo", {"file": "~/p.jpg", "gallery": "false"}], ["file.info", {"file": "~/p.jpg"}]], "is": {"file_mime": "image/jpeg", "file_size": "~^\\d{4,}"}, "t": 40},
   {"n": "photo front", "do": [["media.photo", {"camera": "front", "gallery": "false"}, {"onError": {"mode": "CONTINUE"}}]], "t": 40},
-  {"n": "photo by hand and back", "do": [["media.photo", {"manual": "true"}]], "ui": [["wait", 4], ["key", "4"]], "fails": "No photo was taken"},
+  {"n": "photo by hand and back", "do": [["media.photo", {"manual": "true"}]], "ui": [["wait", 4], ["key", "4"], ["sh", "sleep 1; dumpsys window windows | grep -q 'mCurrentFocus.*camera' && input keyevent 4"]], "fails": "No photo was taken"},
   {"n": "scan with camera and back", "do": [["media.scan_code", {}]], "ui": [["see", "Point the camera*"], ["key", "4"]], "fails": "Nothing was scanned"},
   {"n": "camera photo", "do": [["media.camera", {"mode": "photo"}]], "after": ["input keyevent 3"]},
   {"n": "camera video", "do": [["media.camera", {"mode": "video"}]], "after": ["input keyevent 3"]},

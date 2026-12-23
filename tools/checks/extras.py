@@ -31,7 +31,9 @@ if on('countdown'):
     run('go',[['wid.timer',{'name':'Tea','m':'2'}]]); time.sleep(1); a=secs(); time.sleep(5); b=secs(); ok('it counts down',a and b and 3<=a-b<=20 and a<=120,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-{S}','30%'])
     run('hold',[['wid.timer',{'name':'Tea','do':'pause'}]]); time.sleep(1); a=secs(); time.sleep(3); ok('and stops while paused',a and a==secs(),(a,secs())); run('hide',[['scr.hide',{'screen':'Clock'}]]); sh('input keyevent 3'); time.sleep(1)
     r=run('wu',[['wid.update',{'widget':'ClockW','add':'true'}]]); time.sleep(3); [tap(t,1) for t in ('Add automatically','ADD AUTOMATICALLY','Add to home screen','Add to Home screen','Add') if t in texts()]; time.sleep(4); sh('input keyevent 3'); time.sleep(2)
-    if secs() is None: sh('input swipe 900 1000 100 1000 200'); time.sleep(1)
+    # It may already hang on a page of the home screen from an earlier round.
+    for way in ('900 1000 100','900 1000 100','100 1000 900','100 1000 900','100 1000 900'):
+        if secs() is None: sh(f'input swipe {way} 1000 200'); time.sleep(1.2)
     ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=secs(); time.sleep(6); b=secs(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
     run('end',[['wid.timer',{'name':'Tea','s':'4','m':'0'}]]); expect('its own text is back at the end',lambda:'Nothing on' in texts(),20)
 if on('text'):

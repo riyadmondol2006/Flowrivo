@@ -108,6 +108,8 @@ object Places {
     suspend fun fix(ctx: Context, provider: String? = null, precise: Boolean = true): Location? {
         need(ctx)
         val p = provider?.takeIf { lm(ctx).isProviderEnabled(it) } ?: provider(ctx, precise)
+        // Before Android 11 a request only hears about the next move, so a place from a moment ago, or a made-up one, has to be looked up.
+        if (Build.VERSION.SDK_INT < 30) lm(ctx).getLastKnownLocation(p)?.takeIf { android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000 }?.let { return it }
         return suspendCancellableCoroutine { c ->
             // Only one cancellation handler is allowed, so each branch registers its own.
             if (Build.VERSION.SDK_INT >= 30) { val stop = CancellationSignal(); c.invokeOnCancellation { stop.cancel() }; lm(ctx).getCurrentLocation(p, stop, ctx.mainExecutor) { if (c.isActive) c.resume(it) } }

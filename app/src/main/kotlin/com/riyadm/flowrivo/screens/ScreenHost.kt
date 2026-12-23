@@ -114,7 +114,7 @@ class ScreenHost(private val ctx: Context, private val hub: Hub) {
         l.act(d.root, "open"); return l.result
         } finally { gate.unlock() }
     }
-    fun view(c: Context, d: ScreenDef): View { val l = LiveScreen(hub, d, emptyMap()); val o = WindowOwner(); return FrameLayout(c).apply { o.attach(this); addView(ComposeView(c).apply { o.attach(this); setContent { FlowrivoTheme(hub.prefs, forceDark = true) { ScreenBody(l) } } }); addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) {} override fun onViewDetachedFromWindow(v: View) = o.end() }) } }
+    fun view(c: Context, d: ScreenDef): View { val l = LiveScreen(hub, d, emptyMap()); val o = WindowOwner(); return FrameLayout(c).apply { o.attach(this); addView(ComposeView(c).apply { o.attach(this); setContent { FlowrivoTheme(hub.prefs, forceDark = true) { Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } } } }); addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) {} override fun onViewDetachedFromWindow(v: View) = o.end() }) } }
 
     private fun overlay(l: LiveScreen, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean) = Panel(ctx, hub, l, block, drag).show(x, y, w, h)
 }

@@ -64,6 +64,7 @@ object AudioActions {
         try { am.setStreamVolume(stream, v, f) } catch (e: SecurityException) { fail("Android blocks this while Do Not Disturb is on", Need.DND_ACCESS) }
         delay(60); val got = am.getStreamVolume(stream)
         // Android 17 ignores volume changes from apps in the background without telling them.
+        if (got != v && stream == AudioManager.STREAM_ACCESSIBILITY && Access.service == null) fail("Android lets only accessibility services change this volume. Turn on Flowrivo's", Need.ACCESSIBILITY)
         if (got != v && !am.isVolumeFixed) fail("Android kept the volume at $got instead of $v")
         log("$v of $max")
     }
