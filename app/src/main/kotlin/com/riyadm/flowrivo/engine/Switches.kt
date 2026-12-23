@@ -38,7 +38,8 @@ object Switches {
     private val BLUETOOTH = Switch("bt", "Bluetooth", { when (bt()?.state) { BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_TURNING_ON -> 1; BluetoothAdapter.STATE_OFF, BluetoothAdapter.STATE_TURNING_OFF -> 0; else -> null } }, { "svc bluetooth ${word(it)}" }) { v -> @Suppress("DEPRECATION", "MissingPermission") (Build.VERSION.SDK_INT < 33 && bt()?.let { if (v == 1) it.enable() else it.disable() } == true) }
     /** While it's on, this also holds which radios were switched on again by hand, because turning it on cuts them all. */
     private val AIRPLANE = Switch("air", "airplane mode", { if (Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 0) 0 else 1 + 2 * (WIFI.read(this) ?: 0) + 4 * (BLUETOOTH.read(this) ?: 0) }, { v ->
-        if (Build.VERSION.SDK_INT >= 30) "cmd connectivity airplane-mode ${word(v and 1)}" else "settings put global airplane_mode_on ${v and 1}; am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${v and 1 == 1}"
+        // Android 8 to 10 let only root announce it. Refused, the setting goes back, or it would say one thing and the radios do another.
+        if (Build.VERSION.SDK_INT >= 30) "cmd connectivity airplane-mode ${word(v and 1)}" else "settings put global airplane_mode_on ${v and 1}; am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${v and 1 == 1} || { settings put global airplane_mode_on ${1 - (v and 1)}; false; }"
     }, { a, b -> a and 1 == b and 1 })
     /** Following a schedule comes in two kinds since Android 13. Without knowing which, it's left alone. */
     private val DARK = Switch("dark", "the dark theme", { when (val m = night().nightMode) { 0, 1, 2 -> m; 3 -> if (Build.VERSION.SDK_INT < 33) 3 else 3 + Settings.Secure.getInt(contentResolver, "ui_night_mode_custom_type"); else -> null } }, { v ->
