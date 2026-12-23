@@ -1,5 +1,5 @@
 """Measures the contrast of every piece of text on real pages, with the app's own colours and with four wallpaper colours, in light and dark. Android 12 and later. Needs Pillow.
-Run seed.py first. Usage: colours.py <port> <token file> <serial> [own,red,green,blue,grey]   Pictures: shots/cl-*"""
+Run seed.py first. Usage: colours.py <port> <token file> <serial> [own,red,green,blue,grey,icon]   Pictures: shots/cl-*"""
 from ui import *
 import io
 from PIL import Image
@@ -31,5 +31,14 @@ try:
             sh('cmd uimode night '+night); time.sleep(3); n=0; low=[]
             for p in PAGES: page(p,1.3); im=picture(); m=measure(im,tree()); n+=len(m); low+=[(p,)+x for x in m if x[0]<LOW]; im.resize((im.width*3//10,im.height*3//10)).save(f"{SHOTS}/cl-{k}-{'dark' if night=='yes' else 'light'}-{p.replace('/','-')}.jpg",quality=82)
             print('ok  ' if not low else 'LOW ',k,'dark' if night=='yes' else 'light',n,'texts measured',flush=True); [print(f'     {x[0]}: {x[1]:.1f} "{x[2]}" {x[3]} on {x[4]}') for x in sorted(set(low),key=lambda x:x[1])[:10]]
-    sh('input keyevent 3'); time.sleep(1.5); shot('cl-icon')
+    if on('icon'):
+        def themed():
+            sh('am start -a android.intent.action.SET_WALLPAPER -p com.google.android.apps.wallpaper'); time.sleep(3)
+            for _ in range(6):
+                for k in ('Themed icons','Themed icon'):
+                    if find(k): return tap(k,2)
+                sh('input swipe 540 1900 540 900 250'); time.sleep(.8)
+            shot('cl-nothemed'); return False
+        done=themed(); shot('cl-themed-setting'); sh('input keyevent 3'); time.sleep(2.5); shot('cl-icon-light','50%'); sh('cmd uimode night yes'); time.sleep(3); shot('cl-icon-dark','50%'); sh('cmd uimode night no'); print('ok   themed icon pictures taken' if done else 'note: this launcher has no switch for themed icons where I looked')
+        if done: themed(); sh('input keyevent 3')
 finally: dyn(False); sh('cmd uimode night no'); sh(f"settings put secure {KEY} '{was}'" if was and was!='null' else f'settings delete secure {KEY}')
