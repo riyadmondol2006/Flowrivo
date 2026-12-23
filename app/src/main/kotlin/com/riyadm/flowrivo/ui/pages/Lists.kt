@@ -33,7 +33,7 @@ fun sentence(hub: Hub, f: FlowDef): String = if (f.trigger.leaves().isEmpty()) "
     val w by hub.store.flow.collectAsState(); val p = w.projects.firstOrNull { it.id == id } ?: return close(); var n by kept { p.name }; val l = w.projects.sortedBy { it.order }; val at = l.indexOfFirst { it.id == id }
     fun put(label: String, f: (Project) -> Project) = hub.store.edit(label) { x -> x.copy(projects = x.projects.map { if (it.id == id) f(it) else it }) }
     val save = { if (n.isNotBlank() && n.trim() != p.name) put("Rename project") { it.copy(name = n.trim()) }; close() }
-    AlertDialog(save, title = { Text("Edit project") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+    AlertDialog(save, title = { Text("Edit project") }, text = { Calm(); Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(n, { n = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) { listOf("home", "work", "car", "bed", "phone", "music", "light", "health", "flight", "gym", "star", "folder").forEach { k -> FilledTonalIconToggleButton(p.icon == k, { put("Project icon") { it.copy(icon = k) } }, Modifier.minimumInteractiveComponentSize()) { Icon(IconArt.vector(k), "Use the $k icon") } } }
         OutlinedTextField(p.note, { v -> put("Project note") { it.copy(note = v) } }, Modifier.fillMaxWidth(), label = { Text("Note") }, maxLines = 4)

@@ -38,7 +38,7 @@ if on('talk'):
     q=[json.loads(l[l.index('} {')+2:]) if l.count('} {') and len(l)<3000 else l for l in log if 'chat/completions' in l]; ok('three requests, each with what was said before',len(q)==3,len(q)); ok('nothing was saved so far',count()==was,(was,count()))
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); ok('turning the phone keeps the conversation',there('torch') or tap('Go back to this one',2),texts()); sh('settings put system user_rotation 0'); time.sleep(3)
     say('nonsense'); time.sleep(3); shot('talk-no'); expect('an answer that makes no sense is refused',lambda:there("couldn't be read"),15); sh('input swipe 500 1100 500 500 300'); time.sleep(1); ok('and the draft stays',tap('Add it, switched off'),texts()); time.sleep(2)
-    w=api('/api/workspace'); f=next((f for f in w['flows'] if f['name']=='Draft from a test'),{}); t=next((t for t in w['tasks'] if t['id']==f.get('enterTaskId')),{}); types=[x['type'] for x in f.get('trigger',{}).get('children',[])]
+    w=api('/api/workspace'); f=next((f for f in w['flows'] if f['name']=='Draft from a test' and any(t['id']==f.get('enterTaskId') for t in w['tasks'])),{}); t=next((t for t in w['tasks'] if t['id']==f.get('enterTaskId')),{}); types=[x['type'] for x in f.get('trigger',{}).get('children',[])]
     ok('it is kept with every change, switched off',types==['power.level','time.day'] and [s['type'] for s in t.get('steps',[])]==['alert.flash','alert.torch'] and f.get('enabled') is False,(types,t,f.get('enabled'))); shot('talk-4')
     for x in w['tasks']:
         if x['name']=='Draft from a test': api('/api/task/'+x['id'],'DELETE')
