@@ -40,8 +40,12 @@ if on('clock'):
 if on('crash'):
     # Android's "keeps stopping" window would hold the crashed process until someone taps it.
     sh('settings put global hide_error_dialogs 1'); import atexit; atexit.register(lambda:sh('settings delete global hide_error_dialogs'))
+    def close():
+        # Android 8.1 shows that window all the same, and the process only ends once it's gone.
+        p=(at('Close app') or at('Open app again')) if sdk<29 else None
+        if p: sh(f'input tap {p[0]} {p[1]}'); time.sleep(2)
     for i in range(3):
-        a=pid(); sh(f'am crash {P}'); time.sleep(4); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
+        a=pid(); sh(f'am crash {P}'); time.sleep(4); close(); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
     expect('three crashes in a row stop every flow',lambda:api('/api/status')['flows']=={},15); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires in safe mode',counts()['Vev'],base['Vev'])
     sh(f'am start -n {P}/{C}.ui.MainActivity --es page health'); time.sleep(3); t=[a.get('text') for a in nodes() if a.get('text')]; p=next((at(x) for x in t if x.lower() in ('resume flows','turn flows back on','leave safe mode','resume','start again','turn back on') ),None); print('     health page:',t[:14]) if not p else sh(f'input tap {p[0]} {p[1]}'); engine(); base['Vst']=counts()['Vst']; alive('out of safe mode')

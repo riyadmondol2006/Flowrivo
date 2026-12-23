@@ -73,7 +73,11 @@ object NetActions {
         val known = runCatching { w.configuredNetworks }.getOrNull().orEmpty().firstOrNull { it.SSID == quoted }?.networkId
         val id = if (sec != "open" && password.isEmpty()) known ?: fail("Android needs the network's password for this") else w.addNetwork(android.net.wifi.WifiConfiguration().apply { SSID = quoted; if (sec == "open") allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE) else preSharedKey = "\"$password\"" }).takeIf { it >= 0 } ?: known ?: fail("Android didn't accept that network. WPA2 passwords have 8 to 63 characters")
         if (!w.enableNetwork(id, true)) fail("Android wouldn't switch to that network"); w.reconnect()
-        if (withTimeoutOrNull(25_000) { while (!now()) delay(300) } == null) fail("Couldn't connect to $name. Check the password, and that it's in reach")
+        val joined = withTimeoutOrNull(25_000) { while (!now()) delay(300); true } == true
+        // Switching to one network shuts out all the others until each is let back in, and a network that failed isn't worth keeping.
+        if (!joined && known == null) w.removeNetwork(id)
+        runCatching { w.configuredNetworks }.getOrNull().orEmpty().forEach { if (it.networkId != id) w.enableNetwork(it.networkId, false) }; if (!joined) w.reconnect()
+        if (!joined) fail("Couldn't connect to $name. Check the password, and that it's in reach")
     }
     private fun StepScope.needBt() { if (has(31)) perm(Need.BLUETOOTH, "Flowrivo isn't allowed to use nearby devices", Manifest.permission.BLUETOOTH_CONNECT) }
     @SuppressLint("MissingPermission") private fun StepScope.device(ref: String): BluetoothDevice = bt().bondedDevices.firstOrNull { it.address.equals(ref, true) || it.name.equals(ref, true) || has(30) && it.alias.equals(ref, true) } ?: if (BluetoothAdapter.checkBluetoothAddress(ref.uppercase())) bt().getRemoteDevice(ref.uppercase()) else fail("No paired device called \"$ref\"")
