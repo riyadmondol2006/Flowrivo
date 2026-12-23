@@ -62,7 +62,8 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
     val dark = forceDark || when (remember(v) { prefs.theme }) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val base = if (remember(v) { prefs.dynamicColor } && Build.VERSION.SDK_INT >= 31) (if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)).calm(if (dark) Dark else Light, dark) else if (dark) Dark else Light
     val s = if (dark && remember(v) { prefs.amoled }) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0A0F0D), surfaceContainer = Color(0xFF101614)) else base
-    val f = FlowColors(s.tertiary, s.tertiaryContainer, s.primary, s.primaryContainer, if (dark) Color(0xFFBCC4FF) else Color(0xFF4B57A9), if (dark) Color(0xFF2B3470) else Color(0xFFDFE1FF), if (dark) Color(0xFFDFE1FF) else Color(0xFF141A4D), s.primary, s.error)
+    val own = if (dark) Dark else Light // When, Do and After look the same whatever the wallpaper, or a blue one would make Do look like After.
+    val f = FlowColors(s.tertiary, s.tertiaryContainer, own.primary, own.primaryContainer, if (dark) Color(0xFFBCC4FF) else Color(0xFF4B57A9), if (dark) Color(0xFF2B3470) else Color(0xFFDFE1FF), if (dark) Color(0xFFDFE1FF) else Color(0xFF141A4D), own.primary, s.error)
     // Focus has to be easy to see from across a room on a TV, so it's stronger than the default.
     val ripple = RippleConfiguration(rippleAlpha = androidx.compose.material.ripple.RippleAlpha(.16f, .24f, .08f, .1f))
     if (!forceDark) Dress(dark, s.background)
