@@ -63,7 +63,14 @@ class Web(http.server.BaseHTTPRequestHandler):
     def answer(s,j,pic):
         m=[x for x in j['messages']]; last=m[-1]['content']; text=last if isinstance(last,str) else ' '.join(c.get('text','') for c in last); sys_=j.get('system') or ' '.join(x['content'] for x in m if x['role']=='system')
         if 'one of the options' in sys_: return 'Spam.' if 'odd' not in text else 'banana'
-        if 'automations for an Android app' in sys_: return '```json\n'+json.dumps({'name':'Draft from a test','summary':'Says hi','triggers':[{'type':'power.level','args':{'to':'20'}},{'type':'made.up'}],'steps':[{'type':'alert.flash','args':{'text':'hi'},'if':'%BATT < 101'},{'type':'no.such'}]})+'\n```' if 'nonsense' not in text else 'I would rather not.'
+        if 'automations for an Android app' in sys_:
+            if 'nonsense' in text: return 'I would rather not.'
+            said=[x['content'] for x in m if x['role']=='user']; d={'name':'Draft from a test','summary':'Says hi','triggers':[{'type':'power.level','args':{'to':'20'}},{'type':'made.up'}],'steps':[{'type':'alert.flash','args':{'text':'hi'},'if':'%BATT < 101'},{'type':'no.such'}]}
+            # Every wish so far leaves its mark, so one that got lost on the way shows.
+            if any('weekdays' in s for s in said): d['triggers']=[d['triggers'][0],{'type':'time.day','args':{'days':[1,2,3,4,5]}}]
+            if any('torch' in s for s in said): d['steps'][1]={'type':'alert.torch','args':{'set':'Off'}}
+            if len(said)>1: d['changed']='Changed as you said: '+said[-1]
+            return '```json\n'+json.dumps(d)+'\n```'
         return f"model={j['model']} turns={len([x for x in m if x['role']!='system'])} system={sys_[:40]} picture={pic} said={text[:60]}"
     def openai(s,t):
         j=json.loads(t); m=j['model']

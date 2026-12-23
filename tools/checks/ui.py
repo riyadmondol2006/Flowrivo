@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x1280',320,1.0),'big':('1080x2400',420,2.0),'land':('2400x1080',420,1.0),'fold':('1768x2208',420,1.0),'tablet':('1600x2560',320,1.0),'wide':('2560x1600',320,1.0),
  'rtl':('1080x2400',420,1.0,f'cmd locale set-app-locales {P} --locales ar'),'bold':('1080x2400',420,1.3,'settings put secure font_weight_adjustment 300'),'buttons':('1080x2400',420,1.0,'cmd overlay enable com.android.internal.systemui.navbar.threebutton'),'dark':('1080x2400',420,1.0,'cmd uimode night yes'),
  'half':('1080x1160',420,1.0),'third':('1080x780',420,1.0)}
-PAGES=['home','tasks','screens','activity','more','variables','health','settings','recipes','backups','tiles','draft','import','search','stats','remote','about','recipe/night','export/home']
+PAGES=['home','tasks','screens','activity','more','variables','health','settings','recipes','backups','tiles','draft','import','search','stats','remote','about','reference','reference/a-alert.notify','reference/t-net.wifi','reference/e-list','recipe/night','export/home']
 def shot(n,scale='30%'): os.makedirs(SHOTS,exist_ok=True); subprocess.run(f"adb -s {S} exec-out screencap -p | magick - -resize {scale} -quality 80 {SHOTS}/{n}.jpg",shell=True)
 def size(k): px,d,f,*x=SIZES[k]; reset(); [sh(c) for c in x]; sh(f'wm size {px}; wm density {d}; settings put system font_scale {f}'); time.sleep(2.5); return d/160
 def reset(): sh('wm size reset; wm density reset; settings put system font_scale 1.0; settings put secure font_weight_adjustment 0; cmd uimode night no; cmd overlay disable com.android.internal.systemui.navbar.threebutton'); sh(f'cmd locale set-app-locales {P} --locales ""')

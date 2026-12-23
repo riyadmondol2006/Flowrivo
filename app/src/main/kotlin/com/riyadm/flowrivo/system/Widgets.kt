@@ -70,6 +70,8 @@ class FlowWidget : GlanceAppWidget() {
             "progress" -> { val v = p("value").toFloatOrNull(); val mx = p("max").toFloatOrNull() ?: 100f; if (v == null) LinearProgressIndicator(m.fillMaxWidth()) else LinearProgressIndicator((v / mx).coerceIn(0f, 1f), m.fillMaxWidth()) }
             "switch", "checkbox" -> { val on = truthy(x.expand("%" + cleanName(n.props["var"].orEmpty()))); Row(m.clickable(tap(n, d, "change", "${!on}")), verticalAlignment = Alignment.CenterVertically) { Image(ImageProvider(IconArt.glyph(if (on) "check" else "close", 72, -1)), if (on) "On" else "Off", GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(if (on) GlanceTheme.colors.primary else GlanceTheme.colors.outline)); Spacer(GlanceModifier.width(8.dp)); Text(p("text"), style = st) } }
             "list" -> LazyColumn(m) { items(Items.parse(n.props["items"].orEmpty(), MemoryVarStore(), x)) { t -> Text(t, GlanceModifier.fillMaxWidth().padding(8.dp).clickable(tap(n, d, "item", t)), style = st, maxLines = 1) } }
+            // There is no room for a menu on a home screen.
+            "menu" -> {}
             else -> Text(p("text"), m, st)
         }
     }

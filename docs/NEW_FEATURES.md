@@ -22,6 +22,9 @@ Chosen from public feature requests, reviews and competing apps, researched in D
 | **Put settings back afterwards** | Nobody should have to write the exit task by hand | |
 | **Safe mode** after repeated crashes | A bad flow can't lock you out | |
 | **MQTT, Home Assistant, BLE and iBeacon** built in | Smart homes without plugins | Several requests, 10 to 19 votes |
-| **Your own AI provider and key**, with a draft you review first | Choice of provider | [18 votes](https://tasker.helprace.com/i2004-add-option-use-openai-api-key) |
+| **Your own AI provider and key**, with a draft you review first and change by talking | Choice of provider | [18 votes](https://tasker.helprace.com/i2004-add-option-use-openai-api-key) |
 | **Fingerprint swipe trigger, and app lock** | Two separate requests | 71 and 33 votes |
+| **A reference inside the app**, made from the same lists the app works with, one tap away in every form | A manual that's out of date is worse than none | |
+| **Script functions for a computer's editor**: one file that completes and checks every function and action | Typing long scripts on a phone is no fun | |
+| **Your own rows in a list**, laid out from ordinary elements | A list of plain words isn't enough for a good screen | |
 | Sunrise and sunset, before my alarm, new photo, data used, phone picked up, internet really works | Small triggers people build by hand | |
