@@ -27,7 +27,7 @@ private class Saver<T : Any>(private val gap: Long, private val now: () -> T, pr
 private fun setAside(f: File): File? = File(f.parentFile, "${f.nameWithoutExtension}-unreadable-${System.currentTimeMillis()}.${f.extension}").takeIf { k -> runCatching { f.copyTo(k) }.isSuccess || f.renameTo(k) }
 
 /** The user's flows, tasks and screens: one readable JSON file, with undo and per-item history. */
-class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
+class WorkspaceStore(private val ctx: Context, private val scope: CoroutineScope) {
     // Above _ws, because reading the workspace is what sets it.
     var loadProblem: String? = null; private set
     private var stuck = false
@@ -44,16 +44,31 @@ class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
     val undoLabel = MutableStateFlow<String?>(null)
     val redoLabel = MutableStateFlow<String?>(null)
 
-    private val saver = Saver(250, { _ws.value }) { check(!stuck) { "The unreadable workspace is still in place" }; file.writeText(FlowrivoJson.encodeToString(Workspace.serializer(), it)) }
-    init { saver.start(scope, _ws) }
+    private val saver = Saver(250, { _ws.value }) { check(!stuck) { "The saved workspace must stay as it is" }; file.writeText(FlowrivoJson.encodeToString(Workspace.serializer(), it)) }
+    init { saver.start(scope, _ws); scope.launch(Dispatchers.IO) { delay(30_000); runCatching { tidyHistory(System.currentTimeMillis()) } } }
+
+    /** Old versions add up in a big project. Deleted items keep theirs for a month, everything else for three. */
+    internal fun tidyHistory(at: Long) {
+        val here = now.let { w -> (w.tasks.map { it.id } + w.flows.map { it.id } + w.screens.map { it.id }).mapTo(HashSet()) { dir(it).name } }; val day = 86_400_000L
+        historyDir.listFiles().orEmpty().forEach { d ->
+            val keep = if (d.name in here) 90 else 30; val l = d.listFiles().orEmpty().sortedByDescending { it.name }
+            // The newest one of something that still exists stays, however old it is.
+            l.drop(if (d.name in here) 1 else 0).filter { at - (it.name.substringBefore('.').toLongOrNull() ?: 0) > keep * day }.forEach { it.delete() }
+            if (d.list().isNullOrEmpty()) d.delete()
+        }
+    }
 
     private fun load(): Workspace {
         if (!file.baseFile.exists()) return Workspace()
-        return try { FlowrivoJson.decodeFromString(Workspace.serializer(), String(file.readFully())) } catch (e: Exception) {
+        return try { Formats.workspace(String(file.readFully())) } catch (e: NewerFormat) {
+            // Left exactly as it is, so updating the app brings everything back.
+            stuck = true; loadProblem = "Your flows were saved by a newer version of Flowrivo. Update the app to get them back. Until then, nothing you change here is saved."
+            Workspace()
+        } catch (e: Exception) {
             // Never overwrite something we failed to read.
             val keep = setAside(file.baseFile)
             stuck = keep == null
-            loadProblem = "Your flows couldn't be read" + (if (keep != null) " and were set aside as ${keep.name}. " else ", and there's no room to set them aside, so nothing new is saved. Free some space and restart Flowrivo. ") + e.message.orEmpty().take(120)
+            loadProblem = "Your flows couldn't be read" + (if (keep != null) " and were set aside as ${keep.name}. " else ", and there's no room to set them aside, so nothing new is saved. Free some space and restart Flowrivo. ") + (if (File(ctx.filesDir, "backups").list().isNullOrEmpty()) "" else "Your latest backup is in More, Backups. ") + e.message.orEmpty().take(120)
             Log.e("Flowrivo", "workspace load", e)
             Workspace()
         }
@@ -102,6 +117,7 @@ class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
         val p = f.name.split('.'); Version(p[0].toLongOrNull() ?: return@mapNotNull null, p.getOrElse(1) { "" }, f.name, f.path)
     }
     fun readTask(v: Version) = runCatching { FlowrivoJson.decodeFromString(TaskDef.serializer(), File(v.file).readText()) }.getOrNull()
+    fun readScreen(v: Version) = runCatching { FlowrivoJson.decodeFromString(ScreenDef.serializer(), File(v.file).readText()) }.getOrNull()
     fun readFlow(v: Version) = runCatching { FlowrivoJson.decodeFromString(FlowDef.serializer(), File(v.file).readText()) }.getOrNull()
 }
 
@@ -110,7 +126,8 @@ class GlobalsStore(ctx: Context, scope: CoroutineScope) : VarStore {
     data class Change(val name: String, val value: String?, val old: String?)
     private val file = AtomicFile(File(ctx.filesDir, "variables.json"))
     private val ser = MapSerializer(String.serializer(), String.serializer())
-    private val mem = MemoryVarStore(if (!file.baseFile.exists()) emptyMap() else runCatching { FlowrivoJson.decodeFromString(ser, String(file.readFully())) }.getOrElse { setAside(file.baseFile); Log.e("Flowrivo", "variables load", it); emptyMap() })
+    var loadProblem: String? = null; private set
+    private val mem = MemoryVarStore(if (!file.baseFile.exists()) emptyMap() else runCatching { FlowrivoJson.decodeFromString(ser, String(file.readFully())) }.getOrElse { val k = setAside(file.baseFile); loadProblem = "Your variables couldn't be read" + (if (k != null) " and were set aside as ${k.name}" else "") + ". Backups in More have earlier values."; Log.e("Flowrivo", "variables load", it); emptyMap() })
     private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 256, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val changes: SharedFlow<Change> = _changes
     val version = MutableStateFlow(0)
@@ -141,14 +158,15 @@ class RunLog(ctx: Context, private val prefs: Prefs, private val scope: Coroutin
     init { scope.launch(Dispatchers.IO) { _runs.drop(1).conflate().collect { persist(); delay(1000) } } }
 
     /** Inputs can be whole web pages or messages. The log needs a glimpse, not a second copy of each in every save. */
-    private fun RunTrace.brief() = copy(inputs = inputs.mapValues { (k, v) -> Redact.value(k, v) }, result = result?.let { Redact.text(it.take(2000)) }, message = Redact.text(message.take(2000)))
+    private fun RunTrace.brief(input: Int = 400) = copy(inputs = inputs.mapValues { (k, v) -> if (input > 400 && v.length > 400 && !Redact.isSecret(k)) Redact.text(v.take(input)) else Redact.value(k, v) }, result = result?.let { Redact.text(it.take(2000)) }, message = Redact.text(message.take(2000)))
     fun started(t: RunTrace) { _live.update { it + (t.id to t.brief()) } }
     fun step(runId: Long, s: StepTrace) { _live.update { m -> val t = m[runId] ?: return@update m; m + (runId to t.copy(steps = (t.steps + s).takeLast(300))) } }
     fun ended(t: RunTrace, keep: Boolean) {
         _live.update { it - t.id }
         if (!keep || !prefs.logRuns) return
-        val b = t.brief()
-        _runs.update { (listOf(b.copy(steps = emptyList())) + it).take(prefs.keepRuns.coerceAtLeast(0)) }
+        // The run's own file keeps far more of what it started with, so that Replay really replays it.
+        val b = t.brief(20_000)
+        _runs.update { (listOf(t.brief().copy(steps = emptyList())) + it).take(prefs.keepRuns.coerceAtLeast(0)) }
         scope.launch(Dispatchers.IO) { runCatching { File(dir, "${t.id}.json").writeText(FlowrivoJson.encodeToString(RunTrace.serializer(), b)) } }
     }
     @Synchronized private fun persist() = runCatching {
