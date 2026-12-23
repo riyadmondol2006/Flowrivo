@@ -104,7 +104,8 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
         val limit = if (timeoutMs <= 0) 0 else timeoutMs.coerceAtMost(3_600_000).toInt()
         try {
             coroutineScope {
-                val d = Dadb.create(host, port, keys(), if (limit == 0) 10_000 else minOf(limit, 10_000), if (limit == 0) 0 else limit + 3_000)
+                // "localhost" can also mean the IPv6 address, where an older phone may not be listening.
+                val d = Dadb.create(if (host.equals("localhost", true)) "127.0.0.1" else host, port, keys(), if (limit == 0) 10_000 else minOf(limit, 10_000), if (limit == 0) 0 else limit + 3_000)
                 // Reading from the connection ignores interruption, so being stopped or out of time closes it instead.
                 var late = false
                 val closer = launch(start = CoroutineStart.UNDISPATCHED) { try { if (limit > 0) { delay(limit.toLong()); late = true } else awaitCancellation() } finally { runCatching { d.close() } } }
