@@ -65,8 +65,10 @@ class MonitorService : Service() {
 
         private fun boots(hub: Hub) = hub.app.getSharedPreferences("engine", Context.MODE_PRIVATE)
         private fun bootCount(c: Context) = Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        /** Since Android 15 an app hears "the phone has started" again whenever it's opened after a forced stop, so ask the phone how often it really did. */
+        fun reallyStarted(hub: Hub): Boolean { val n = bootCount(hub.app); val new = n == 0 || boots(hub).getInt("told", -1) != n; boots(hub).edit().putInt("told", n).apply(); return new }
         /** Starts again after the process was killed. After a restart of the phone that takes "Start on boot", or someone opening the app first. */
-        fun resume(hub: Hub) { if (hub.prefs.engineOn && (hub.prefs.startOnBoot || boots(hub).getInt("boot", -1) == bootCount(hub.app))) start(hub.app) }
+        fun resume(hub: Hub) { if (!boots(hub).contains("told")) boots(hub).edit().putInt("told", bootCount(hub.app)).apply(); if (hub.prefs.engineOn && (hub.prefs.startOnBoot || boots(hub).getInt("boot", -1) == bootCount(hub.app))) start(hub.app) }
     }
 }
 
@@ -74,7 +76,7 @@ class MonitorService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val hub = Hub.orNull ?: return
-        if (i.action == Intent.ACTION_BOOT_COMPLETED && (hub.prefs.startOnBoot || hub.engine.running.value)) { hub.signals.booted.tryEmit(System.currentTimeMillis()); hub.scope.launch { hub.engine.running.first { it }; delay(15_000); hub.signals.booted.resetReplayCache() } }
+        if (i.action == Intent.ACTION_BOOT_COMPLETED && MonitorService.reallyStarted(hub) && (hub.prefs.startOnBoot || hub.engine.running.value)) { hub.signals.booted.tryEmit(System.currentTimeMillis()); hub.scope.launch { hub.engine.running.first { it }; delay(15_000); hub.signals.booted.resetReplayCache() } }
         MonitorService.resume(hub)
     }
 }
