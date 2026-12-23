@@ -16,7 +16,8 @@ case $1 in
   # A busy computer makes everything on the emulator look stuck. SLOW=1 (above, since it stops the app) lifts Android's time limits for Flowrivo, until "am clear-debug-app". Without it, slowness shows up as it would for a person.
   $A shell settings delete global hide_error_dialogs >/dev/null; "$SELF" ${A##* } tap Wait | grep tapped
   # The welcome page and the browser switch are settings, written before the first start. Tapping through them fails on a slow day.
-  T=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'); printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"onboarded\" value=\"true\" /><boolean name=\"webUi\" value=\"true\" /><string name=\"webUiToken\">$T</string></map>" | $A shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/settings.xml'"
+  # Android may have started us already for the notification access above, and that process would save its own settings over these.
+  T=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'); printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"onboarded\" value=\"true\" /><boolean name=\"webUi\" value=\"true\" /><string name=\"webUiToken\">$T</string></map>" | $A shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/settings.xml; for p in \$(pidof $P); do kill -9 \$p; done'"
   echo $T > $R/token-${A##* }; $A forward tcp:${2:-18765} tcp:8765 >/dev/null; "$SELF" ${A##* } start
   for i in $(seq 60); do curl -s -m 5 -H "Authorization: Bearer $T" localhost:${2:-18765}/api/status | grep -q '"engine":true' && echo "ready: port ${2:-18765}, token $R/token-${A##* }" && exit; sleep 2; done; echo "setup failed"; exit 1;;
  start) $A shell am start -W -n $P/com.riyadm.flowrivo.ui.MainActivity ${2:+--es page $2} 2>&1 | grep -E 'Status|TotalTime|Error';;

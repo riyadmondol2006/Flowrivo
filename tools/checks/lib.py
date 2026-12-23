@@ -33,7 +33,8 @@ def never(name,cond,wait=4):
         time.sleep(.4)
     print('ok  ',name,flush=True); return True
 def nodes():
-    sh('uiautomator dump /sdcard/u.xml'); return [dict(re.findall(r'([\w-]+)="([^"]*)"',n)) for n in re.findall(r'<node [^>]*>',sh('cat /sdcard/u.xml'))]
+    # A screen that keeps moving can't be read, and the old reading would still be lying there.
+    x=sh('for i in 1 2 3 4; do rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1; [ -s /sdcard/u.xml ] && break; sleep 1; done; cat /sdcard/u.xml'); return [dict(re.findall(r'([\w-]+)="([^"]*)"',n)) for n in re.findall(r'<node [^>]*>',x)]
 def at(t):
     for a in nodes():
         if a.get('text')==t or a.get('content-desc','').startswith(t): x=list(map(int,re.findall(r'\d+',a['bounds']))); return (x[0]+x[2])//2,(x[1]+x[3])//2
