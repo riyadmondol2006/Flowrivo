@@ -21,12 +21,15 @@ python3 tools/checks/exported.py $T                   # Export as app, with an u
 python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
 python3 tools/checks/profile.py $T                    # beside a copy in a work profile
 python3 tools/checks/big.py $T                        # a very large project
-python3 tools/checks/seed.py $T                       # a few flows and tasks to look at, for the next three
+python3 tools/checks/seed.py $T                       # a few flows and tasks to look at, for the ones below
 python3 tools/checks/editors.py $T                    # lists, task editor, designer, flow editor and variables, used by hand
 python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars
 python3 tools/checks/state.py $T                      # edits survive a turn, a theme change and the app being killed
 python3 tools/checks/panels.py $T                     # web pages, videos and typing in pages, dialogs and floating panels
 python3 tools/checks/pages.py $T test,history,tiles,backup,look   # stepping through, versions, tiles, restore, themes. "first" needs an empty app
+python3 tools/checks/hands.py $T                      # pickers, conditions, import, share, search, Health check, recipes, one action, folding, settings
+python3 tools/checks/order.py $T                      # the order a screen reader meets things in
+python3 tools/checks/colours.py $T                    # contrast of every text, measured, with four wallpaper colours. Android 12 and later, needs Pillow
 python3 tools/checks/many.py $T                       # 300 flows and tasks, last because it leaves them behind
 python3 tools/device_test.py tools/cases.json ${T% *} # actions
 ```
@@ -63,3 +66,5 @@ python3 tools/device_test.py tools/cases-all.json 18782 ~/.cache/flowrivo-build/
 `ui.py` and `state.py` change the size, text scale, theme and rotation and put them back when they finish. If one is stopped halfway, run `ui.py` for one page to reset them.
 
 On Android 8.1, dragging in `editors.py`, dark mode in `state.py` and the sizes called rtl, bold, buttons and dark use commands it doesn't have, so those lines can fail without anything being wrong. Look at the pictures of web pages, videos and floating panels there: that is where the versions differ most.
+
+`browser/editor.js` tests the browser editor in a real browser. It's a Playwright function: put in the token and a folder for pictures where it says so.

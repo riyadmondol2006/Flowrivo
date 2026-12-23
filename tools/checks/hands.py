@@ -22,12 +22,13 @@ if on('pick'):
         if not find('aa-note.txt'): tap('Show roots') and tap('Downloads',1.5)
         tap('aa-note.txt',2)
     def folder():
-        if not find('aa-folder'): tap('Download',1.5)
+        if not find('aa-folder') and not tap('Download',1.5):
+            print('     sees',texts()[:30]); l=[box(n) for n in tree().iter('node') if 'Download' in (n.get('text','')+n.get('content-desc',''))]; l and sh('input tap %d %d'%((l[0][0]+l[0][2])//2,(l[0][1]+l[0][3])//2)); time.sleep(1.5)
         tap('aa-folder',1.5); (tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)); (tap('ALLOW',1.5) or tap('Allow',1.5))
     def sound():
-        if tap('Pixel Sounds',2): t=texts(); shot('hd-sound2'); tap(t[4] if len(t)>4 else t[-1],1.5); tap('Save',1.5) or tap('Done',1.5) or sh('input keyevent 4')
+        if tap('Pixel Sounds',2): t=texts(); shot('hd-sound2'); tap(t[4] if len(t)>4 else t[-1],1.5); tap('SAVE',1.5) or tap('Save',1.5) or tap('Done',1.5) or sh('input keyevent 4')
         else: tap(texts()[4],1); tap('OK',1.5)
-    field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and tap('Chrome',1.5,nth=0 if not find('Chrome',nth=1) else 1),lambda v: 'chrome' in v)
+    field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and (tap('Chrome',1.2,nth=0 if not find('Chrome',nth=1) else 1), tap('Done',1.5) if find('Choose apps') else None),lambda v: 'chrome' in v)
     field('ICON',None,lambda: tap('moon',1.5) or tap('star',1.5),lambda v: v in ('moon','star')); field('COLOR','Pick a colour',lambda: tap('Purple') and tap('OK',1.2),lambda v: v.upper()=='#8E24AA')
     field('TIME','Pick a time',lambda: tap('Type it') and tap('OK',1.2),lambda v: re.match(r'\d\d:\d\d',v)) if first('TIME')[0] else None
     field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder')); field('SOUND','Choose a sound',sound,lambda v: v.startswith('content:'))
