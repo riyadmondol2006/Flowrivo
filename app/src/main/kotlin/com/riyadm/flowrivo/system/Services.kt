@@ -124,7 +124,13 @@ class Access : AccessibilityService() {
     /** The app in use first, then other apps, then the status bar and the like. */
     fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.sortedBy { w -> (if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 2) + if (w.isActive || w.isFocused) 0 else 1 }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
     /** Top to bottom, one window after the other, the way a person would read it. */
-    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
+    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence {
+        // Android answers from memory until it hears of a change, and web pages only report changes to services that ask for all of them, which would cost battery all day.
+        if (Build.VERSION.SDK_INT >= 33) clearCache()
+        val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); if (web(n)) n.refresh(); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
+    private fun web(n: AccessibilityNodeInfo) = n.className?.endsWith("WebView") == true
+    /** Everything on screen. A web page only starts to describe itself once somebody asks, so an empty one gets a moment. */
+    suspend fun settled(): List<AccessibilityNodeInfo> { for (i in 1..5) { val l = nodes().toList(); if (l.none { web(it) && it.childCount == 0 && it.isVisibleToUser }) return l; delay(200) }; return nodes().toList() }
 
     companion object {
         @Volatile var service: Access? = null; private set
