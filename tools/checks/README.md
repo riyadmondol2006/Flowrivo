@@ -24,7 +24,7 @@ python3 tools/checks/profile.py $T                    # beside a copy in a work 
 python3 tools/checks/big.py $T                        # a very large project
 python3 tools/checks/seed.py $T                       # a few flows and tasks to look at, for the ones below
 python3 tools/checks/editors.py $T                    # lists, task editor, designer, flow editor and variables, used by hand
-python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars
+python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars. Pages that start with + take a few taps, "+" alone does only those
 python3 tools/checks/state.py $T                      # edits survive a turn, a theme change and the app being killed
 python3 tools/checks/panels.py $T                     # web pages, videos and typing in pages, dialogs and floating panels
 python3 tools/checks/pages.py $T test,history,tiles,backup,look   # stepping through, versions, tiles, restore, themes. "first" needs an empty app

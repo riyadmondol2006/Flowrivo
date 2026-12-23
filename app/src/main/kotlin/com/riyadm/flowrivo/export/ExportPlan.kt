@@ -57,6 +57,8 @@ object ExportPlan {
     /** Doors that let other apps in, or let the person edit. None of them exist in an exported app. */
     val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
     private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
+    /** Opens when a tile is held, so it's there for as long as there are tiles. */
+    private val held = parts("system.TileHeldActivity")
     fun tile(slot: Int) = "$SPACE.system.Tile$slot"
     private const val SLOTS = com.riyadm.flowrivo.system.SlotTile.SLOTS
 
@@ -77,7 +79,7 @@ object ExportPlan {
         fun texts(who: String, l: Iterable<String>) = l.forEach { t -> if (link.containsMatchIn(t)) want("INTERNET", who); variable.findAll(t).forEach { m -> readers.forEach { (r, n) -> if (r.matches(m.groupValues[1])) want(n.name, who) } } }
         fun item(id: String, needs: Set<Need>, who: String) { ids += id; needs.forEach { n -> if (n == Need.SHELL || n == Need.ROOT) shell += who; want(n.name, who) }; if (online.matches(id)) want("INTERNET", who); if (others.matches(id)) want("APPS", who) }
         fun cond(c: Cond?): List<String> = when (c) { null -> emptyList(); is Cond.Test -> listOf(c.left, c.right); is Cond.Group -> c.items.flatMap(::cond) }
-        p.tasks.forEach { t -> t.steps.filter { it.enabled }.forEach { s -> val d = actions(s.type); item(s.type, d?.needs.orEmpty(), t.name); texts(t.name, s.args.values + cond(s.cond)); d?.fields.orEmpty().forEach { f -> if (f.type == FieldType.APP && !s.args[f.key].isNullOrBlank()) want("APPS", t.name) } } }
+        p.tasks.forEach { t -> t.steps.filter { it.enabled }.forEach { s -> val d = actions(s.type); item(s.type, d?.needs.orEmpty(), t.name); if (s.type == "wid.timer") { /* Flowrivo has these two anyway. An app of its own has to ask. */ want("EXACT_ALARMS", t.name); if (s.args["show"] != "false") want("NOTIFICATIONS", t.name) }; texts(t.name, s.args.values + cond(s.cond)); d?.fields.orEmpty().forEach { f -> if (f.type == FieldType.APP && !s.args[f.key].isNullOrBlank()) want("APPS", t.name) } } }
         p.flows.forEach { f -> f.trigger.leaves().forEach { l -> item(l.type, triggers(l.type)?.needs.orEmpty(), f.name); texts(f.name, l.args.values) } }
         p.screens.forEach { s -> s.root.walk().forEach { n -> texts(s.name, n.props.values + n.events.values.map { it.setValue }); if (n.type in setOf("web", "map", "video")) want("INTERNET", s.name) } }
         if (p.flows.isNotEmpty()) { want("NOTIFICATIONS", "Running in the background"); want("BATTERY", "Running in the background") }
@@ -93,11 +95,11 @@ object ExportPlan {
     fun spec(u: Use, c: ExportConfig, allowed: Set<String>, template: Set<String>): AppSpec {
         val on = grants.filter { it.id in allowed }; val p = u.pack
         val used = (p.tiles.map { it.slot } + p.flows.flatMap { f -> f.trigger.leaves().filter { it.type == "fl.tile" } }.mapNotNull { (it.args["slot"] ?: "1").toIntOrNull() } + p.tasks.flatMap { it.steps }.filter { it.enabled && it.type == "fl.tile" }.mapNotNull { (it.args["slot"] ?: "1").toIntOrNull() }).filter { it in 1..SLOTS }.toSet()
-        // Offering a tile switches all forty on or off in one go, so they all have to exist.
+        // A step that offers a tile, or takes its number from a variable, may mean any of them, so they all have to exist.
         val all = "fl.tile_ask" in u.ids || p.tasks.any { t -> t.steps.any { it.enabled && it.type == "fl.tile" && '%' in it.args["slot"].orEmpty() } }
         val keep = on.flatMapTo(HashSet()) { it.parts }
-        if (p.screens.any { it.mode == ScreenMode.WIDGET } || "wid.update" in u.ids) keep += widget; if (p.screens.any { it.mode == ScreenMode.DREAM }) keep += dream; if ("home.control" in u.ids || "sys.controls" in u.ids) keep += controls; if ("net.nfc_tag" in u.ids) keep += nfc; if ("fl.secondary" in u.ids) keep += second; if ("fl.assistant" in u.ids) keep += phrase
-        val optional = grants.flatMapTo(HashSet()) { it.parts } + widget + dream + controls + nfc + second + phrase + (if (all) emptyList() else (1..SLOTS).filter { it !in used }.map(::tile))
+        if (p.screens.any { it.mode == ScreenMode.WIDGET } || "wid.update" in u.ids) keep += widget; if (p.screens.any { it.mode == ScreenMode.DREAM }) keep += dream; if ("home.control" in u.ids || "sys.controls" in u.ids) keep += controls; if ("net.nfc_tag" in u.ids) keep += nfc; if ("fl.secondary" in u.ids) keep += second; if ("fl.assistant" in u.ids) keep += phrase; if (all || used.isNotEmpty()) keep += held
+        val optional = grants.flatMapTo(HashSet()) { it.parts } + widget + dream + controls + nfc + second + phrase + held + (if (all) emptyList() else (1..SLOTS).filter { it !in used }.map(::tile))
         val scripted = u.ids.any { it.startsWith("code.") }
         return AppSpec(c.id, c.name, c.versionCode, c.versionName, always + unknown(template) + on.flatMap { it.permissions } + quiet.filter { (_, r) -> scripted || u.ids.any(r::matches) }.keys - never, optional - keep + closed,
             used.associate { s -> tile(s) to (p.tiles.firstOrNull { it.slot == s }?.label?.ifBlank { null } ?: if (used.size == 1) c.name else "${c.name} $s") }, if ("fl.secondary" in u.ids) setOf("$SPACE.Go") else emptySet(),

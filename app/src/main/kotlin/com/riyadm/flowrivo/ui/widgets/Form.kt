@@ -48,6 +48,8 @@ private fun soundName(raw: String): String? = if (raw.startsWith("content:")) ru
 
 /** Off where a variable would make no sense, such as the app's own settings. */
 private val LocalVars = compositionLocalOf { true }
+/** On where a number has to fit its limits before it is kept, which is the case for the app's own settings. */
+private val LocalStrict = compositionLocalOf { false }
 
 /** Builds the form for an action or trigger from its fields. */
 @Composable
@@ -61,6 +63,14 @@ fun FieldForm(fields: List<Field>, args: Map<String, String>, locals: List<Pair<
     }
 }
 
+/** Why a plain number can't be used, for places where it can't be a variable either. */
+internal fun numberProblem(f: Field, text: String): String? = if (f.type != FieldType.NUMBER || text.trim().toIntOrNull()?.let { it in f.min..f.max } == true) null else if (f.max == Int.MAX_VALUE) "Use ${f.min} or more" else "Use a number from ${f.min} to ${f.max}"
+
+/** A form over the app's own settings. What you type stays as you typed it, and counts from the moment it makes sense, so a number can be cleared and written again. */
+@Composable fun PrefForm(fields: List<Field>, now: Map<String, String>, set: (String, String) -> Unit) { var typed by kept { HashMap<String, String>() }
+    CompositionLocalProvider(LocalStrict provides true) { FieldForm(fields, now + typed, emptyList(), vars = false) { k, v -> val ok = fields.firstOrNull { it.key == k }?.let { numberProblem(it, v) } == null; typed = HashMap(typed).apply { if (ok) remove(k) else put(k, v) }; if (ok) set(k, v) } }
+}
+
 @Composable
 private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<Pair<String, String>>, plugin: String, radius: Int?, set: (String, String) -> Unit) {
     val c = LocalContext.current; var pick by kept { false }; var vars by kept { false }; val put = { s: String -> set(f.key, s) }; val label = f.label; val canVar = LocalVars.current
@@ -68,9 +78,10 @@ private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<P
     val openDir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> u?.let { put(realPath(it) ?: it.toString()) } }
     val ringtone = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> @Suppress("DEPRECATION") r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)?.let { put(it.toString()) } }
     val contact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let { u -> c.contentResolver.query(u, arrayOf("data1"), null, null, null)?.use { q -> if (q.moveToFirst()) put(q.getString(0)) } } }
+    val strict = LocalStrict.current; val wrong = if (strict) numberProblem(f, value) else null
     @Composable fun box(icon: ImageVector? = null, onIcon: () -> Unit = {}, desc: String = "", kb: KeyboardType = KeyboardType.Text, lines: Int = 1, mono: Boolean = false, shown: String = value, ro: Boolean = false, insert: Boolean = true) {
         var tf by remember { mutableStateOf(TextFieldValue(shown, TextRange(shown.length))) }; if (tf.text != shown) tf = TextFieldValue(shown, TextRange(shown.length))
-        OutlinedTextField(tf, { tf = it; if (!ro && it.text != value) put(it.text) }, Modifier.fillMaxWidth(), readOnly = ro, label = { Text(label) }, placeholder = f.hint.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = if (lines > 1) 3 else 1) } }, singleLine = lines == 1, minLines = lines, maxLines = if (lines > 1) 16 else 1, textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono) else LocalTextStyle.current, visualTransformation = VarTint(LocalFlow.current.doInk), suffix = f.unit.takeIf { it.isNotEmpty() }?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = kb, autoCorrectEnabled = !mono),
+        OutlinedTextField(tf, { tf = it; if (!ro && it.text != value) put(it.text) }, Modifier.fillMaxWidth(), readOnly = ro, label = { Text(label) }, placeholder = f.hint.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = if (lines > 1) 3 else 1) } }, singleLine = lines == 1, minLines = lines, maxLines = if (lines > 1) 16 else 1, textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono) else LocalTextStyle.current, visualTransformation = VarTint(LocalFlow.current.doInk), suffix = f.unit.takeIf { it.isNotEmpty() }?.let { { Text(it) } }, isError = wrong != null, supportingText = wrong?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = kb, autoCorrectEnabled = !mono),
             trailingIcon = if (!(insert && canVar) && icon == null) null else ({ Row { if (insert && canVar) IconButton({ vars = true }) { Icon(Icons.Rounded.DataObject, "Insert variable") }; if (icon != null) IconButton(onIcon) { Icon(icon, desc) } } }))
         if (vars) VariableSheet(locals, { vars = false }) { x -> val s = tf.selection.max.coerceIn(0, tf.text.length); val n = if (f.type == FieldType.VARIABLE) cleanName(x) else tf.text.substring(0, s) + x + tf.text.substring(s); tf = TextFieldValue(n, TextRange((s + x.length).coerceAtMost(n.length))); put(n) }
     }
@@ -81,7 +92,7 @@ private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<P
         FieldType.SWITCH -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(truthy(value), role = Role.Switch) { put("$it") }.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(f.label, style = MaterialTheme.typography.bodyLarge); if (f.hint.isNotBlank()) Text(f.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if ('%' in value) Text(value, color = LocalFlow.current.doInk) else Switch(truthy(value), null) }
         FieldType.CHOICE -> if (f.choices.size <= 3 && f.choices.sumOf { it.label.length } < 30) Column { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(6.dp)); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { f.choices.forEachIndexed { i, o -> SegmentedButton(value == o.id, { put(o.id) }, SegmentedButtonDefaults.itemShape(i, f.choices.size), icon = {}) { Text(o.label, maxLines = 1) } } } } else choose(f.choices.map { it.id to it.label }, "")
         FieldType.SLIDER -> { val n = value.toFloatOrNull(); if (n == null) box() else Column { Row { Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge); Text("${n.toInt()}${if (f.unit.length > 1) " " else ""}${f.unit}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }; Slider(n.coerceIn(f.min.toFloat(), f.max.toFloat()), { put("${Math.round(it)}") }, Modifier.semantics { contentDescription = f.label }, valueRange = f.min.toFloat()..f.max.toFloat()) } }
-        FieldType.NUMBER -> box(kb = if (!canVar && f.min >= 0) KeyboardType.Number else KeyboardType.Text); FieldType.LONG_TEXT -> box(lines = 3); FieldType.CODE -> box(lines = 6, mono = true)
+        FieldType.NUMBER -> box(kb = if (strict && f.min >= 0) KeyboardType.Number else if (!canVar) KeyboardType.Decimal else KeyboardType.Text); FieldType.LONG_TEXT -> box(lines = 3); FieldType.CODE -> box(lines = 6, mono = true)
         FieldType.VARIABLE -> box(shown = if (value.isBlank()) "" else "%" + cleanName(value))
         FieldType.TIME -> { box(Icons.Rounded.Schedule, { pick = true }, "Pick a time"); if (pick) TimeDialog(f.label, value.substringAfterLast(','), { pick = false }) { pick = false; put(if (',' in value) value.substringBeforeLast(',') + ", $it" else it) } }
         FieldType.COLOR -> { box(Icons.Rounded.Palette, { pick = true }, "Pick a colour"); if (pick) ColorDialog(value, { pick = false }) { pick = false; put(it) } }

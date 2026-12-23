@@ -1,5 +1,6 @@
 """Walks the pages at several window sizes and reports controls without a name, targets under 48 dp and anything under a system bar.
-Pictures land in shots/. Usage: ui.py <port> <token file> <serial> [sizes,…] [pages,…]   A size ending in ! only takes pictures.   Sizes are listed below; seed.py first gives it something to show."""
+Pictures land in shots/. Usage: ui.py <port> <token file> <serial> [sizes,…] [pages,…]   A size ending in ! only takes pictures.   Sizes are listed below; seed.py first gives it something to show.
+The pages that start with + take a few taps to reach. "+" alone means all of those."""
 from lib import *
 import xml.etree.ElementTree as ET
 SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x1280',320,1.0),'big':('1080x2400',420,2.0),'land':('2400x1080',420,1.0),'fold':('1768x2208',420,1.0),'tablet':('1600x2560',320,1.0),'wide':('2560x1600',320,1.0),
@@ -48,14 +49,38 @@ def hold(k,**a): return tap(k,ms=900,**a)
 def typ(s): sh('input text '+s.replace(' ','%s')); time.sleep(.6)
 def says(*k): x=words(tree()); return all(i in x for i in k)
 def clear(): [run('hide',[['scr.hide',{'screen':s['id']}]],t=15) for s in api('/api/workspace').get('screens',[]) if s['id'] in ('tweb','tvid','tform')]
+def bring(**k): return run('bring',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo',**k})}]])
+LAMP={'id':'uilamp','name':'Lamp on','params':[{'name':'room','label':'Your room','default':'Hall','ask':True},{'name':'level','label':'How bright','type':'number','default':'30','ask':True},{'name':'slow','label':'Fade in slowly','type':'switch','default':'true','ask':True}],'steps':[{'id':'uil1','type':'var.set','args':{'name':'Lamp','to':'%room %level'}}]}
+def things():
+    """What the pages behind a few taps need: an open project, a locked one, a task with inputs and a screen with a countdown."""
+    if any(p['id']=='uishut' for p in api('/api/workspace').get('projects',[])): return
+    clock=lambda i,n,mode: {'id':i,'name':n,'mode':mode,'root':{'id':'r'+i,'type':'column','props':{'padding':'20','gap':'8','width':'fill'},'children':[{'id':'t'+i,'type':'text','props':{'text':'Tea is ready in'}},{'id':'c'+i,'type':'countdown','name':'left','props':{'timer':'Tea','size':'48','weight':'bold','text':'No timer'}},{'id':'e'+i,'type':'text','props':{'text':'Black tea takes four minutes'}}]}}
+    bring(projects=[{'id':'uiopen','name':'Cabin','icon':'home','order':1},{'id':'uishut','name':'Private','locked':True,'order':2}],tasks=[{**LAMP,'projectId':'uiopen'},{'id':'uisecret','name':'Secret task','projectId':'uishut','steps':[]}],screens=[clock('uiclock','Tea clock','DIALOG'),clock('uiwidget','Tea widget','WIDGET')])
+def slide(k,tries=14):
+    """Scrolls until [k] is well inside the window."""
+    W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1])
+    for _ in range(tries):
+        b=find(k)
+        if b and b[3]<H*.8: return b
+        sh(f'input swipe {W//2} {H*7//10} {W//2} {H*4//10} 250'); time.sleep(.7)
+def fill():
+    page('import'); j=json.dumps({'app':'Flowrivo','title':'Lamp','note':'Turns a lamp on in the room you choose.','tasks':[{**LAMP,'id':'uinew'}]})
+    if find('Paste from clipboard'): page('home',.6); run('clip',[['sys.clip_set',{'text':'%j'}]],inp={'j':j}); page('import'); tap('Paste from clipboard',2)
+    slide('Your room')
+def shown(): run('tea',[['wid.timer',{'name':'Tea','m':'4'}],['scr.show',{'screen':'Tea clock'}]]); time.sleep(1.5)
+TAPS={'+project':lambda: (page('home'),tap('Switch project'),tap('Edit Cabin',1.5)),'+project2':lambda: slide('Lock this project'),'+menu':lambda: (sh('input keyevent 4'),page('home'),tap('Switch project')),
+ '+locked':lambda: page('task/uisecret'),'+fill':fill,'+fill2':lambda: slide('Every flow arrives switched off, so nothing runs until you say so.'),'+inputs':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More'),tap('Task settings',1.5),slide('Label')),'+ask':lambda: slide('Ask for it when this is imported'),
+ '+sort':lambda: (sh('input keyevent 4'),page('tasks'),tap('Sort and select')),'+text':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More')),'+clock':lambda: (sh('input keyevent 4'),page('screen/uiclock',2)),'+element':lambda: tap('left',1.5),'+shown':lambda: (sh('input keyevent 4'),page('home'),shown())}
 if __name__=='__main__':
-    a=sys.argv[5:]; ks=a[0].split(',') if a else ['phone','tiny','big','land']; ps=a[1].split(',') if len(a)>1 else PAGES; n=0; clear()
+    a=sys.argv[5:]; ks=a[0].split(',') if a else ['phone','tiny','big','land']; ps=a[1].split(',') if len(a)>1 else PAGES+['+']; n=0; clear(); ps=[q for p in ps for q in (TAPS if p=='+' else [p])]
+    if any(p in TAPS for p in ps): things()
     try:
         for k in ks:
             fast=k.endswith('!'); k=k.rstrip('!'); dp=size(k)
             for p in ps:
-                page(p)
+                TAPS[p]() if p in TAPS else page(p)
                 for l in [] if fast else audit(f'{k} {p}',dp): print(l,flush=True); n+=1
-                shot(f'ui-{k}-{p.replace("/","-")}')
+                shot(f'ui-{k}-{p.replace("/","-").replace("+","x-")}')
+            if '+shown' in ps: run('hide',[['scr.hide',{'screen':'Tea clock'}]])
     finally: reset()
     print('looked at',len(ps),'pages in',len(ks),'sizes,',n,'findings')

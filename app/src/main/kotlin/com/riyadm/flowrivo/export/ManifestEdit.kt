@@ -38,7 +38,7 @@ object ManifestEdit {
     private fun app(doc: Axml) = doc.root.elements.firstOrNull { it.name == "application" } ?: throw PackException("The app's manifest has no application")
     fun icon(doc: Axml): Int = app(doc).attr(ICON)?.takeIf { it.type == Axml.REF }?.data ?: throw PackException("The app has no icon to replace")
 
-    fun rewrite(doc: Axml, s: AppSpec) {
+    fun rewrite(doc: Axml, s: AppSpec, brand: String = "Flowrivo") {
         val m = doc.root; val (old, space) = ids(doc); problem(s.id)?.let { throw PackException(it) }
         if (m.plain("split") != null || m.attrs.any { it.name == "requiredSplitTypes" || it.name == "isSplitRequired" && it.data != 0 }) throw PackException(SPLIT)
         m.elements.filter { it.name == "uses-permission" || it.name.startsWith("uses-permission-sdk") }.filter { val n = it.attr(NAME)?.text.orEmpty(); n !in s.permissions && !mine(n, old) }.forEach(m.children::remove)
@@ -50,11 +50,11 @@ object ManifestEdit {
         val title = a.attr(LABEL)?.takeIf { it.type == Axml.REF }?.data
         a.put("label", LABEL).set(s.name); a.drop(DEBUGGABLE, TEST_ONLY); m.drop("sharedUserId", "sharedUserLabel", "sharedUserMaxSdkVersion"); m.drop(VERSION_MAJOR)
         a.elements.filter { it.name in PARTS }.forEach { p ->
-            val n = p.attr(NAME)?.text.orEmpty(); p.attr(LABEL)?.let { l -> if (l.type == Axml.REF && l.data == title) l.set(s.name) }
+            val n = p.attr(NAME)?.text.orEmpty(); p.attr(LABEL)?.let { l -> if (l.type == Axml.REF && l.data == title) l.set(s.name) else l.text?.takeIf { it.startsWith("$brand ") }?.let { l.set(s.name + it.removePrefix(brand)) } }
             s.tiles[n]?.let { p.put("label", LABEL).set(it); p.put("enabled", ENABLED).set(true) }; if (n in s.enable) p.put("enabled", ENABLED).set(true)
             p.attr(TASK_AFFINITY)?.let { t -> t.text?.takeIf { it.startsWith("$space.") }?.let { t.set(s.id + it.removePrefix(space)) } }
             if (s.pageInRecents && (n == "$space.screens.ScreenActivity" || n == "$space.screens.PageActivity")) p.drop(NO_RECENTS)
-            if (n == "$space.ui.MainActivity") home(p, s.tiles.isNotEmpty())
+            if (n == "$space.ui.MainActivity") home(p, left)
         }
         // Whatever still carries the old id: provider addresses and the permission that guards the app's own broadcasts.
         m.all().flatMap { it.attrs }.forEach { x -> x.text?.let { t -> if (mine(t, old)) x.set(s.id + t.removePrefix(old)) } }
@@ -62,10 +62,10 @@ object ManifestEdit {
     }
     private const val TARGET = 0x01010202
     private fun mine(t: String, old: String) = t == old || t.startsWith("$old.")
-    /** The gear on Android's App info page opens the exported app's settings. Long-pressing a tile only leads here when there are tiles. */
-    private fun home(p: XmlElement, tiles: Boolean) {
+    /** The gear on Android's App info page opens the exported app's settings. Entries for the share menu go when the page they lead to is gone. */
+    private fun home(p: XmlElement, left: Set<String>) {
         fun named(e: String, v: String) = XmlElement(e, line = p.line).apply { put("name", NAME).set(v) }
-        if (!tiles) p.children.removeAll { f -> f is XmlElement && f.name == "intent-filter" && f.elements.any { it.attr(NAME)?.text == "android.service.quicksettings.action.QS_TILE_PREFERENCES" } }
+        if (left.none { it.endsWith(".ui.ShareActivity") }) p.children.removeAll { it is XmlElement && it.name == "meta-data" && it.attr(NAME)?.text == "android.app.shortcuts" }
         p.children += XmlElement("intent-filter", line = p.line).apply { children += named("action", "android.intent.action.APPLICATION_PREFERENCES"); children += named("category", "android.intent.category.DEFAULT") }
     }
     const val SPLIT = "Flowrivo was installed in pieces, the way app stores do it. Exporting needs the full APK. Install the full Flowrivo APK over this one, which keeps your flows, and try again."

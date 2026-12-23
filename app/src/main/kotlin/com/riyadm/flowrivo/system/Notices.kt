@@ -17,6 +17,7 @@ import androidx.core.text.HtmlCompat
 import com.riyadm.flowrivo.*
 import com.riyadm.flowrivo.R
 import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.export.Exported
 import com.riyadm.flowrivo.ui.IconArt
 import com.riyadm.flowrivo.ui.MainActivity
 import kotlinx.coroutines.*
@@ -168,7 +169,7 @@ object Shortcuts {
     internal fun fits(secret: String, task: String, key: String?) = java.security.MessageDigest.isEqual(keyFor(secret, task).toByteArray(), key.orEmpty().toByteArray())
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
     fun opens(hub: Hub, task: String, key: String?) = hub.app.getSharedPreferences("engine", 0).getString("shortcutSecret", null)?.let { fits(it, task, key) } == true
-    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + sharing(hub.store.now).map { share(hub, it) }) } }
+    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + if (Exported.on) listOf(Exported.entry(hub)) else sharing(hub.store.now).map { share(hub, it) }) } }
     const val SHARE = "share."
     /**
      * Flows that wait for something shared. Android shows only a few, so the ones on top of your list come first.
@@ -176,7 +177,7 @@ object Shortcuts {
      */
     private fun sharing(w: Workspace) = if (Build.VERSION.SDK_INT < 29) emptyList() else w.flows.filter { f -> f.enabled && f.trigger.leaves().any { it.type == "sys.share" } }.sortedBy { it.order }.take(8)
     private fun share(hub: Hub, f: FlowDef) = ShortcutInfoCompat.Builder(hub.app, SHARE + f.id).setShortLabel(f.name.ifBlank { "Flowrivo" }).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, hub.store.now.task(f.enterTaskId)?.icon ?: "flow", 192))).setCategories(setOf("com.riyadm.flowrivo.SHARE")).setLongLived(true).setRank(9).setIntent(MainActivity.link(hub.app, "flow/${f.id}")).build()
-    fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
+    fun follow(hub: Hub) = hub.scope.launch { if (Exported.on) sync(hub) /* It isn't in the share menu. */ else hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
     /** The answer to an app that asked for a shortcut. */
     fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))
     fun pin(hub: Hub, t: TaskDef, label: String?, icon: String?) { if (!ShortcutManagerCompat.requestPinShortcut(hub.app, info(hub, t, label, icon), null)) throw StepFailure("Your home screen doesn't support shortcuts") }

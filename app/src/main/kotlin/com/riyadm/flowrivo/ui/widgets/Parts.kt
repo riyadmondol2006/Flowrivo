@@ -64,8 +64,8 @@ fun ItemRow(index: Int, count: Int, title: String, sub: String = "", icon: Image
 }
 
 @Composable
-fun SwitchRow(index: Int, count: Int, title: String, sub: String = "", icon: ImageVector? = null, on: Boolean, change: (Boolean) -> Unit) { val src = remember { MutableInteractionSource() }
-    BlockBox(index, count, MaterialTheme.colorScheme.surfaceContainer, Modifier.toggleable(on, src, LocalIndication.current, role = Role.Switch, onValueChange = change), src, Modifier) { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Words(title, sub); Switch(on, null) }
+fun SwitchRow(index: Int, count: Int, title: String, sub: String = "", icon: ImageVector? = null, on: Boolean, color: Color = MaterialTheme.colorScheme.surfaceContainer, change: (Boolean) -> Unit) { val src = remember { MutableInteractionSource() }
+    BlockBox(index, count, color, Modifier.toggleable(on, src, LocalIndication.current, role = Role.Switch, onValueChange = change), src, Modifier) { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Words(title, sub); Switch(on, null) }
 }
 
 /** One of several answers. */
@@ -111,6 +111,9 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() ->
     }
 }
 
+/** Darkens whatever is behind a dialog that has no page of its own under it. Android only does that by itself inside the app. */
+@Composable fun Shade() { var on by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { on = true }; val a by androidx.compose.animation.core.animateFloatAsState(if (on) .4f else 0f, label = "shade"); Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = a))) }
+
 /** A list with the chosen item beside it, when the window is wide enough for both. */
 @Composable fun Panes(detail: (@Composable () -> Unit)?, list: @Composable () -> Unit) {
     if (detail == null) return list()
@@ -123,7 +126,7 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() ->
 @Composable fun twoPanes() = LocalWindowInfo.current.containerDpSize.width >= 840.dp
 
 @Composable
-fun Empty(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 56.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+fun Empty(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = /* Little height, such as a phone on its side, leaves none to spare. */ if (LocalWindowInfo.current.containerDpSize.height < 480.dp) 20.dp else 56.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
     Icon(icon, null, Modifier.size(36.dp), MaterialTheme.colorScheme.primary); Spacer(Modifier.height(2.dp)); Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Text(text, Modifier.widthIn(max = 360.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center); Spacer(Modifier.height(6.dp)); action()
 }
 
