@@ -38,3 +38,24 @@ def at(t):
 sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
 def on(n): return which is None or n in which
 def pid(): return sh(f'pidof {P}')
+# For pages on the screen
+def ok(n,c,more=''): print('ok  ' if c else 'FAIL',n,'' if c else str(more)[:400],flush=True); return c
+def texts(): return [a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]
+def tap(t,tries=6,exact=True):
+    for i in range(tries):
+        for a in nodes():
+            x=a.get('text') or a.get('content-desc') or ''
+            if x==t or not exact and t in x: b=list(map(int,re.findall(r'\d+',a['bounds']))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.2); return True
+        sh('input swipe 500 1400 500 700 300'); time.sleep(.8)
+    return False
+def typein(text):
+    e=next((a for a in nodes() if 'EditText' in a.get('class','')),None)
+    if e: b=list(map(int,re.findall(r'\d+',e['bounds']))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); sh(f'input text {text}'); time.sleep(1)
+    return bool(e)
+def made(to):
+    """Waits for the app that's being made on the phone and copies it here. Clear files/exports/*.apk first."""
+    for i in range(60):
+        l=[x for x in sh(f'run-as {P} ls files/exports').split() if x.endswith('.apk')]
+        if l and 'Working' not in texts(): open(to,'wb').write(subprocess.run(A+['exec-out','run-as',P,'cat','files/exports/'+l[0]],capture_output=True).stdout); return to
+        time.sleep(1.5)
+    raise SystemExit('FAIL no app was made. On the page: '+str(texts()[:40]))

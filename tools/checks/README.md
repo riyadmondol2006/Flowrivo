@@ -12,6 +12,7 @@ python3 tools/checks/elements.py $T                   # every screen element in 
 python3 tools/checks/language.py $T                   # scripts, plugins, task order, callers from outside
 python3 tools/checks/promises.py $T                   # what docs/NEW_FEATURES.md promises
 python3 tools/checks/exported.py $T                   # Export as app, with an update over it
+python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
 python3 tools/checks/big.py $T                        # a very large project
 python3 tools/device_test.py tools/cases.json ${T% *} # actions
 ```
