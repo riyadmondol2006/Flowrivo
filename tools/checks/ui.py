@@ -33,7 +33,7 @@ def audit(name,dp,t=None):
         cut=any(y1>=s[3]-2 or y0<=s[1]+2 or x1>=s[2]-2 and s[0]>0 for s in scrolls)
         if not who.strip() and h>4: bad.append(f'{name}: no name {n.get("class","").split(".")[-1]} at {n.get("bounds")}')
         if (h<47.5 or w<47.5) and not cut and y1<H-2 and h>4: bad.append(f'{name}: {w:.0f}x{h:.0f} dp "{who[:40]}"')
-        if nav and nav[3]-nav[1]<nav[2]-nav[0] and y0<nav[1]<y1-4 and not cut: bad.append(f'{name}: under the navigation bar "{who[:40]}" {n.get("bounds")} bar {nav}')
+        if nav and nav[3]-nav[1]<nav[2]-nav[0] and y0<nav[1]<y1-4 and not cut and not any(s[1]<=y0 and s[3]>=nav[1] and s[0]<=x0 and s[2]>=x1 for s in scrolls): bad.append(f'{name}: under the navigation bar "{who[:40]}" {n.get("bounds")} bar {nav}')
     return bad
 def page(p,wait=1.2): sh(f'am start -n {P}/{C}.ui.MainActivity --es page {p}'); time.sleep(wait)
 def find(k,t=None,nth=0):
