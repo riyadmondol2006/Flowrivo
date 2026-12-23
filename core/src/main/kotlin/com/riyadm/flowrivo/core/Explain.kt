@@ -206,7 +206,7 @@ object Refactor {
         fun args(m: Map<String, String>, fields: List<Field>) = m.mapValues { (k, v) -> if (fields.firstOrNull { it.key == k }?.type == FieldType.VARIABLE && cleanName(v) == a) b else t(v) }
         fun cond(c: Cond?): Cond? = when (c) { null -> null; is Cond.Test -> c.copy(left = t(c.left), right = t(c.right)); is Cond.Group -> c.copy(items = c.items.map { cond(it)!! }) }
         fun trig(n: TriggerNode): TriggerNode = when (n) { is TriggerNode.Leaf -> n.copy(args = args(n.args, triggers(n.type)?.fields.orEmpty())); is TriggerNode.Group -> n.copy(children = n.children.map(::trig)) }
-        fun ui(n: UiNode): UiNode = n.copy(props = n.props.mapValues { (k, v) -> if (k == "var" && cleanName(v) == a) b else t(v) }, events = n.events.mapValues { (_, e) -> e.copy(command = t(e.command), setVar = if (cleanName(e.setVar) == a) b else e.setVar, setValue = t(e.setValue)) }, children = n.children.map(::ui))
+        fun ui(n: UiNode): UiNode = n.copy(props = n.props.mapValues { (k, v) -> if (k == "var" && cleanName(v) == a) b else t(v) }, events = n.events.mapValues { (_, e) -> e.copy(command = t(e.command), setVar = if (cleanName(e.setVar) == a) b else e.setVar, setValue = t(e.setValue), only = t(e.only)) }, children = n.children.map(::ui))
         val global = isGlobalName(a)
         return ws.copy(
             tasks = ws.tasks.map { k -> if (!global && inTask != null && k.id != inTask) k else k.copy(params = k.params.map { p -> if (cleanName(p.name) == a) p.copy(name = b) else p }, steps = k.steps.map { s -> s.copy(args = args(s.args, actions(s.type)?.fields.orEmpty()), cond = cond(s.cond)) }) },

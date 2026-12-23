@@ -82,15 +82,15 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 
 | In the original | In Flowrivo | Status | Where |
 |---|---|---|---|
-| 17 elements, placed by hand at fixed spots | 32 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
+| 17 elements, placed by hand at fixed spots | 33 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
 | Overlay, blocking overlay, dialog, full screen | Those, plus bottom sheet, widget and screen saver | Better | `ScreenHost.kt` |
 | Tasks from a tap, a long tap, a change, a stroke, an item | The same, and swipes instead of strokes | Same | `elements.py` |
-| Tasks from focus, a tapped link or a key press | | Left out: import names each one | `ImportBackupTest` |
-| Variables shared between the scene and its tasks | A screen has its own, given by the task that opens it. Tasks it starts get a copy, and Send variables to screen brings changes back | Limited: no hidden sharing between tasks | `ScreenHost.kt` |
-| `%scene_name`, `%element_name`, `%new_val`, `%tap_label` | `%screen`, `%element`, `%value`. Import renames them | Same | `ImportBackupTest` |
+| Tasks from focus, a tapped link or a key press | The same, each with a filter. Links in plain HTML text report too, and focus and leaving are two events. 18 events in all | Better | `screens2.py events`, `ImportScenesTest` |
+| Variables shared between the scene and its tasks | A switch in Show screen, on for imported scenes: the task that opened it, the screen and the tasks it starts all work on the same ones. Off, a screen has its own and its tasks get a copy | Same | `screens2.py share`, `SharedVarsTest` |
+| `%scene_name`, `%element_name`, `%new_val`, `%old_val`, `%tap_label`, `%tap_index`, `%key_name` | `%screen`, `%element`, `%value`, `%old_value`, `%index`. Import renames them | Same | `ImportBackupTest` |
 | HTML in a web element that calls Tasker's functions | Switch on "Let my HTML run actions" | Same | `language.py web` |
 | The same functions on a website, with `tk.` in front | A site can only send a command, and only if you allow it | Limited on purpose: a website could change overnight | `ScreenBridge` |
-| Item layouts, action bar, tabs per scene | Top bar, tabs and list elements | Limited: build them again after importing | |
+| Item layouts, action bar, tabs per scene | A list holds the elements each row is made of, in one column or several. Title bar with buttons and a menu, tabs. Rows can stay selected. Import builds all of it, with the action behind each row and button | Limited: a drop-down takes over icons, text size and colour, and import says so when there was more | `ImportScenesTest`, `screens2.py rows` |
 | Different layout in landscape | Screens adapt by themselves | Better | `Render.kt` |
 | Scene editor of 6.6 and later, stored as code | | Left out: import says so and keeps the name | `TaskerScenes.kt` |
 
@@ -162,7 +162,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Java code with a helper object: variables, tasks, commands, logs, toasts, shell, JSON, a temporary activity | The same object with the same names | Same | `JavaTools.kt`, `language.py java` |
 | Its RxJava streams, class proxies, icons and image buffer | | Left out: use a trigger or an image step | |
 | Shell as the app, through Shizuku, ADB or root | The same, and it picks the best route | Better | `code.shell` |
-| JavaScript template for working on a computer | Edit in the browser instead | Left out | |
+| JavaScript template for working on a computer | A file to download in the browser editor, with every function and every action declared. An editor such as VS Code completes and checks scripts with it | Better | `ScriptTypes.kt`, `screens2.py script` |
 
 ## Files, sharing and backups
 
@@ -218,7 +218,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Play, step, stop | Step through with values, stop flags, dry run, try one step | Better | Ways to test |
 | Run log | Every run with each step, its values and what it changed, and Replay | Better | Activity |
 | Permission check | Health check: what's missing, and which flow needs it | Better | Health check |
-| Help for every action | A line on each action and field | Limited: no manual inside the app | |
+| Help for every action | Reference: every action, trigger and element with its fields, what it needs and what it gives. Made from the app's own lists, so it's never out of date. A help button in each form opens the right entry | Better | More, Reference. `ReferenceTest` |
 | Ready-made examples | Recipes with a form | Better | Recipes |
-| AI that builds things in a chat | A draft from one sentence, with your own key, that you look through first | Limited: no conversation | Describe it |
+| AI that builds things in a chat | A draft from one sentence, with your own key. Say what to change and it makes a new one, as often as you like. Nothing is saved until you accept it | Limited: it makes one new flow with its tasks, and doesn't touch what you already have | Describe it. `DraftTest`, `screens2.py talk` |
 | 21 languages | English | Left out for version 1.0 | |

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,6 +52,12 @@ private fun soundName(raw: String): String? = if (raw.startsWith("content:")) ru
 private val LocalVars = compositionLocalOf { true }
 /** On where a number has to fit its limits before it is kept, which is the case for the app's own settings. */
 private val LocalStrict = compositionLocalOf { false }
+
+/** The line at the top of a form, with a button that opens everything else the reference says about it. */
+@Composable fun About(line: String, ref: String) { var open by kept { false }; val known = remember(ref) { com.riyadm.flowrivo.ui.pages.Reference.find(ref) != null }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text(line, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge); if (known) IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, "Help", tint = MaterialTheme.colorScheme.primary) } }
+    if (open) FullDialog({ open = false }) { com.riyadm.flowrivo.ui.pages.ReferenceEntry(ref) { open = false } }
+}
 
 /** Builds the form for an action or trigger from its fields. */
 @Composable
