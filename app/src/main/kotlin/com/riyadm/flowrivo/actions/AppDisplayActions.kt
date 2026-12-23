@@ -64,6 +64,7 @@ object AudioActions {
         try { am.setStreamVolume(stream, v, f) } catch (e: SecurityException) { fail("Android blocks this while Do Not Disturb is on", Need.DND_ACCESS) }
         delay(60); val got = am.getStreamVolume(stream)
         // Android 17 ignores volume changes from apps in the background without telling them.
+        if (got != v && stream == AudioManager.STREAM_ACCESSIBILITY && Access.service == null) fail("Android lets only accessibility services change this volume. Turn on Flowrivo's", Need.ACCESSIBILITY)
         if (got != v && !am.isVolumeFixed) fail("Android kept the volume at $got instead of $v")
         log("$v of $max")
     }
@@ -71,7 +72,9 @@ object AudioActions {
     val all = actions(Category.AUDIO) {
         vol("vol.media", "Media volume", 307, AudioManager.STREAM_MUSIC); vol("vol.ring", "Ring volume", 304, AudioManager.STREAM_RING); vol("vol.notify", "Notification volume", 305, AudioManager.STREAM_NOTIFICATION); vol("vol.alarm", "Alarm volume", 303, AudioManager.STREAM_ALARM); vol("vol.call", "Call volume", 306, AudioManager.STREAM_VOICE_CALL)
         vol("vol.system", "System volume", 308, AudioManager.STREAM_SYSTEM); vol("vol.dtmf", "Dial tone volume", 309, AudioManager.STREAM_DTMF); vol("vol.bt", "Bluetooth call volume", 311, 6); vol("vol.access", "Accessibility volume", 387, AudioManager.STREAM_ACCESSIBILITY); vol("vol.assistant", "Assistant volume", 477, 11)
-        action("snd.mode", "Sound mode", "Sound, vibrate or silent", 313, 310, needs = setOf(Need.DND_ACCESS), keywords = "ringer silent vibrate mute", form = { choice("mode", "Mode", "silent" to "Silent", "vibrate" to "Vibrate", "sound" to "Sound", default = "vibrate", legacy = 0) }) { if (choice("mode") == "silent") dnd(); val am = sys<AudioManager>(); val m = when (choice("mode")) { "silent" -> 0; "vibrate" -> 1; else -> 2 }; try { am.ringerMode = m } catch (e: SecurityException) { dnd() }; delay(60); if (am.ringerMode != m && m != 0) fail("Android kept the old sound mode") }
+        action("snd.mode", "Sound mode", "Sound, vibrate or silent", 313, 310, needs = setOf(Need.DND_ACCESS), keywords = "ringer silent vibrate mute", form = { choice("mode", "Mode", "silent" to "Silent", "vibrate" to "Vibrate", "sound" to "Sound", default = "vibrate", legacy = 0) }) { if (choice("mode") == "silent") dnd(); val am = sys<AudioManager>(); val m = when (choice("mode")) { "silent" -> 0; "vibrate" -> 1; else -> 2 }
+            // Asked for vibration, a tablet without a motor goes silent and turns Do Not Disturb on as well.
+            if (m == 1 && !sys<android.os.Vibrator>().hasVibrator()) fail("This phone can't vibrate"); try { am.ringerMode = m } catch (e: SecurityException) { dnd() }; delay(60); if (am.ringerMode != m && m != 0) fail("Android kept the old sound mode") }
         action("snd.dnd", "Do Not Disturb", "Choose who and what can interrupt", 312, needs = setOf(Need.DND_ACCESS), keywords = "interrupt mode quiet priority", form = {
             choice("mode", "Mode", "all" to "Off", "priority" to "Priority only", "none" to "Total silence", "alarms" to "Alarms only", "toggle" to "Toggle priority", default = "priority", legacy = 0)
             val p = "mode" to setOf("priority", "toggle"); listOf("calls" to "Calls from", "messages" to "Messages from").forEachIndexed { i, (k, l) -> choice(k, l, "keep" to "Don't change", "any" to "Anyone", "contacts" to "Contacts", "starred" to "Starred contacts", "nobody" to "Nobody", advanced = true, showIf = p) }; switch("repeat", "Let repeat callers through", true, advanced = true, showIf = p); switch("alarms", "Allow alarms", true, advanced = true, showIf = p); switch("media", "Allow media sounds", true, advanced = true, showIf = p)

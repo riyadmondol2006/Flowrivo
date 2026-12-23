@@ -82,12 +82,21 @@ object ControlActions {
         action("ui.close_dialogs", "Close system pop-ups", "Dismiss the shade and system windows", 513, needs = setOf(Need.ACCESSIBILITY)) { val a = Access.need(); if (has(31)) a.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) else @Suppress("DEPRECATION", "MissingPermission") ctx.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
         action("ui.navbar", "Navigation bar buttons", "Add your own keys beside back and home", 329, needs = setOf(Need.SECURE_SETTINGS), note = "Works on stock-like phones with three-button navigation", form = { text("left", "Left", "space", legacy = 0); text("center", "Middle", "back,home,recent", legacy = 1); text("right", "Right", "space", legacy = 2) }) {
             val v = listOf("left", "center", "right").map { str(it).replace(";", "").trim() }
+            // System UI reads this without checking it, and one that can't be read crashes it for ever, even after a restart.
+            v.firstNotNullOfOrNull { NavKeys.wrong(it, Build.VERSION.SDK_INT) }?.let { fail("\"$it\" isn't a button. Use names like back, home, recent, menu_ime and space, or key(24:picture address)") }
             // To go back, the setting has to be gone. Left there empty, or with an empty part, Android 8 can't read it and its System UI crashes for ever.
             if (v.any { it.isNotEmpty() }) Sets.write(this, "secure", "sysui_nav_bar", v.joinToString(";") { it.ifEmpty { "space" } })
             else if (!ctx.has("android.permission.WRITE_SECURE_SETTINGS") || !runCatching { android.provider.Settings.Secure.putString(ctx.contentResolver, "sysui_nav_bar", null) }.getOrDefault(false)) hub.shell.must("settings delete secure sysui_nav_bar")
         }
         action("ui.nav_mode", "Navigation style", "Gestures or buttons", needs = setOf(Need.SHELL), form = { choice("mode", "Use", "gestural" to "Gestures", "threebutton" to "Three buttons") }) { hub.shell.must("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.${choice("mode")}") }
     }
+}
+
+/** The buttons of the navigation bar, as Android spells them: `back,home[2W],key(24:content://…)`. */
+object NavKeys {
+    private val ONE = Regex("([^\\[\\]():]*|key\\(\\d{1,9}:[^()\\[\\]]*\\))(?:\\[(\\d{1,4}(?:\\.\\d{1,4})?|\\.\\d{1,4})(WC?|AC?)?])?")
+    /** The first one Android couldn't read. Sizes in A came with Android 10. */
+    fun wrong(side: String, sdk: Int): String? = side.split(',').map { it.trim() }.firstOrNull { b -> ONE.matchEntire(b).let { it == null || it.groupValues[3].startsWith("A") && sdk < 29 } }
 }
 
 /** Splits `write(a, b),Tab,Control+C` at the commas outside brackets. A bare key comes back as "key". */

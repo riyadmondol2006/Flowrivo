@@ -1,4 +1,4 @@
-"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening shortcuts timer admin.
+"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening silence shortcuts timer admin.
 Usage: services.py <port> <token file> <serial> [names,…]. Run triggers.py first or build the helper with tools/checks/helper/build.sh: it plays the other app."""
 from lib import *
 emulator_only()
@@ -56,7 +56,7 @@ if on('keyboard'):
     r=run('kb',[['ui.keyboard_info'],['var.set',{'name':'Tkb','to':'%kb_open'}],['ui.type',{'text':'Hello 12'}]]); time.sleep(1); same('the keyboard is open and types for a task',(var('Tkb'),field()),('true','Hello 12')); shot=subprocess.run([HERE+'/../device.sh',S,'shot',f'kb-{S}','30%']); sh('input keyevent 4; input keyevent 3')
 if on('dream'):
     screen('Night','DREAM',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Sleep well %Tdr'}}]}); setv(Tdr='Ann'); old=sh('settings get secure screensaver_components'); sh(f'settings put secure screensaver_components {P}/{C}.system.ScreenDream; settings put secure screensaver_enabled 1'); time.sleep(1); root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'); time.sleep(4); d=sh('dumpsys dreams'); same('the screen saver runs','ScreenDream' in d and bool(re.search(r'(mCurrentDream|mCurrentDreamName|mCurrentDreamToken)=(?!null)',d)),True)
-    setv(Tdr='Bob'); time.sleep(1.5); print('     it shows',texts()[:5]); subprocess.run([HERE+'/../device.sh',S,'shot',f'dream-{S}','25%']); sh('input keyevent 224; wm dismiss-keyguard'); sh(f"settings put secure screensaver_components '{old}'")
+    setv(Tdr='Bob'); time.sleep(1.5); print('     it shows',texts()[:5]); subprocess.run([HERE+'/../device.sh',S,'shot',f'dream-{S}','25%']); n=subprocess.run(f"magick {SHOTS}/dream-{S}.png -alpha off -crop 100%x90%+0+0 +repage -resize 25% -colorspace gray -format '%[fx:maxima]' info:",shell=True,capture_output=True,text=True).stdout; same('and its text can be read',float(n or 0)>.6,True); sh('input keyevent 224; wm dismiss-keyguard'); sh(f"settings put secure screensaver_components '{old}'")
 if on('widget'):
     setv(Twd='one',Twt='0'); task('twt',bump('Twt')); screen('Homey','WIDGET',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Say %Twd'}},{'id':'b','type':'button','name':'b','props':{'text':'Press me'},'events':{'tap':{'taskId':'twt'}}}]}); sh('input keyevent 3'); time.sleep(1); r=run('wu',[['wid.update',{'widget':'Homey','add':'true'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(3); tap('Add automatically','ADD AUTOMATICALLY','Add to home screen','Add to Home screen','Add'); time.sleep(4); sh('input keyevent 3'); time.sleep(2)
     if not at('Say'): sh('input swipe 900 1000 100 1000 200'); time.sleep(1)
@@ -68,6 +68,12 @@ if on('controls') and sdk>=30:
 if on('screening') and sdk>=29:
     sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}'); setv(Tcs='0'); task('tcs',[('var.set',{'name':'Tcs','to':'%call_number %call_blocked'})]); flow('fcs',[leaf('call.screened')],'tcs'); r=run('scr',[['phone.screen',{'allow':'block','who':'555666*'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     emu('gsm','call','5556661'); expect('a blocked caller is turned away',lambda:var('Tcs')=='5556661 true',8); time.sleep(1); same('and never rings',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=0'); emu('gsm','cancel','5556661'); emu('gsm','call','5557771'); expect('others get through',lambda:var('Tcs')=='5557771 false',8); same('and ring',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=1'); emu('gsm','cancel','5557771'); run('scr2',[['phone.screen_clear',{}]]); off('fcs')
+if on('silence'):
+    quiet=lambda:'Muted: true' in sh("dumpsys audio | sed -n '/STREAM_RING:/,/Devices/p'"); run('sl0',[['snd.dnd',{'mode':'all'}],['snd.mode',{'mode':'sound'}],['vol.ring',{'level':'4'}],['phone.silence']]); same('without a call the ringer stays on',quiet(),False)
+    for how in ('ends','ends while Flowrivo is closed'):
+        emu('gsm','call','5557777'); expect('     it rings',lambda:'mCallState=1' in sh('dumpsys telephony.registry | grep -m1 mCallState')); time.sleep(1); r=run('sl',[['phone.silence']]); same('a ringing call goes quiet',(r.get('status'),quiet()),('DONE',True)); killed='closed' in how and pid()
+        if killed: sh(f'run-as {P} kill -9 {killed}')
+        emu('gsm','cancel','5557777'); back(40) if killed else None; expect(f'the ringer is back once it {how}',lambda:not quiet(),12)
 if on('shortcuts'):
     setv(Tsc='0'); task('tsc',bump('Tsc')); run('sc',[['wid.shortcuts',{'a':'tsc'}]]); time.sleep(1); d=root(f'dumpsys shortcut'); same('the icon offers the task','task.tsc' in d,True); import hmac; k=re.findall(r'"shortcutSecret">(\w+)',sh(f'run-as {P} cat shared_prefs/engine.xml')); door=lambda t,own: sh(f'am start -n {P}/{C}.system.RunActivity -a com.riyadm.flowrivo.SHORTCUT --es task {t} --es key {hmac.new((k or ["-"])[0].encode(),own.encode(),"sha256").hexdigest()}'); door('tsc','tsc'); expect('and runs it',lambda:N('Tsc')==1,5)
     door('tsc','tout'); time.sleep(1.5); same("another task's key doesn't fit",N('Tsc'),1)

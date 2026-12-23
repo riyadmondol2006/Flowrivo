@@ -95,6 +95,7 @@ class FlowrivoApp : Application() {
         val hub = Hub.create(this)
         com.riyadm.flowrivo.export.Exported.attach(hub) // Export hook: loads the project when this is an exported app
         SafeMode.check(hub)
+        Ringer.restore(hub)
         // Android 8 makes this one for whichever thread asks first, and only the main one will do.
         getSystemService(android.content.ClipboardManager::class.java)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

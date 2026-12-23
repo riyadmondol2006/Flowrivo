@@ -1,6 +1,7 @@
 """An edit in progress must survive turning the phone, a theme change and Android closing the app in the background.
 Usage: state.py <port> <token file> <serial> [recipe,trigger,step,pick,theme]   Run seed.py first."""
 from ui import *
+tall()
 def has(*t): x=' | '.join(words(n) for n in [tree()]); return all(k in x for k in t),x
 def ok(n,c): print('ok  ' if c[0] else 'FAIL',n,'' if c[0] else c[1][:300],flush=True)
 def turn(): sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(2.5); sh('settings put system user_rotation 0'); time.sleep(2)
