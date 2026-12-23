@@ -17,7 +17,7 @@ put('files/exports/icon-check.png',png(256,(200,30,60)))
 def setup(n): put('files/export-setups.json',json.dumps({f'project.{PR}':{'name':'Check app','id':APP,'versionCode':n,'versionName':f'{n}.0','icon':f'/data/user/0/{P}/files/exports/icon-check.png','color':'#224466','start':f'screen:{SC}','values':True,'flows':'on','notice':'Check is running'}}))
 def make(n):
     time.sleep(1.5)  # a change is saved within half a second, and a forced stop doesn't wait for it
-    sh(f'am force-stop {P}; run-as {P} sh -c "rm -f files/exports/*.apk"'); setup(n); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page export/project.{PR}'); time.sleep(5)
+    sh(f'am force-stop {P}; run-as {P} sh -c "rm -f files/exports/*.apk"'); setup(n); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page export/{PR}'); time.sleep(5)
     if not tap('Make the app',12) and not tap(f'Make version {n}',4): print('     page:',texts()[:60])
     return made(f'{O}/check-{n}.apk')
 a=make(1); v=subprocess.run([T+'/apksigner','verify','--verbose','--min-sdk-version','27',a],capture_output=True,text=True).stdout; ok('signed',v.startswith('Verifies'),v); b=subprocess.run([T+'/aapt2','dump','badging',a],capture_output=True,text=True).stdout; ok('name and version',f"name='{APP}' versionCode='1' versionName='1.0'" in b and "application-label:'Check app'" in b,b)
