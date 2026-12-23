@@ -293,7 +293,7 @@ if __name__=='__main__':
     quiet=[c for c in todo if c.cause and c.group in('own','sys','file','sensor') and c.id not in('sys.work','sys.wallpaper','file.photo','sensor.activity')]
     if quiet:
         for f in api('/api/workspace')['flows']:
-            if f['enabled']: f['enabled']=False; api(f"/api/flow/{f['id']}",'PUT',f)
+            if f.get('enabled',True): f['enabled']=False; api(f"/api/flow/{f['id']}",'PUT',f)
         time.sleep(1); b=api('/api/variables')
         for c in quiet:
             try: c.cause()

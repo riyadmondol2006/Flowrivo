@@ -5,12 +5,12 @@ This file is made from the code by `tools/parity.sh`, and a test fails when it's
 | | In the original | In Flowrivo | Same | Better | Limited | Left out | Missing | Obsolete, not counted |
 |---|---|---|---|---|---|---|---|---|
 | Actions | 388 | 386 | 352 | 9 | 25 | 2 | 0 | 38 |
-| Events | 82 | 82 | 74 | 1 | 7 | 0 | 0 | 11 |
+| Events | 82 | 82 | 75 | 2 | 5 | 0 | 0 | 11 |
 | States | 53 | 52 | 46 | 1 | 5 | 1 | 0 | 0 |
 
 Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers have no counterpart in the original.
 
-"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 222 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
+"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 208 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
 
 ## Actions
 
@@ -527,7 +527,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Alarm Changed | 2084 | Next alarm changed | Same |  |
 | Alarm Clock | 305 | Alarm rings | Same |  |
 | Alarm Done | 306 | Alarm stopped | Same |  |
-| Any Sensor | 2088 | Any sensor | Same | Convert Orientation |
+| Any Sensor | 2088 | Any sensor | Same |  |
 | App Changed | 2078 | App changed | Same |  |
 | Assistance Request | 201 | Assistant gesture | Same | Extras |
 | Assistant Action | 2093 | Assistant shortcut | Same |  |
@@ -535,12 +535,12 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Battery Changed | 203 | Battery changed | Same |  |
 | Battery Full | 205 | Battery full | Same |  |
 | Battery Overheating | 206 | Battery overheating | Same |  |
-| Button Widget Clicked | 462 | Button tapped | Same | New Button State |
+| Button Widget Clicked | 462 | Button tapped | Same |  |
 | Button: Camera | 215 | Key pressed | Same |  |
 | Button: Long Search | 216 | Assistant gesture | Same |  |
-| Calendar Changed | 2102 | Calendar changed | Limited. Android doesn't say what changed | Added, Updated, Deleted, Other |
+| Calendar Changed | 2102 | Calendar changed | Same |  |
 | Call Screened | 2094 | Call screened | Same |  |
-| Card Mounted | 134 | Storage added | Same | Card Title |
+| Card Mounted | 134 | Storage added | Same |  |
 | Card Removed | 136 | Storage pulled out | Same |  |
 | Card Unmounted | 135 | Storage ejected | Same |  |
 | Clipboard Changed | 2097 | Clipboard changed | Limited. Android 10 and later allow it only for the active keyboard |  |
@@ -585,8 +585,8 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Plugin | 10000 | Plugin event | Same |  |
 | Quick Setting Clicked | 2050 | Tile tapped | Same |  |
 | Received Data SMS | 8 | Data SMS received | Same |  |
-| Received Share | 2101 | Shared to Flowrivo | Same | Share Trigger, Files, Action, Categories |
-| Received Text | 7 | Text received | Limited. MMS arrives without its text | SIM Card, MMS Body |
+| Received Share | 2101 | Shared to Flowrivo | Same | Share Trigger, Action, Categories |
+| Received Text | 7 | Text received | Better. Picture messages with their sender and text |  |
 | Remote Action Token Changed | 2100 | Remote token changed | Same |  |
 | SMS Failure | 2010 | Text failed | Same |  |
 | SMS Success | 2005 | Text sent | Same |  |
@@ -617,7 +617,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Any Sensor | 190 | Sensor reading | Same |  |
 | Auto-Sync | 135 | Auto-sync | Same |  |
 | BT Connected | 3 | Bluetooth device connected | Same |  |
-| BT Near | 4 | Bluetooth device nearby | Better. iBeacon ids and signal limits | Major Device Class, Standard Devices, Low-Energy (LE) Devices, Unpaired Devices, Toggle BlueTooth |
+| BT Near | 4 | Bluetooth device nearby | Better. iBeacon ids and signal limits | Major Device Class, Toggle BlueTooth |
 | BT Status | 2 | Bluetooth | Same |  |
 | Battery Level | 140 | Battery level | Same |  |
 | Battery Temperature | 141 | Battery temperature | Same |  |
@@ -640,7 +640,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Light Level | 103 | Light level | Limited. Measured in lux, not percent |  |
 | Magnetic Field | 106 | Magnetic field | Same |  |
 | Matter Light (Experimental) | 193 |  | Left out. Matter needs Google's home service. Use the MQTT message trigger, or Home Assistant through HTTP request |  |
-| Media Button | 105 | Media button held | Same | Held Down, Grab, Stop Event |
+| Media Button | 105 | Media button held | Same | Held Down, Stop Event |
 | Missed Call | 107 | Unseen missed call | Same |  |
 | Mobile Network | 110 | Mobile data connected | Same |  |
 | NFC Status | 195 | NFC | Same |  |

@@ -14,10 +14,10 @@ case $1 in
   $A shell "cmd notification allow_dnd $P; cmd notification allow_listener $P/com.riyadm.flowrivo.system.NoteListener; dumpsys deviceidle whitelist +$P; pm grant $P android.permission.WRITE_SECURE_SETTINGS; settings put secure enabled_accessibility_services $P/com.riyadm.flowrivo.system.Access; settings put secure accessibility_enabled 1; logcat -b crash -c" >/dev/null 2>&1
   # A busy computer makes everything on the emulator look stuck. SLOW=1 lifts Android's time limits for Flowrivo, until "am clear-debug-app". Without it, slowness shows up as it would for a person.
   [ -n "$SLOW" ] && $A shell am set-debug-app --persistent $P || $A shell am clear-debug-app; $A shell settings delete global hide_error_dialogs >/dev/null; "$SELF" ${A##* } tap Wait | grep tapped
-  "$SELF" ${A##* } start; sleep 5
-  # However slowly the pages come up: press on until browser access is on.
-  for i in $(seq 25); do "$SELF" ${A##* } tap "Allow on my Wi-Fi" | grep tapped && break; "$SELF" ${A##* } tap "Get started" | grep tapped || "$SELF" ${A##* } tap Wait | grep tapped || "$SELF" ${A##* } start remote >/dev/null; sleep 2; done; sleep 3
-  "$SELF" ${A##* } texts | grep -oE '#[0-9a-f]{48}' | tr -d '#' > $R/token-${A##* }; $A forward tcp:${2:-18765} tcp:8765 >/dev/null; [ -s $R/token-${A##* } ] && echo "ready: port ${2:-18765}, token $R/token-${A##* }" || { echo "setup failed"; exit 1; };;
+  # The welcome page and the browser switch are settings, written before the first start. Tapping through them fails on a slow day.
+  T=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'); printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"onboarded\" value=\"true\" /><boolean name=\"webUi\" value=\"true\" /><string name=\"webUiToken\">$T</string></map>" | $A shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/settings.xml'"
+  echo $T > $R/token-${A##* }; $A forward tcp:${2:-18765} tcp:8765 >/dev/null; "$SELF" ${A##* } start
+  for i in $(seq 60); do curl -s -m 5 -H "Authorization: Bearer $T" localhost:${2:-18765}/api/status | grep -q '"engine":true' && echo "ready: port ${2:-18765}, token $R/token-${A##* }" && exit; sleep 2; done; echo "setup failed"; exit 1;;
  start) $A shell am start -W -n $P/com.riyadm.flowrivo.ui.MainActivity ${2:+--es page $2} 2>&1 | grep -E 'Status|TotalTime|Error';;
  shot) $A exec-out screencap -p > $R/shots/$2.png; magick $R/shots/$2.png -resize ${3:-40%} $R/shots/$2.jpg;;
  crash) $A logcat -d -b crash | grep -vE '^-+' | tail -${2:-25} | cut -c1-220;;
