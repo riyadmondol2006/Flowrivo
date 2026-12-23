@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,8 +126,9 @@ private const val APK = "application/vnd.android.package-archive"
 /** The signing key can leave the phone, because losing it means no exported app can ever be updated again. */
 @Composable private fun KeyRows(hub: Hub, say: (String) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); var tick by remember { mutableIntStateOf(0) }; val has = remember(tick, Exporter.state.collectAsState().value) { Exporter.hasKey(hub) }
-    var ask by remember { mutableStateOf(false) }; var out by remember { mutableStateOf<ByteArray?>(null) }; var got by remember { mutableStateOf<ByteArray?>(null) }; var fresh by remember { mutableStateOf<SigningKey?>(null) }; var working by remember { mutableStateOf(false) }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-pkcs12")) { u -> val b = out; out = null; if (u != null && b != null) scope.launch { runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(u)!!.use { it.write(b) } } }.onSuccess { say("Key saved. Keep the password somewhere safe too") }.onFailure { say("The key couldn't be saved") } } }
+    // Android may build this page anew while its own file window is open. What is on its way in or out has to outlast that.
+    var ask by kept { false }; var out by rememberSaveable { mutableStateOf<ByteArray?>(null) }; var got by rememberSaveable { mutableStateOf<ByteArray?>(null) }; var fresh by remember { mutableStateOf<SigningKey?>(null) }; var working by remember { mutableStateOf(false) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-pkcs12")) { u -> val b = out; out = null; if (u != null) scope.launch { runCatching { withContext(Dispatchers.IO) { c.contentResolver.openOutputStream(u)!!.use { it.write(b!!) } } }.onSuccess { say("Key saved. Keep the password somewhere safe too") }.onFailure { say("The key couldn't be saved") } } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) runCatching { c.contentResolver.openInputStream(u)!!.use { i -> i.readBytes().also { require(it.size < 1_000_000) } } }.onSuccess { got = it }.onFailure { say("That file couldn't be opened") } }
     fun take(k: SigningKey) { Exporter.keep(hub, k); fresh = null; tick++; say("Exports now use this key") }
     Heading("Signing key"); Text("Android only installs an update that is signed with the same key as before. Yours is made on this phone and stays here until you save a copy.", Modifier.padding(4.dp, 0.dp, 4.dp, 10.dp), MaterialTheme.colorScheme.onSurfaceVariant)
