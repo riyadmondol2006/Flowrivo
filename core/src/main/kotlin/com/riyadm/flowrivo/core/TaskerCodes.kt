@@ -68,7 +68,7 @@ object TaskerCodes {
         on(47) {
             to("scr.show"); copy("screen" to 0, "locked" to 6); val m = n(1) ?: 0; val mode = when { m <= 3 -> "overlay"; m <= 7 -> "dialog"; else -> "fullscreen" }; set("mode", mode); if (m in 1..3) set("block", true)
             if (mode == "overlay") { listOf("x" to 2, "y" to 3).forEach { (k, i) -> if (isVar(i)) { set(k, s(i)); note("The position came from a variable from 0 to 200. Here it's a percentage") } else set(k, "${(n(i) ?: 100) / 2}%") }; set("drag", false) }
-            set("wait", !on(7)); unsure("how this screen opens")
+            set("wait", !on(7)); set("share", true); unsure("how this screen opens")
         }
         on(48, 49) { to("scr.hide"); copy("screen" to 0) }
         on(480) { to("scr.hide"); copy("screen" to 0); if (s(0).isBlank()) note("Name the screen to close") }
@@ -312,7 +312,7 @@ object TaskerCodes {
         2101 to mapOf("rs_text" to "share_text", "rs_subject" to "share_subject", "rs_files" to "share_files", "rs_mime_type" to "share_type", "rs_package" to "share_app"),
     )
     /** What tasks behind a screen element could read. */
-    val sceneOutputs = mapOf("new_val" to "value", "tap_label" to "value", "select_labels" to "value", "label" to "value", "url" to "value", "scene_name" to "screen", "element_name" to "element", "event_type" to "event")
+    val sceneOutputs = mapOf("new_val" to "value", "old_val" to "old_value", "tap_label" to "value", "tap_index" to "index", "select_labels" to "selected", "select_indices" to "selected_index", "key_name" to "value", "coord" to "value", "label" to "value", "url" to "value", "scene_name" to "screen", "element_name" to "element", "event_type" to "event")
 
     /** Built-in variables we have under another name. */
     val globals = mapOf("LOCN" to "LOC", "LOCNACC" to "LOCACC", "LOCNTMS" to "LOCTMS", "NIGHT" to "DARK", "KEYG" to "LOCKED", "MUTED" to "MIC", "SILENT" to "RINGER")

@@ -24,6 +24,10 @@ val VAR_NAME = Regex("[A-Za-z][A-Za-z0-9_]*")
 open class MemoryVarStore(initial: Map<String, String> = emptyMap()) : VarStore {
     private val scalars = LinkedHashMap<String, String>()
     private val arrays = LinkedHashMap<String, TreeMap<Int, String>>()
+    private val watchers = java.util.concurrent.CopyOnWriteArrayList<(String) -> Unit>()
+
+    /** Tells [f] the name after every change, `list()` when a whole list was replaced. Call what comes back to stop. */
+    open fun watch(f: (String) -> Unit): () -> Unit { watchers += f; return { watchers -= f } }
 
     init { initial.forEach { (k, v) -> putRaw(k, v) } }
 
@@ -47,18 +51,35 @@ open class MemoryVarStore(initial: Map<String, String> = emptyMap()) : VarStore 
         val el = split(name) ?: return null
         return arrays[el.first]?.get(el.second)
     }
-    @Synchronized override fun set(name: String, value: String?) = putRaw(name, value)
+    override fun set(name: String, value: String?) { synchronized(this) { putRaw(name, value) }; watchers.forEach { it(name) } }
     @Synchronized override fun array(name: String): Map<Int, String> = arrays[name]?.let { TreeMap(it) } ?: emptyMap()
-    @Synchronized override fun setArray(name: String, values: List<String>?) {
-        if (values.isNullOrEmpty()) arrays.remove(name)
-        else arrays[name] = TreeMap<Int, String>().apply { values.forEachIndexed { i, v -> put(i + 1, v) } }
+    override fun setArray(name: String, values: List<String>?) {
+        synchronized(this) {
+            if (values.isNullOrEmpty()) arrays.remove(name)
+            else arrays[name] = TreeMap<Int, String>().apply { values.forEachIndexed { i, v -> put(i + 1, v) } }
+        }
+        watchers.forEach { it("$name()") }
     }
     @Synchronized override fun names(): Set<String> = LinkedHashSet<String>().apply { addAll(scalars.keys); addAll(arrays.keys.map { "$it()" }) }
-    @Synchronized fun snapshot(): Map<String, String> = LinkedHashMap<String, String>().apply {
+    @Synchronized open fun snapshot(): Map<String, String> = LinkedHashMap<String, String>().apply {
         putAll(scalars)
         arrays.forEach { (n, m) -> m.forEach { (i, v) -> put("$n$i", v) } }
     }
     @Synchronized fun clearAll() { scalars.clear(); arrays.clear() }
+}
+
+/**
+ * What a task started from a screen works with when that screen shares its variables. [about] says what was touched and belongs to
+ * this one run. Everything else is [shared] with the task that opened the screen, so both see each change at once.
+ */
+class SharedVars(private val shared: MemoryVarStore, private val about: Map<String, String>) : MemoryVarStore(about) {
+    override fun get(name: String): String? = if (name in about) super.get(name) else shared.get(name)
+    override fun set(name: String, value: String?) = if (name in about) super.set(name, value) else shared.set(name, value)
+    override fun array(name: String): Map<Int, String> = shared.array(name)
+    override fun setArray(name: String, values: List<String>?) = shared.setArray(name, values)
+    override fun names(): Set<String> = shared.names() + super.names()
+    override fun watch(f: (String) -> Unit): () -> Unit { val a = shared.watch(f); val b = super.watch(f); return { a(); b() } }
+    override fun snapshot(): Map<String, String> = shared.snapshot() + super.snapshot()
 }
 
 /**

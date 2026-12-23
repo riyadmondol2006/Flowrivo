@@ -43,6 +43,8 @@ data class RunRequest(
     val handlesError: Boolean = false,
     /** Gets the task's own variables as they are at the end. */
     val leaves: ((Map<String, String>) -> Unit)? = null,
+    /** The variables of the task that opened a screen, for a task started there that works on the same ones. */
+    val shared: MemoryVarStore? = null,
 ) {
     /** What started this, in the words `%caller1` uses: `profile=enter:Night`, `task=Backup`, `ui`, `external`. */
     val caller: String get() {
@@ -266,10 +268,11 @@ class TaskRunner(
     private class Outcome(val status: RunStatus, val message: String)
 
     private suspend fun execute(request: RunRequest, debugger: Debugger?, parent: Run?, wanted: () -> Boolean = { true }): Pair<RunTrace, Run> = supervisorScope {
-        val locals = MemoryVarStore(request.task.params.filter { it.default.isNotEmpty() }.associate { cleanName(it.name) to it.default } + request.inputs.mapKeys { cleanName(it.key) })
+        val start = request.task.params.filter { it.default.isNotEmpty() }.associate { cleanName(it.name) to it.default }; val given = request.inputs.mapKeys { cleanName(it.key) }
+        val locals = request.shared?.let { s -> start.forEach { (k, v) -> if (s.get(k) == null) s.set(k, v) }; SharedVars(s, given) } ?: MemoryVarStore(start + given)
         val run = Run(ids.incrementAndGet(), request, this@TaskRunner, (parent?.depth ?: -1) + 1, locals, debugger, parent?.top, parent?.globals ?: if (request.dryRun) privateCopy(globals) else globals, parent, now)
         val started = now()
-        var trace = RunTrace(run.id, request.task.id, request.task.name, request.source, request.flowId, started, inputs = request.inputs, dryRun = request.dryRun)
+        var trace = RunTrace(run.id, request.task.id, request.task.name, request.source, request.flowId, started, inputs = request.shared?.let { it.snapshot() + request.inputs } ?: request.inputs, dryRun = request.dryRun)
         // Every ordinary ending is a value; only real cancellation crosses the coroutine boundary as an exception.
         val job = async(start = CoroutineStart.LAZY) {
             try {
