@@ -21,6 +21,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -31,6 +33,7 @@ import com.riyadm.flowrivo.*
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.system.ScreenEvent
 import com.riyadm.flowrivo.ui.FlowrivoTheme
+import com.riyadm.flowrivo.ui.lightBars
 import com.riyadm.flowrivo.ui.prompt.overLock
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
@@ -166,7 +169,9 @@ open class ScreenActivity : ComponentActivity() {
         setContent { FlowrivoTheme(hub.prefs) {
             BackHandler { l.leave() }
             when (mode) {
-                ScreenMode.FULLSCREEN, ScreenMode.DREAM -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } }
+                ScreenMode.FULLSCREEN, ScreenMode.DREAM -> { val back = pageColor(l); val v = androidx.compose.ui.platform.LocalView.current
+                    if (back != null) SideEffect { lightBars(window, v, back.luminance() > .5f) }
+                    Surface(Modifier.fillMaxSize(), color = back ?: MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } }
                 ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
                 else -> Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } }
             }
@@ -175,6 +180,9 @@ open class ScreenActivity : ComponentActivity() {
     @android.annotation.SuppressLint("RestrictedApi") override fun dispatchKeyEvent(e: KeyEvent) = mine?.key(e, currentFocus) == true || super.dispatchKeyEvent(e)
     override fun onDestroy() { super.onDestroy(); if (isFinishing) mine?.close(null) }
 }
+
+/** A page's own background goes all the way to the edges, also when the page was drawn for a smaller phone. */
+@Composable private fun pageColor(l: LiveScreen): Color? { val g by Hub.get.globals.version.collectAsState(); return themeColor(remember(g, l.locals.toMap(), l.props(l.def.root)["background"]) { l.expander().expand(l.props(l.def.root)["background"].orEmpty()) })?.takeIf { it.alpha == 1f } }
 
 /** Dialogs and sheets have a window of their own, and keys go there instead of to the page behind. */
 @Composable private fun Keys(l: LiveScreen) { val v = androidx.compose.ui.platform.LocalView.current
