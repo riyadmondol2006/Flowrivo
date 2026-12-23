@@ -10,6 +10,19 @@ def notes(): return sh(f"dumpsys notification --noredact | grep -A60 'Notificati
 def msg(r): return ' '.join(s.get('message') or '' for s in r.get('steps',[]))+' '+str(r.get('message'))
 def note(f): return api('/api/status').get('flows',{}).get(f,{}).get('note','')
 def shot(n): subprocess.run([HERE+'/../device.sh',S,'shot',f'gaps-{n}-{S}','30%'])
+def box(a): return list(map(int,re.findall(r'\d+',a['bounds'])))
+def press(title,button):
+    """Presses a button on one of our notifications, wherever it hides: below others, in a group, or folded up."""
+    sh('cmd statusbar expand-notifications'); time.sleep(2)
+    for _ in range(9):
+        l=nodes(); named=[a for a in l if a.get('text')==title]; want=[a for a in l if (a.get('text') or a.get('content-desc') or '').lower()==button.lower()]
+        if named:
+            y=box(named[0])[1]; under=[a for a in want if -40<box(a)[1]-y<700]
+            if under: b=box(under[0]); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1); sh('cmd statusbar collapse'); return True
+            fold=[a for a in l if (a.get('content-desc') or '')=='Expand' and abs(box(a)[1]-y)<130]
+            if fold: b=box(fold[0]); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); continue
+        sh('input swipe 540 1700 540 900 400'); time.sleep(1.2)
+    print('     on the shade:',[a.get('text') for a in nodes() if a.get('text')][-30:]); sh('cmd statusbar collapse'); return False
 eq=lambda n,v='1': leaf('var.is',{'name':n,'op':'EQ','value':v})
 home()
 if on('json'):
@@ -43,24 +56,23 @@ if on('place'):
     ok('it notices arriving by GPS',expect('arrived',lambda:(fix(51.5,-0.12,1),(var('Gin') or '').startswith('in'))[1],70)); ok('and leaving',expect('left',lambda:(fix(48.0,2.0,1),var('Gin')=='out')[1],70))
     sh('cmd location set-location-enabled false' if sdk>=30 else 'settings put secure location_mode 0'); time.sleep(2); r=run('gl3',[['loc.get',{'source':'gps','timeout':10}]]); ok('with GPS off it says so instead of trying something else','GPS is switched off' in msg(r),msg(r)); locate(); off('gfp'); pref('locationSec','120')
 if on('running'):
-    api('/api/task/grun','PUT',{'id':'grun','name':'Long haul','showRunning':True,'steps':[{'id':'a','type':'flow.wait','args':{'s':'60'}}]}); api('/api/task/gshort','PUT',{'id':'gshort','name':'Quick one','showRunning':True,'steps':[{'id':'a','type':'var.set','args':{'name':'Gq','to':'1'}}]}); api('/api/task/gplain','PUT',{'id':'gplain','name':'Plain one','steps':[{'id':'a','type':'flow.wait','args':{'s':'4'}}]})
+    api('/api/task/grun','PUT',{'id':'grun','name':'Long haul','showRunning':True,'steps':[{'id':'a','type':'flow.wait','args':{'s':'120'}}]}); api('/api/task/gshort','PUT',{'id':'gshort','name':'Quick one','showRunning':True,'steps':[{'id':'a','type':'var.set','args':{'name':'Gq','to':'1'}}]}); api('/api/task/gplain','PUT',{'id':'gplain','name':'Plain one','steps':[{'id':'a','type':'flow.wait','args':{'s':'4'}}]})
     import threading
     go=lambda i:threading.Thread(target=api,args=(f'/api/run/{i}','POST',{}),daemon=True).start()
     api('/api/run/gshort','POST',{}); go('gplain'); time.sleep(2.5); n=notes(); ok('a quick task and one that never asked show nothing','Quick one' not in n and 'Plain one' not in n,n)
-    go('grun'); expect('a long one shows itself',lambda:'Long haul is running' in notes(),8); sh('cmd statusbar expand-notifications'); time.sleep(2); shot('running'); p=at('Stop') or at('STOP')
-    if not p: h=at('Long haul is running'); h and sh(f'input swipe {h[0]} {h[1]} {h[0]} {h[1]+400} 300'); time.sleep(1.5); p=at('Stop') or at('STOP')
-    ok('with a stop button',bool(p),texts()); p and sh(f'input tap {p[0]} {p[1]}'); sh('cmd statusbar collapse'); expect('which stops it',lambda:[x for x in api('/api/runs') if x.get('taskName')=='Long haul'][0].get('status')=='STOPPED',8); expect('and it is gone',lambda:'Long haul' not in notes(),6)
+    go('grun'); expect('a long one shows itself',lambda:'Long haul is running' in notes(),8); 
+    # Its clock keeps the shade moving, which "uiautomator" can't read, so Flowrivo's own notification access presses the button. The picture is for looking at.
+    sh('cmd statusbar expand-notifications'); time.sleep(2); shot('running'); r=run('stop',[['alert.cancel_other',{'title':'Long haul is running','do':'button','button':'Stop'}]]); ok('with a stop button',r.get('status')=='DONE',msg(r)); sh('cmd statusbar collapse'); expect('which stops it',lambda:[x for x in api('/api/runs') if x.get('taskName')=='Long haul'][0].get('status')=='STOPPED',8); expect('and it is gone',lambda:'Long haul' not in notes(),6)
 if on('quiet'):
     home(); bad=lambda i,n,**k: api(f'/api/task/{i}','PUT',{'id':i,'name':n,'steps':[{'id':'a','type':'file.read','args':{'file':'/sdcard/not there','var':'t'}}],**k}); bad('gloud','Loud one'); bad('gquiet','Hush one',quietErrors=True)
     for i in ('gloud','gquiet'): api(f'/api/run/{i}','POST',{})
-    time.sleep(1.5); n=notes(); ok('only the task that may speak up does','Loud one' in n and 'Hush one' not in n,n); sh('cmd statusbar expand-notifications'); time.sleep(2); p=at("Don't tell me again") or at("DON'T TELL ME AGAIN")
-    if not p: h=at("Loud one didn't finish"); h and sh(f'input swipe {h[0]} {h[1]} {h[0]} {h[1]+400} 300'); time.sleep(1.5); p=at("Don't tell me again") or at("DON'T TELL ME AGAIN")
-    ok('the notification offers to stop',bool(p),texts()); p and sh(f'input tap {p[0]} {p[1]}'); sh('cmd statusbar collapse'); time.sleep(1.5); t=[t for t in api('/api/workspace')['tasks'] if t['id']=='gloud'][0]; ok('and the task remembers',t.get('quietErrors') is True,t); api('/api/run/gloud','POST',{}); time.sleep(1.5); ok('from then on it is quiet','Loud one' not in notes(),notes())
+    time.sleep(1.5); n=notes(); ok('only the task that may speak up does','Loud one' in n and 'Hush one' not in n,n); ok('the notification offers to stop',press("Loud one didn't finish","Don't tell me again")); time.sleep(1.5); t=[t for t in api('/api/workspace')['tasks'] if t['id']=='gloud'][0]; ok('and the task remembers',t.get('quietErrors') is True,t); api('/api/run/gloud','POST',{}); time.sleep(1.5); ok('from then on it is quiet','Loud one' not in notes(),notes())
 if on('pace'):
     locate(); [pref(k,v) for k,v in (('locationSec','30'),('cellCheckSec','20'),('wifiScanSec','30'),('offCheckSec','60'))]; task('gp',[('var.add',{'name':'Gpn'})])
     flow('gpc',[leaf('place.cell',{'cells':'nowhere'})],'gp'); flow('gpw',[leaf('net.wifi_near',{'ssid':'nowhere'})],'gp'); setv(Gin='-'); task('gin',[('var.set',{'name':'Gin','to':'in'})]); [(emu('geo','fix','2.0','48.0'),time.sleep(1)) for _ in range(3)]; flow('gpl',[leaf('place.near',{'place':'51.5,-0.12','radius':'200'})],'gin'); time.sleep(4)
-    alarms=lambda:sorted(set(re.findall(r'alarm:look\.(\w+)',sh('dumpsys alarm'))));
-    def every(): return re.findall(r'@\+([0-9a-z]+)',' '.join(l for l in sh('dumpsys location').split('\n') if P in l and 'Request' in l))
+    alarms=lambda:sorted(set(re.findall(r'tag=\S*alarm:look\.(\w+)',sh('dumpsys alarm'))));
+    # Only what's asked for now. Android also lists what was asked for before.
+    def every(): return re.findall(r'@\+([0-9a-z]+)',' '.join(l for l in sh('dumpsys location').split('\n') if re.match(rf'\s*\d+/{P}',l) and 'Request' in l))
     a=every(); ok('no wake-ups for this with the screen on',alarms()==[],alarms()); sh('svc power stayon false; input keyevent 223'); time.sleep(4); b=every(); al=alarms(); ok('with the screen off, towers and Wi-Fi wait for one shared alarm',al==['cell','wifi'],al); print('     location every',sorted(set(a)),'then',sorted(set(b))); sdk>=31 and ok('and location is asked for less often',any('1m' in x for x in b) and not any('1m' in x for x in a),(a,b))
     n0=time.time(); [(emu('geo','fix','-0.12','51.5'),time.sleep(1)) for _ in range(3)]; ok('arriving with the screen off still counts',expect('noticed',lambda:(emu('geo','fix','-0.12','51.5'),var('Gin')=='in')[1],100)); time.sleep(max(0,65-(time.time()-n0))); ok('and the next look is planned again',alarms()==['cell','wifi'],alarms())
     sh('input keyevent 224; wm dismiss-keyguard; svc power stayon true'); time.sleep(3); ok('back on, back to normal',alarms()==[] and (sdk<31 or not any('1m' in x for x in every())),(alarms(),every())); [off(x) for x in ('gpc','gpw','gpl')]; [pref(k,v) for k,v in (('locationSec','120'),('cellCheckSec','120'),('wifiScanSec','120'),('offCheckSec','300'))]
