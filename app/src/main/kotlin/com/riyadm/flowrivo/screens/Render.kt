@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.VideoView
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -103,6 +102,7 @@ fun RenderNode(n: UiNode, l: LiveScreen, tick: Int, outer: Modifier = Modifier, 
     if (p("corner").isNotEmpty()) m = m.clip(shape)
     p("border").split(',').let { b -> b[0].toFloatOrNull()?.takeIf { it > 0 }?.let { m = m.border(it.dp, themeColor(b.getOrElse(1) { "" }) ?: MaterialTheme.colorScheme.outline, shape) } }
     val taps = n.events.containsKey("tap") || n.events.containsKey("long"); if (taps && n.type !in setOf("button", "iconbutton", "fab", "map")) m = m.combinedClickable(onLongClick = { l.act(n, "long") }) { l.act(n, "tap") }
+    if (n.type in setOf("button", "iconbutton", "fab") && n.events.containsKey("long")) m = m.holdable { l.act(n, "long") }
     if (n.events.containsKey("swipe_left") || n.events.containsKey("swipe_right")) m = m.pointerInput(n.id) { var d = 0f; detectDragGestures({ d = 0f }, { if (d < -120) l.act(n, "swipe_left") else if (d > 120) l.act(n, "swipe_right") }) { _, a -> d += a.x } }
     edges(p("padding"))?.let { if (n.type != "card") m = m.padding(it) }
 
@@ -162,7 +162,7 @@ private class WebGate { var shown = ""; var done: String? = null; var home: Pair
 @SuppressLint("SetJavaScriptEnabled")
 @Composable private fun WebElement(m: Modifier, url: String, html: String, js: Boolean, open: Boolean, cmd: String?, runs: LiveScreen?, loaded: (String) -> Unit) {
     val hub = Hub.get; val gate = remember { WebGate() }; val home = if (html.isNotBlank()) OWN_PAGE else if ("://" in url) url else "https://$url"; gate.home = if (html.isNotBlank() || open) home.toUri().let { it.scheme to it.authority } else null
-    AndroidView({ c -> WebView(c).apply { settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; webViewClient = object : WebViewClient() {
+    AndroidView({ c -> WebView(c).apply { settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; webViewClient = object : com.riyadm.flowrivo.system.CalmWebClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { if (r.isForMainFrame) gate.at(r.url.toString()); return false }
             override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) = gate.at(u.orEmpty())
             override fun onPageFinished(v: WebView?, u: String?) = loaded(u.orEmpty()) }

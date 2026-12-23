@@ -105,8 +105,8 @@ class StepScope internal constructor(
     fun str(key: String): String = resolved.getOrPut(key) { expander.expand(raw(key)) }
     fun opt(key: String): String? = str(key).ifBlank { null }
     fun req(key: String): String = str(key).ifBlank { fail("${spec.field(key)?.label ?: key} is empty") }
-    fun num(key: String): Double = numOpt(key) ?: fail("${spec.field(key)?.label ?: key} needs a number, got \"${str(key)}\"")
-    fun numOpt(key: String): Double? = str(key).trim().ifEmpty { null }?.let { it.toDoubleOrNull() ?: if (Maths.isUnset(it)) null else Maths.evalOrNull(it) }
+    fun num(key: String): Double = numOpt(key) ?: fail("${spec.field(key)?.label ?: key} is empty")
+    fun numOpt(key: String): Double? = str(key).trim().ifEmpty { null }?.let { it.toDoubleOrNull() ?: if (Maths.isUnset(it)) null else Maths.evalOrNull(it) ?: fail("${spec.field(key)?.label ?: key} needs a number, got \"$it\"") }
     fun int(key: String): Int = num(key).toInt()
     fun intOpt(key: String): Int? = numOpt(key)?.toInt()
     fun int(key: String, fallback: Int): Int = intOpt(key) ?: fallback

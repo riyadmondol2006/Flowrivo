@@ -12,6 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.riyadm.flowrivo.Hub
 import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.system.*
 import com.riyadm.flowrivo.screens.LiveScreen
 import com.riyadm.flowrivo.system.Files
 import com.riyadm.flowrivo.system.Flash
@@ -121,9 +122,22 @@ object Scripts {
         val err = CompletableDeferred<String?>(); var complaint = ""
         withContext(Dispatchers.Main) { val w = WebView(hub.app); try {
             w.settings.javaScriptEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false; w.addJavascriptInterface(bridge, "__f"); w.webChromeClient = dialogs(hub) { complaint = it }
-            val loaded = CompletableDeferred<Unit>(); w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView?, u: String?) { loaded.complete(Unit) } }; w.loadDataWithBaseURL(HOME, "<html></html>", "text/html", "utf-8", null); loaded.await()
-            w.evaluateJavascript(body) { r -> err.complete(when (r) { "\"ok\"" -> null; null, "null" -> complaint.ifBlank { "It can't be read. Look for a missing bracket or quote" }; else -> runCatching { JSONArray("[$r]").getString(0) }.getOrDefault(r) }) }
-            withTimeoutOrNull(sec * 1000L) { val e = err.await(); if (e == null && !autoExit) done.await() } ?: s.fail("The script ran longer than $sec seconds")
+            val loaded = CompletableDeferred<Unit>(); w.webViewClient = object : CalmWebClient({ err.complete("Android stopped the page that runs scripts. This one may need too much memory, or another script never ended. Try it again"); loaded.complete(Unit); done.complete(Unit) }) { override fun onPageFinished(v: WebView?, u: String?) { loaded.complete(Unit) } }; w.loadDataWithBaseURL(HOME, "<html></html>", "text/html", "utf-8", null); loaded.await()
+            w.evaluateJavascript(body) { r ->
+                fun text(x: String) = runCatching { JSONArray("[$x]").getString(0) }.getOrDefault(x)
+                when {
+                    r == "\"ok\"" -> err.complete(null)
+                    r != null && r != "null" -> err.complete(text(r))
+                    complaint.isNotBlank() -> err.complete(complaint)
+                    // No answer at all means the page couldn't even read the script, so ask it why.
+                    else -> w.evaluateJavascript("(function(){try{new Function(${JSONObject.quote("$pre$code").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")});return ''}catch(e){return String(e)}})()") { x -> err.complete(text(x.orEmpty()).takeIf { it.isNotBlank() && it != "null" } ?: "It can't be read. Look for a missing bracket or quote") }
+                }
+            }
+            withTimeoutOrNull(sec * 1000L) { val e = err.await(); if (e == null && !autoExit) done.await() } ?: run {
+                // A script that never ends would keep the page process busy, and every later script waits in line behind it.
+                if (!err.isCompleted && android.os.Build.VERSION.SDK_INT >= 29) w.webViewRenderProcess?.terminate()
+                s.fail("The script ran longer than $sec seconds")
+            }
         } finally { w.stopLoading(); w.destroy() } }
         single.toMap().forEach { (k, v) -> s.set(k, v) }; many.toMap().forEach { (k, v) -> s.setList(k, v) }; logs.toList().forEach { s.log(it) }; err.await()?.let { s.fail("Script error: ${it.lines().first()}") }
         if (stop == true) s.fail("The script stopped the task") else if (stop == false) { hub.runner.stop(s.run.id); currentCoroutineContext().ensureActive() }

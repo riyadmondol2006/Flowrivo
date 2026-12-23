@@ -103,6 +103,7 @@ class Prefs(ctx: Context) {
     var runsOnMark by P("")
 
     fun raw(): Map<String, *> = sp.all
+    fun knows(key: String) = key in known
     fun put(key: String, value: String): Boolean {
         val v = readPref(known[key], value) ?: return false
         sp.edit { when (v) { is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is Long -> putLong(key, v); else -> putString(key, v as String) } }

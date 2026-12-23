@@ -154,7 +154,7 @@ class NoteListener : NotificationListenerService() {
         if (s.packageName != packageName) { lastTitle = ev.title; sig.notes.tryEmit(ev) }
     }
     override fun onNotificationRemoved(s: StatusBarNotification, map: RankingMap?, reason: Int) { val sig = me ?: return; val known = s.key in sig.activeNotes.value; sig.activeNotes.update { it - s.key }; if (known || reason != REASON_SNOOZED) sig.notes.tryEmit(read(s, if (reason == REASON_CLICK) NoteEvent.Kind.CLICKED else NoteEvent.Kind.REMOVED, false)) }
-    companion object { @Volatile var live: NoteListener? = null; private set; @Volatile var lastTitle = ""; private set; fun need() = live ?: throw StepFailure("Flowrivo can't read notifications yet", Need.NOTIFICATION_ACCESS) }
+    companion object { @Volatile var live: NoteListener? = null; private set; @Volatile var lastTitle = ""; private set; fun need() = live?.takeIf { Access.notesAllowed(it) } ?: throw StepFailure("Flowrivo can't read notifications yet", Need.NOTIFICATION_ACCESS) }
 }
 /** Holds back a chatty app's repeat notifications. */
 object Throttle { val rules = ConcurrentHashMap<String, Long>(); private val last = ConcurrentHashMap<String, Long>(); fun pass(pkg: String): Boolean { val gap = rules[pkg] ?: return true; val n = System.currentTimeMillis(); if (n - (last[pkg] ?: 0) < gap) return false; last[pkg] = n; return true } }

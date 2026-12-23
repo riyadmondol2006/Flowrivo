@@ -11,25 +11,27 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 object InputActions {
     private fun Fields.close(def: Int = 30, legacy: Int = -1) = number("timeout", "Close after", def, 0, unit = "s", legacy = legacy, advanced = true, hint = "0 stays open")
-    private suspend fun StepScope.ask(p: Prompt): Answer = Prompts.ask(hub, p, (intOpt("timeout") ?: 0) * 1000L) { text, need -> fail(text, need) }
+    private fun Fields.locked(legacy: Int = -1) = switch("locked", "Show over the lock screen", legacy = legacy, advanced = true)
+    private suspend fun StepScope.ask(p: Prompt): Answer = Prompts.ask(hub, p, (intOpt("timeout") ?: 0) * 1000L, spec.field("locked") != null && bool("locked")) { text, need -> fail(text, need) }
     private fun StepScope.buttons() = listOf("b1", "b2", "b3").mapNotNull { opt(it) }
 
     val all = actions(Category.INPUT) {
         action("ask.message", "Message box", "Show a message and wait for a button", 377, 550, needs = setOf(Need.OVERLAY), keywords = "dialog popup text alert confirm", form = {
-            text("title", "Title", legacy = 1); long("text", "Text", legacy = 2); text("b1", "First button", "OK", legacy = 3); text("b2", "Second button", legacy = 4); text("b3", "Third button", legacy = 5); close(0, 6); switch("html", "Text is HTML", legacy = 7, advanced = true); switch("must", "Fail if closed without a button", advanced = true); text("image", "Picture", legacy = 8, type = FieldType.IMAGE, advanced = true)
+            text("title", "Title", legacy = 1); long("text", "Text", legacy = 2); text("b1", "First button", "OK", legacy = 3); text("b2", "Second button", legacy = 4); text("b3", "Third button", legacy = 5); close(0, 6); switch("html", "Text is HTML", legacy = 7, advanced = true); switch("must", "Fail if closed without a button", advanced = true); text("image", "Picture", legacy = 8, type = FieldType.IMAGE, advanced = true); locked()
             out("button", "Button pressed"); out("button_index", "Button number")
         }) { val a = ask(Prompt.Message(str("title"), str("text"), buttons().ifEmpty { listOf("OK") }, bool("html"), str("image"))); if (a.cancelled && bool("must")) fail("Closed without an answer"); set("button", a.button); set("button_index", a.index) }
         action("ask.input", "Ask for text", "Let someone type an answer", 360, 595, needs = setOf(Need.OVERLAY), keywords = "input dialog query prompt", form = {
-            text("title", "Title", required = true); long("text", "Question"); text("default", "Already filled in"); close(0); choice("type", "Keyboard", "text" to "Text", "multi" to "Several lines", "number" to "Number", "decimal" to "Decimal", "email" to "Email", "phone" to "Phone", "url" to "Web address", "password" to "Password", "pin" to "PIN"); switch("select", "Select the filled-in text", advanced = true); variable("var", "Save answer in", "input"); switch("must", "Fail if cancelled", advanced = true)
+            text("title", "Title", required = true); long("text", "Question"); text("default", "Already filled in"); close(0); choice("type", "Keyboard", "text" to "Text", "multi" to "Several lines", "number" to "Number", "decimal" to "Decimal", "email" to "Email", "phone" to "Phone", "url" to "Web address", "password" to "Password", "pin" to "PIN"); switch("select", "Select the filled-in text", advanced = true); variable("var", "Save answer in", "input"); switch("must", "Fail if cancelled", advanced = true); locked()
             out("input", "What was typed")
         }) { val a = ask(Prompt.Input(str("title"), str("text"), str("default"), choice("type"), bool("select"))); if (a.cancelled) { if (bool("must")) fail("Cancelled"); set(opt("var") ?: "input", null) } else set(opt("var") ?: "input", a.text) }
         action("ask.list", "Choose from a list", "Pick one item or several", 378, 551, needs = setOf(Need.OVERLAY), keywords = "menu dialog select", form = {
-            choice("mode", "Pick", "single" to "One item", "multi" to "Several items", legacy = 1); text("title", "Title", required = true, legacy = 2); long("items", "Items", required = true, hint = "a,b,c or %list(), or one per line", legacy = 3); text("selected", "Already chosen", legacy = 4, advanced = true); long("text", "Text above the list", legacy = 13, advanced = true); text("b1", "First button", legacy = 6, advanced = true); text("b2", "Second button", legacy = 7, advanced = true); text("b3", "Third button", legacy = 8, advanced = true); close(0, 9); switch("nofilter", "Hide the search box", legacy = 12, advanced = true); switch("must", "Fail if cancelled", advanced = true)
+            choice("mode", "Pick", "single" to "One item", "multi" to "Several items", legacy = 1); text("title", "Title", required = true, legacy = 2); long("items", "Items", required = true, hint = "a,b,c or %list(), or one per line", legacy = 3); text("selected", "Already chosen", legacy = 4, advanced = true); long("text", "Text above the list", legacy = 13, advanced = true); text("b1", "First button", legacy = 6, advanced = true); text("b2", "Second button", legacy = 7, advanced = true); text("b3", "Third button", legacy = 8, advanced = true); close(0, 9); switch("nofilter", "Hide the search box", legacy = 12, advanced = true); switch("must", "Fail if cancelled", advanced = true); locked()
             task("long", "On long press, run", false, legacy = 5, advanced = true); out("selected", "Chosen items", true); out("selected_index", "Positions", true); out("button", "Button pressed"); out("item", "First chosen item")
         }) {
             // A list can be named plainly, such as %names, as well as with brackets.
             val named = raw("items").trim().takeIf { it.startsWith("%") && VAR_NAME.matches(it.drop(1)) }?.let { vars.array(it.drop(1)).values.toList() }.orEmpty()
             val items = named.ifEmpty { str("items").let { if (it.trimStart().startsWith("[")) Structured.json(it, "()") ?: listOf(it) else if ('\n' in it) it.lines().filter(String::isNotBlank) else Items.parse(raw("items"), vars, Expander(vars)) } }
+            if (items.isEmpty()) fail("The list is empty, so there's nothing to choose from")
             val a = ask(Prompt.Choose(str("title"), str("text"), items, choice("mode") == "multi", str("selected").split(',').filter { it.isNotBlank() }, buttons(), !bool("nofilter"))); if (a.cancelled && bool("must")) fail("Nothing was chosen")
             setList("selected", a.picks.map { items[it] }); setList("selected_index", a.picks.map { "${it + 1}" }); set("button", a.button.ifEmpty { null }); set("item", a.picks.firstOrNull()?.let { items[it] })
             if (a.long) opt("long")?.let { hub.runTask(it, mapOf("item" to items[a.picks[0]]), run.task.name) }
@@ -47,7 +49,7 @@ object InputActions {
             }
             set(v, r)
         }
-        action("ask.tasks", "Pop-up with tasks", "A message with up to three buttons, each running a task", 552, needs = setOf(Need.OVERLAY), keywords = "popup buttons menu choose", form = { long("text", "Text"); text("title", "Title", advanced = true); task("t1", "First button runs", false); task("t2", "Second button runs", false); task("t3", "Third button runs", false); close(0); out("button", "Task chosen") }) {
+        action("ask.tasks", "Pop-up with tasks", "A message with up to three buttons, each running a task", 552, needs = setOf(Need.OVERLAY), keywords = "popup buttons menu choose", form = { long("text", "Text"); text("title", "Title", advanced = true); task("t1", "First button runs", false); task("t2", "Second button runs", false); task("t3", "Third button runs", false); close(0); locked(); out("button", "Task chosen") }) {
             val l = listOf("t1", "t2", "t3").mapNotNull { opt(it) }.map { hub.store.now.findTask(it) ?: fail("There's no task called \"$it\"") }; if (l.isEmpty()) fail("Choose at least one task")
             val a = ask(Prompt.Message(str("title"), str("text"), l.map { it.name }, false, "")); val t = if (a.cancelled) null else l.firstOrNull { it.name == a.button }; set("button", t?.name); t?.let { hub.runTask(it.id, emptyMap(), run.task.name) }
         }
@@ -72,7 +74,7 @@ object InputActions {
             val a = ask(Prompt.Code(str("title").ifBlank { "Locked" }, req("key"), bool("cancel"))); if (a.cancelled) { Access.service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) ?: open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); fail("Not unlocked") }
             if (bool("remember")) LockMemory.remember(ctx, run.task.id)
         }
-        action("ask.html", "Web pop-up", "Show your own HTML in a window", 941, needs = setOf(Need.OVERLAY), keywords = "html", form = { code("html", "HTML", "<h2>Hello %name</h2>", legacy = 0); close(0, 2) }) { ask(Prompt.Html(expand(raw("html")))) }
+        action("ask.html", "Web pop-up", "Show your own HTML in a window", 941, needs = setOf(Need.OVERLAY), keywords = "html", form = { code("html", "HTML", "<h2>Hello %name</h2>", legacy = 0); close(0, 2); locked(3) }) { ask(Prompt.Html(expand(raw("html")))) }
     }
     private fun fail2(t: String, n: Need?): Nothing = throw StepFailure(t, n)
 }

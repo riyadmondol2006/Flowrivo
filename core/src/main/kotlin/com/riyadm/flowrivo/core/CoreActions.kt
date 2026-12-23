@@ -104,6 +104,11 @@ object CoreActions {
         "bytes_kb" to "Bytes to kilobytes", "bytes_mb" to "Bytes to megabytes", "bytes_gb" to "Bytes to gigabytes", "date_seconds" to "Date and time to seconds", "seconds_datetime" to "Seconds to date and time", "seconds_medium" to "Seconds to medium date and time", "seconds_long" to "Seconds to long date", "html_text" to "HTML to text", "c_f" to "Celsius to Fahrenheit", "f_c" to "Fahrenheit to Celsius", "cm_in" to "Centimetres to inches", "in_cm" to "Inches to centimetres", "m_ft" to "Metres to feet", "ft_m" to "Feet to metres", "kg_lb" to "Kilograms to pounds", "lb_kg" to "Pounds to kilograms", "km_mi" to "Kilometres to miles", "mi_km" to "Miles to kilometres", "url_decode" to "URL decode", "url_encode" to "URL encode", "bin_dec" to "Binary to decimal", "dec_bin" to "Decimal to binary", "hex_dec" to "Hex to decimal", "dec_hex" to "Decimal to hex", "b64_encode" to "Base64 encode", "b64_decode" to "Base64 decode", "md5" to "MD5", "sha1" to "SHA-1", "lower" to "lowercase", "upper" to "UPPERCASE", "sentence" to "Capitalise first letter", "json_encode" to "JSON encode", "capital" to "Capitalise words", "sha256" to "SHA-256", "trim" to "Trim spaces", "reverse" to "Reverse", "length" to "Length",
     )
 
+    private fun whole(t: String, base: Int, kind: String) = t.trim().toLongOrNull(base)?.toString() ?: throw StepFailure("\"${t.take(40)}\" isn't a $kind number")
+    /** Line breaks are fine. Anything else that isn't Base64 is a mistake worth hearing about, where Java's own reader would skip it. */
+    fun base64(text: String): ByteArray = try { Base64.getDecoder().decode(text.filterNot { it.isWhitespace() }) } catch (e: IllegalArgumentException) { throw StepFailure("\"${text.trim().take(40)}\" isn't Base64") }
+    fun regex(pattern: String, options: Set<RegexOption> = emptySet()): Regex = try { Regex(pattern, options) } catch (e: java.util.regex.PatternSyntaxException) { throw StepFailure("\"$pattern\" isn't a valid regex. ${e.description}") }
+
     fun convert(text: String, how: String): String {
         fun n() = text.trim().toDoubleOrNull() ?: throw StepFailure("\"${text.take(40)}\" isn't a number")
         fun hash(a: String) = MessageDigest.getInstance(a).digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -117,13 +122,13 @@ object CoreActions {
             "html_text" -> org.jsoup.Jsoup.parse(text).text()
             "cm_in" -> f(n() / 2.54); "in_cm" -> f(n() * 2.54); "m_ft" -> f(n() / 0.3048); "ft_m" -> f(n() * 0.3048)
             "c_f" -> f(n() * 9 / 5 + 32); "f_c" -> f((n() - 32) * 5 / 9); "kg_lb" -> f(n() / 0.45359237); "lb_kg" -> f(n() * 0.45359237); "km_mi" -> f(n() / 1.609344); "mi_km" -> f(n() * 1.609344)
-            "dec_bin" -> n().toLong().toString(2); "bin_dec" -> text.trim().toLong(2).toString(); "dec_hex" -> n().toLong().toString(16); "hex_dec" -> text.trim().removePrefix("0x").toLong(16).toString()
-            "url_decode" -> URLDecoder.decode(text, "UTF-8"); "url_encode" -> URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+            "dec_bin" -> n().toLong().toString(2); "bin_dec" -> whole(text, 2, "binary"); "dec_hex" -> n().toLong().toString(16); "hex_dec" -> whole(text.trim().removePrefix("0x"), 16, "hex")
+            "url_decode" -> try { URLDecoder.decode(text, "UTF-8") } catch (e: IllegalArgumentException) { throw StepFailure("\"${text.take(40)}\" isn't URL encoded. A % there needs two hex digits after it") }; "url_encode" -> URLEncoder.encode(text, "UTF-8").replace("+", "%20")
             "upper" -> text.uppercase(); "lower" -> text.lowercase()
             "capital" -> text.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase() } }; "sentence" -> text.replaceFirstChar { it.titlecase() }
             "json_encode" -> JsonPrimitive(text).toString(); "trim" -> text.trim(); "reverse" -> text.reversed(); "length" -> text.length.toString()
             "md5" -> hash("MD5"); "sha1" -> hash("SHA-1"); "sha256" -> hash("SHA-256")
-            "b64_encode" -> Base64.getEncoder().encodeToString(text.toByteArray()); "b64_decode" -> String(Base64.getMimeDecoder().decode(text))
+            "b64_encode" -> Base64.getEncoder().encodeToString(text.toByteArray()); "b64_decode" -> String(base64(text))
             else -> throw StepFailure("Unknown conversion \"$how\"")
         }
     }
@@ -179,7 +184,7 @@ object CoreActions {
             variable("name", "Variable", required = true, legacy = 0); text("by", "Split at", ",", legacy = 1); switch("delete", "Clear the original", legacy = 2, advanced = true); switch("regex", "Split at a regex", legacy = 3, advanced = true)
         }) {
             val n = cleanName(req("name")); val v = vars.get(n) ?: fail("%$n isn't set"); val by = str("by")
-            val out = when { bool("regex") -> v.split(Regex(by)); by.isEmpty() -> v.map { it.toString() }; else -> v.split(expandNewline(by)) }
+            val out = when { bool("regex") -> v.split(regex(by)); by.isEmpty() -> v.map { it.toString() }; else -> v.split(expandNewline(by)) }
             if (bool("delete")) set(n, null)
             setList(n, out)
         }
@@ -202,10 +207,10 @@ object CoreActions {
             switch("once", "First match only", legacy = 4, advanced = true); variable("matches", "Save matches in list", legacy = 5); switch("replace", "Replace matches", true, legacy = 6); text("with", "Replace with", legacy = 7, showIf = "replace" to setOf("true"))
         }) {
             val n = cleanName(req("name")); val v = vars.get(n) ?: fail("%$n isn't set")
-            val rx = Regex(req("find"), buildSet { if (bool("nocase")) add(RegexOption.IGNORE_CASE); if (bool("multiline")) add(RegexOption.MULTILINE) })
+            val rx = regex(req("find"), buildSet { if (bool("nocase")) add(RegexOption.IGNORE_CASE); if (bool("multiline")) add(RegexOption.MULTILINE) })
             val found = rx.findAll(v).map { it.value }.toList().let { if (bool("once")) it.take(1) else it }
             resultList("matches", found)
-            if (bool("replace")) set(n, if (bool("once")) rx.replaceFirst(v, expandNewline(str("with"))) else rx.replace(v, expandNewline(str("with"))))
+            if (bool("replace")) set(n, expandNewline(str("with")).let { w -> try { if (bool("once")) rx.replaceFirst(v, w) else rx.replace(v, w) } catch (e: RuntimeException) { fail("The replacement names a group that Find doesn't have. Type \\$ for a plain dollar sign") } })
             log("${found.size} matches")
         }
         action("var.match", "Match pattern", "Pull pieces out of text with a pattern or regex", 396, pure = true, keywords = "extract regex", form = {
@@ -213,7 +218,7 @@ object CoreActions {
             text("regex", "Regex", hint = "(?<name>\\w+)", legacy = 3, showIf = "type" to setOf("regex")); text("pattern", "Pattern", hint = "Hello \$name, you are \$age", legacy = 4, showIf = "type" to setOf("simple"))
             out("mt_match_found", "true when something matched"); out("mt_match", "Whole matches", true); out("mt_group", "Captured groups", true)
         }) {
-            val rx = if (choice("type") == "regex") Regex(req("regex")) else simplePattern(req("pattern"))
+            val rx = if (choice("type") == "regex") regex(req("regex")) else simplePattern(req("pattern"))
             val text = str("text"); val all = rx.findAll(text).toList()
             set("mt_match_found", all.isNotEmpty()); setList("mt_match", all.map { it.value }); setList("mt_group", all.flatMap { it.groupValues.drop(1) })
             Regex("\\(\\?<([A-Za-z][A-Za-z0-9]*)>").findAll(rx.pattern).map { it.groupValues[1] }.forEach { g -> all.mapNotNull { it.groups[g]?.value }.let { l -> set(g, l.firstOrNull()); if (l.size > 1) setList(g, l) } }
@@ -245,7 +250,7 @@ object CoreActions {
         }
         action("list.pop", "Take from list", "Remove an item and keep it", 356, pure = true, keywords = "array pop remove", form = {
             variable("name", "List", required = true, legacy = 0); number("at", "Position", 1, legacy = 1); variable("to", "Save item in", legacy = 2)
-        }) { val n = cleanName(req("name")); val l = vars.array(n).values.toMutableList(); val i = int("at") - 1; if (i !in l.indices) fail("The list has ${l.size} items"); val v = l.removeAt(i); setList(n, l); result("to", v) }
+        }) { val n = cleanName(req("name")); val l = vars.array(n).values.toMutableList(); val i = int("at") - 1; if (i !in l.indices) fail("The list has ${l.size} ${if (l.size == 1) "item" else "items"}, so there's no number ${i + 1}"); val v = l.removeAt(i); setList(n, l); result("to", v) }
         action("list.clear", "Clear list", "Empty a list", 357, pure = true, keywords = "array", form = { variable("name", "List", required = true, legacy = 0) }) { setList(cleanName(req("name")).removeSuffix("()"), null) }
         action("list.process", "Sort or tidy list", "Sort, shuffle, reverse or remove duplicates", 369, pure = true, keywords = "array sort shuffle unique", form = {
             variable("name", "List", required = true, legacy = 0)
@@ -259,9 +264,9 @@ object CoreActions {
         }
         action("list.merge", "Combine lists", "Line several lists up side by side", 393, pure = true, keywords = "array zip merge", form = {
             text("names", "Lists", required = true, hint = "names,ages", legacy = 1); choice("type", "Combine", "simple" to "With a separator", "format" to "With a template", legacy = 2); text("by", "Separator", " ", legacy = 3, showIf = "type" to setOf("simple"))
-            long("format", "Template", hint = "%names is %ages", legacy = 4, showIf = "type" to setOf("format")); variable("var", "Save in list", "merged", legacy = 5); variable("joined", "Also save as text in", advanced = true); text("joiner", "Text separator", "\\n", legacy = 6, advanced = true)
+            long("format", "Template", hint = "%names is %ages", legacy = 4, showIf = "type" to setOf("format")); variable("var", "Save in list", "merged", legacy = 5); variable("joined", "Also save as text in", advanced = true); text("joiner", "Text separator", "\\n", legacy = 6, advanced = true); switch("expand", "Fill in variables inside the items", advanced = true)
         }) {
-            val names = str("names").split(',', '\n').map { cleanName(it).removeSuffix("()") }.filter { it.isNotEmpty() }; val cols = names.map { vars.array(it).values.toList() }
+            val names = str("names").split(',', '\n').map { cleanName(it).removeSuffix("()") }.filter { it.isNotEmpty() }; val cols = names.map { n -> vars.array(n).values.map { if (bool("expand")) expand(it) else it } }
             val rows = (0 until (cols.maxOfOrNull { it.size } ?: 0)).map { i ->
                 if (choice("type") == "simple") cols.joinToString(expandNewline(str("by"))) { it.getOrElse(i) { "" } }
                 else Expander(MemoryVarStore(names.mapIndexed { c, n -> n to cols[c].getOrElse(i) { "" } }.toMap())).expand(raw("format"))
@@ -308,7 +313,7 @@ object CoreActions {
             val at = when (choice("from")) { "now" -> Instant.now(); "seconds" -> Instant.ofEpochSecond(num("in").toLong()); "millis" -> Instant.ofEpochMilli(num("in").toLong()); "format" -> Dates.parse(req("in"), str("infmt"), zone); else -> Dates.parse(req("in"), null, zone) }
             var z = at.atZone(zone); val n = (numOpt("offset") ?: 0.0).toLong()
             z = when (choice("unit")) { "seconds" -> z.plusSeconds(n); "minutes" -> z.plusMinutes(n); "hours" -> z.plusHours(n); "days" -> z.plusDays(n); "weeks" -> z.plusWeeks(n); "months" -> z.plusMonths(n); "years" -> z.plusYears(n); else -> z }
-            set(opt("var") ?: "date", z.format(DateTimeFormatter.ofPattern(str("out").ifBlank { "yyyy-MM-dd HH:mm" }, Locale.getDefault())))
+            set(opt("var") ?: "date", try { z.format(DateTimeFormatter.ofPattern(str("out").ifBlank { "yyyy-MM-dd HH:mm" }, Locale.getDefault())) } catch (e: RuntimeException) { fail("\"${str("out")}\" isn't a date format. Use letters such as yyyy-MM-dd HH:mm, and put words in 'quotes'") })
             set("dt_seconds", z.toEpochSecond()); set("dt_millis", z.toInstant().toEpochMilli()); set("dt_year", z.year); set("dt_month", z.monthValue); set("dt_day", z.dayOfMonth); set("dt_hour", z.hour); set("dt_minute", z.minute); set("dt_second", z.second)
             set("dt_weekday", z.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())); set("dt_month_name", z.month.getDisplayName(TextStyle.FULL, Locale.getDefault())); set("dt_week", z.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)); set("dt_day_of_year", z.dayOfYear); set("dt_leap", Year.isLeap(z.year.toLong()))
         }
@@ -356,7 +361,7 @@ object Dates {
     private val COMMON = listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH.mm", "yyyy-MM-dd", "dd/MM/yyyy HH:mm", "dd/MM/yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy", "d MMM yyyy HH:mm", "d MMM yyyy", "MMM d, yyyy", "yyyyMMdd", "HH:mm:ss", "HH:mm", "HH.mm", "h:mm a")
 
     fun parse(text: String, format: String? = null, zone: ZoneId = ZoneId.systemDefault()): Instant {
-        val t = text.trim()
+        val t = text.trim(); if (format != null && runCatching { DateTimeFormatter.ofPattern(format) }.isFailure) throw StepFailure("\"$format\" isn't a date format. Use letters such as yyyy-MM-dd HH:mm")
         if (format == null) {
             t.toLongOrNull()?.let { if (t.length in 9..13 && t.length != 8) return if (it > 100_000_000_000) Instant.ofEpochMilli(it) else Instant.ofEpochSecond(it) }
             runCatching { return Instant.parse(t) }

@@ -71,7 +71,9 @@ object AlertActions {
     /** False when the engine wouldn't take it. */
     private suspend fun StepScope.say(text: String, file: File?): Boolean {
         val v = str("voice"); val tts = Voices.get(ctx, v.substringBefore(':', ""))
-        v.substringAfter(':').takeIf { it.isNotBlank() }?.let { n -> tts.voices?.firstOrNull { it.name == n }?.let { tts.voice = it } ?: run { tts.language = Locale.forLanguageTag(n.replace('_', '-')) } }
+        val n = v.substringAfter(':').trim()
+        // The engine stays warm, so a step without a voice has to ask for the usual one or it gets whatever the step before it chose.
+        if (n.isEmpty()) runCatching { tts.defaultVoice?.let { tts.voice = it } } else tts.voices?.firstOrNull { it.name == n }?.let { tts.voice = it } ?: run { if (tts.setLanguage(Locale.forLanguageTag(n.replace('_', '-'))) < TextToSpeech.LANG_AVAILABLE) fail("There's no voice for \"$n\" on this phone. Download it in Android's Text-to-speech settings") }
         tts.setPitch(int("pitch", 5) / 5f); tts.setSpeechRate(int("speed", 5) / 5f)
         val id = newId(); val done = Voices.expect(id)
         val b = Bundle()
@@ -81,7 +83,7 @@ object AlertActions {
         fun quiet() { focus?.let { sys<AudioManager>().abandonAudioFocusRequest(it) } }
         if (ok != TextToSpeech.SUCCESS) { quiet(); Voices.drop(tts); return false }
         if (bool("async")) { hub.scope.launch { try { Voices.finish(tts, id, done) } finally { quiet() } }; return true }
-        try { when (Voices.finish(tts, id, done)) { true -> return true; false -> fail("The speech engine couldn't say that"); null -> fail("The speech engine stopped before it finished") } } finally { quiet() }
+        try { when (Voices.finish(tts, id, done)) { true -> return true; false -> fail("The speech engine couldn't say that. Its voice may not be downloaded yet. Check Text-to-speech in Android settings"); null -> fail("The speech engine stopped before it finished") } } finally { quiet() }
     }
 
     private fun Fields.note() {

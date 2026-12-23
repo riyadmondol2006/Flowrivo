@@ -30,7 +30,7 @@ object DriveActions {
     }
     private suspend fun <T> StepScope.send(method: String, url: String, body: RequestBody? = null, type: String? = null, sec: Int = 60, read: (okhttp3.Response) -> T): T {
         val r = Request.Builder().url(url).header("Authorization", "Bearer ${token()}").method(method, body).apply { type?.let { header("X-Upload-Content-Type", it) } }.build()
-        return with(Http) { client(sec, false, true, false).newCall(r).await() }.use { res -> withContext(Dispatchers.IO) {
+        return with(Http) { client(sec, false, true, false).newCall(r).use { res ->
             if (!res.isSuccessful) { val m = runCatching { JSONObject(res.body.string()).getJSONObject("error").getString("message") }.getOrDefault(res.message); fail(when (res.code) { 401 -> "Google signed you out. Run Google Drive sign in again"; 404 -> "Drive has no such file, or Flowrivo may only see files it made. Sign in with full access to reach the rest"; else -> "Google Drive answered ${res.code}: $m" }, code = res.code) }
             read(res)
         } }
