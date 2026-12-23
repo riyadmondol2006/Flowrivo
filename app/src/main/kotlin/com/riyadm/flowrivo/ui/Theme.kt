@@ -78,9 +78,11 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
 /** Status bar icons and the window's own colour follow the theme chosen in Settings, which may not be the phone's. See-through windows are left alone, because another app shows behind them. */
 @Composable private fun Dress(dark: Boolean, back: Color) { val v = LocalView.current; val a = remember(v) { generateSequence(v.context) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity } ?: return
     val solid = remember(a) { a.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent)).let { t -> !t.getBoolean(0, false).also { t.recycle() } } }
-    if (solid) SideEffect { a.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(back.toArgb())); lightBars(a.window, v, !dark) }
+    if (solid) SideEffect { a.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(back.toArgb())); pageBars(a.window, v, !dark) }
 }
 fun lightBars(w: android.view.Window, v: android.view.View, light: Boolean) = androidx.core.view.WindowCompat.getInsetsController(w, v).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+/** The same for a whole page. Before Android 10 the strip behind the navigation buttons takes its shade from the phone's theme, so white buttons could end up on a pale strip. */
+@Suppress("DEPRECATION") fun pageBars(w: android.view.Window, v: android.view.View, light: Boolean) { if (Build.VERSION.SDK_INT < 29) w.navigationBarColor = (if (light) Color(0xE6FFFFFF) else Color(0x801B1B1B)).toArgb(); lightBars(w, v, light) }
 /** Tells Android which theme was chosen, so the splash screen matches it too. */
 fun chooseNight(c: android.content.Context, theme: String) { if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (theme) { "dark" -> android.app.UiModeManager.MODE_NIGHT_YES; "light" -> android.app.UiModeManager.MODE_NIGHT_NO; else -> android.app.UiModeManager.MODE_NIGHT_AUTO }) }
 

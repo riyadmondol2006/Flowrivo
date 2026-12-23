@@ -27,8 +27,8 @@ if on('reference'):
     page('reference/a-vol.ring'); l=texts(); ok('what an action needs is there, and that it has it','What it needs' in l and 'Allowed' in l,l)
     page('reference/t-net.wifi'); l=texts(); ok('a link opens one entry',any(t.startswith('Trigger, ') for t in l),l); page('home',1)
 if on('talk'):
-    # Ports of its own, so the network cases can run on another device meanwhile.
-    import fakes; fakes.HTTP,fakes.MQTT,fakes.TCP=18310,18311,18312; log=fakes.start(); subprocess.run(A+['reverse',f'tcp:{fakes.HTTP}',f'tcp:{fakes.HTTP}'],capture_output=True)
+    # Whatever ports are free, so this can run on several devices at once.
+    import fakes,socket; free=[socket.socket() for _ in range(3)]; [x.bind(('127.0.0.1',0)) for x in free]; fakes.HTTP,fakes.MQTT,fakes.TCP=[x.getsockname()[1] for x in free]; [x.close() for x in free]; log=fakes.start(); subprocess.run(A+['reverse',f'tcp:{fakes.HTTP}',f'tcp:{fakes.HTTP}'],capture_output=True)
     r=run('ai',[['code.java',{'code':f'import com.riyadm.flowrivo.*; h=Hub.Companion.getGet();h.getPrefs().setAiProvider("custom");h.getPrefs().setAiBaseUrl("http://localhost:{fakes.HTTP}");h.getPrefs().setAiModel("m1");h.getVault().put("ai.custom","k9");'}]]); ok('the stand-in is set up',r.get('status')=='DONE',r)
     count=lambda:(lambda w:(len(w.get('tasks',[])),len(w.get('flows',[]))))(api('/api/workspace')); was=count(); page('home',1); page('draft')
     typein('Greet%sme%swhen%sthe%sbattery%sis%slow'); sh('input keyevent 111'); time.sleep(.5); tap('Make a draft',2); expect('a first draft appears',lambda:there('Draft from a test','Says hi','made.up'),15); shot('talk-1')
