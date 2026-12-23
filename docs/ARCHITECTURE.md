@@ -17,12 +17,17 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 | `core/.../Spec.kt` | `ActionSpec`, `TriggerSpec`, `Field` and the form DSL |
 | `core/.../TaskerImport.kt` | Reads Tasker XML. `Field.legacy` is the argument position, choice order matters |
 | `core/.../TaskerCodes.kt` | Translates one Tasker code at a time where positions alone aren't enough: results, built-in names, steps to switch off |
+| `core/.../TaskerScenes.kt` | Turns old scenes into screens, argument by argument |
+| `core/.../Variables.kt`, `Lists.kt` | `%name`, `%list(2:4)`, `%json.path()`, and writing into JSON |
+| `core/.../ScriptLibrary.kt` | The functions scripts can call by name, each mapped to an action |
+| `core/.../Formats.kt` | Brings saved data from an older version up to date. Read it before changing `Model.kt` |
+| `core/.../Turns.kt` | Keeps a flow's enter and exit tasks in order |
 | `core/.../Watching.kt` | Decides when a flow turns on or off, apart from Android so it can be tested |
 | `app/.../Hub.kt` | Owns every long-lived object, one per process |
 | `app/.../engine/Engine.kt` | Watches enabled flows, evaluates trigger trees, starts tasks |
 | `app/.../engine/*Triggers*.kt` | Each trigger is a spec plus a `Flow<Signal>` |
 | `app/.../actions/*.kt` | Each action is a spec plus a suspend function on `StepScope` |
-| `app/.../system/` | Android services, permissions (`Needs`), notifications, backups |
+| `app/.../system/` | Android services, permissions (`Needs`), notifications, backups, plugins (`Plugins`), what other apps may do (`Outside`) |
 | `app/.../net/` | Small HTTP server, MQTT client, browser API, MCP, OAuth |
 | `app/.../screens/` | Element catalogue, renderer, overlays |
 | `app/.../export/` | Turns a project into its own signed APK, see [EXPORT_APP.md](EXPORT_APP.md) |
@@ -31,6 +36,10 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 ## Adding an action
 
 Add an `action(id, title, summary, taskerCodes…, needs, form = { … }) { … }` in the right file. Read fields with `str`, `int`, `bool`, `choice`; write results with `set` and `setList`; stop with `fail("what went wrong and what to do", Need.X)`. Never pretend something worked: check the result where Android can refuse silently. Wait with `TaskLookup.sleep`, since a plain `delay` stops counting while the phone sleeps.
+
+## Changing the saved format
+
+Adding a field with a default is safe: older files read as before. Renaming, moving or removing one isn't, because unknown names are skipped without a word. Then raise `Workspace.CURRENT_FORMAT` and add a step to `Formats`. A test fails if a step is missing. A file from a newer version is left untouched, and the app says so.
 
 ## House rules
 

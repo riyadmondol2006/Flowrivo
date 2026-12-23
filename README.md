@@ -6,7 +6,7 @@ Automation for Android. Tell it **when** something should happen, **what to do**
 - Design your own screens, floating panels, widgets and quick settings tiles
 - Imports Tasker projects, profiles, tasks, scenes and backups
 - Android 8.1 to 17, phones, foldables and tablets
-- No account, no ads, no tracking. Flows, logs and keys stay on the phone
+- No account, no ads, no tracking. [What can leave the phone](docs/PRIVACY.md), and when
 
 ## Build
 
@@ -41,7 +41,8 @@ Installed from a file on Android 13 or later? Accessibility and notification acc
 ## More
 
 - [How it's put together](docs/ARCHITECTURE.md)
-- [What matches Tasker, and what doesn't](docs/PARITY.md)
+- [Actions, events and states compared with Tasker](docs/PARITY.md)
+- [Everything else compared with Tasker](docs/FEATURES.md)
 - [Exporting a project as its own app](docs/EXPORT_APP.md)
 - [New features and why they're here](docs/NEW_FEATURES.md)
 
