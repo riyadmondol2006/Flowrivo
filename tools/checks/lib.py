@@ -38,6 +38,14 @@ def at(t):
 sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
 def on(n): return which is None or n in which
 def pid(): return sh(f'pidof {P}')
+def back(wait=90):
+    """Waits until the app answers again after it was killed, and opens it once more if Android gave up on it."""
+    t=time.time()
+    while time.time()-t<wait:
+        if 'running' in api('/api/status',t=5): return True
+        if not pid(): sh(f'am start -n {P}/{C}.ui.MainActivity')
+        time.sleep(2)
+    print('FAIL the app never came back',flush=True); return False
 # For pages on the screen
 def ok(n,c,more=''): print('ok  ' if c else 'FAIL',n,'' if c else str(more)[:400],flush=True); return c
 def texts(): return [a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]

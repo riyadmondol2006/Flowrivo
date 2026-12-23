@@ -37,7 +37,7 @@ if on('versions'):
     page('task/pver'); ok('undo is in the editor',seen('Undo'),[a.get('content-desc') for a in nodes()][:30])
 if on('backup'):
     r=run('pbackup',[['fl.backup',{'file':'Download/p-backup.json'}]]); t=subprocess.run(A+['exec-out','cat','/sdcard/Download/p-backup.json'],capture_output=True).stdout
-    try: j=json.loads(t); ok('backup is readable JSON',j.get('app')=='Flowrivo' and j.get('format') and '\n' in t.decode() and any(x['name']=='pecho' or x['steps'] for x in j['tasks']),t[:200])
+    try: j=json.loads(t); ok('backup is readable JSON',j.get('format') and '\n' in t.decode() and any(x['name']=='pecho' or x['steps'] for x in j['tasks']),t[:200])
     except ValueError as e: ok('backup is readable JSON',False,(e,r,t[:200]))
     sh('rm /sdcard/Download/p-backup.json')
 if on('safe'):

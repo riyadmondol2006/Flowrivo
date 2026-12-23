@@ -47,7 +47,7 @@ if on('order'):
     flow('ford',[leaf('var.is',{'name':'Tm','op':'EQ','value':'b'})],'tin','tout'); time.sleep(3); setv(Tm='b'); time.sleep(1.5); setv(Tm='a'); expect('the After task waits for the first one',lambda:var('TOrd')=='in out profile=exit:ford ',14); off('ford')
     setv(TOrd='',Tm='a'); flow('ford',[leaf('var.is',{'name':'Tm','op':'EQ','value':'b'})],'tin','tout',inOrder=False); time.sleep(3); setv(Tm='b'); time.sleep(1.5); setv(Tm='a'); expect('unless the flow says not to',lambda:var('TOrd')=='out profile=exit:ford in ',14); off('ford')
     setv(TTidy='0'); task('ttidy',[('var.add',{'name':'TTidy','by':'1'})]); flow('ftidy',[leaf('var.is',{'name':'Tm','op':'EQ','value':'zz'})],None,'ttidy',exitOnStart=True); never('switching it on later isn\'t a start',lambda:var('TTidy')!='0',5)
-    sh(f'run-as {P} kill -9 {pid()}'); time.sleep(3); sh(f'am start -n {P}/{C}.ui.MainActivity'); expect('tidies up once Flowrivo starts',lambda:var('TTidy')=='1',25); off('ftidy')
+    sh(f'run-as {P} kill -9 {pid()}'); time.sleep(2); sh(f'am start -n {P}/{C}.ui.MainActivity'); back(); expect('tidies up once Flowrivo starts',lambda:var('TTidy')=='1',25); off('ftidy')
 if on('outside'):
     task('tcli',[('flow.wait',{'s':'1'}),('flow.return',{'value':'%par1 and %num from %caller1'})]); cli=lambda x:sh(f'am broadcast -n {P}/{C}.system.ExternalReceiver -a {C}.RUN_TASK {x}').split('\n')[-1]
     r=cli('--es task tcli'); ok('refused until it\'s allowed','result=2' in r and 'Allow other apps' in r,r); run('allow',[['fl.setting',{'name':'allowExternal','value':'true'}]])
