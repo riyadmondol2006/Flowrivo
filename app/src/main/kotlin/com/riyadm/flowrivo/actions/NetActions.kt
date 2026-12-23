@@ -47,7 +47,8 @@ object Http {
     suspend fun Call.await(): Response = suspendCancellableCoroutine { c -> c.invokeOnCancellation { cancel() }; enqueue(object : Callback { override fun onFailure(call: Call, e: java.io.IOException) { if (c.isActive) c.resumeWith(Result.failure(explain(e, call.request().url.host))) } override fun onResponse(call: Call, response: Response) { c.resume(response) { _, r, _ -> r.close() } } }) }
     /** Sends it and hands the answer to [read] on a background thread. Being stopped cuts the connection, so a slow download ends at once. */
     suspend fun <T> Call.use(read: suspend (Response) -> T): T = coroutineScope {
-        val cut = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { cancel() } }; val host = request().url.host
+        // Named, because a bare cancel() in here would mean the coroutine and leave the connection running.
+        val call = this@use; val cut = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }; val host = request().url.host
         try { await().use { r -> withContext(Dispatchers.IO) { read(r) } } } catch (e: java.io.IOException) { throw explain(e, host) } finally { cut.cancel() }
     }
     /** Writes the body under another name first, so a download that breaks off never looks finished or replaces a good file. */

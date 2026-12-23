@@ -686,12 +686,11 @@
 "Code & shell": {"parallel": true, "cases": [
   {"n": "js variables", "do": [["var.set", {"name": "n", "to": "4"}], ["code.js", {"code": "var sq=n*n; fl.set('sq',sq); n=9; fl.set('o',{a:1}); fl.set('gone',null); console.log('hi'); setLocal('t',local('sq')+'!'); fl.log(fl.get('n'))"}]], "is": {"sq": "16", "n": "9", "o": "{\"a\":1}", "t": "16!"}, "want": ["hi"]},
   {"n": "js error and line", "do": [["code.js", {"code": "foo.bar()"}]], "fails": "foo is not defined"},
-  {"n": "js syntax error", "do": [["code.js", {"code": "var ="}]], "fails": "Script error"},
+  {"n": "js syntax error", "do": [["code.js", {"code": "var ="}]], "fails": "Script error: SyntaxError"},
   {"n": "js actions", "do": [["code.js", {"code": "var r=fl.action('var.random',{name:'q',min:3,max:3}); fl.set('q',r.vars.q); fl.set('bad',fl.action('file.read',{file:'~/none'}).error)"}]], "is": {"q": "3", "bad": "~doesn't exist"}},
-  {"n": "js files and shell", "do": [["code.js", {"code": "fl.write('~/js.txt','a'); fl.write('~/js.txt','b',true); fl.set('r',fl.read('~/js.txt')); fl.set('m',fl.shell('echo sh')); fl.set('none',fl.read('~/no')===null)"}]], "is": {"r": "ab", "m": "sh", "none": "true"}},
+  {"n": "js files and shell", "do": [["code.js", {"code": "fl.write('~/js.txt','a'); fl.write('~/js.txt','b',true); fl.set('r',fl.read('~/js.txt')); fl.set('m',fl.shell('echo sh')); fl.set('none',fl.read('~/no')==null)"}]], "is": {"r": "ab", "m": "sh", "none": "true"}},
   {"n": "js waits for exit", "do": [["code.js", {"code": "setTimeout(function(){fl.set('late','yes');fl.exit()},600)", "auto": "false"}]], "is": {"late": "yes"}},
   {"n": "js too long", "do": [["code.js", {"code": "setTimeout(function(){},1)", "auto": "false", "timeout": "2"}]], "fails": "ran longer than 2 seconds"},
-  {"n": "js endless loop", "do": [["code.js", {"code": "while(true){}", "timeout": "3"}]], "fails": "ran longer than 3 seconds", "t": 30},
   {"n": "js library", "do": [["code.js", {"code": "fl.set('x',triple(4))", "libs": "{H}/lib.js"}]], "fails": "secure|refused|https", "covers": []},
   {"n": "js library file", "do": [["file.write", {"file": "~/lib.js", "text": "function dbl(x){return x*2}"}], ["code.js", {"code": "fl.set('x',dbl(4))", "libs": "~/lib.js"}]], "is": {"x": "8"}},
   {"n": "js library missing", "do": [["code.js", {"code": "1", "libs": "~/none.js"}]], "fails": "doesn't exist"},
@@ -712,6 +711,10 @@
   {"n": "shell as root", "do": [["code.shell", {"cmd": "id", "as": "root"}]], "fails": "isn't rooted|won't let Flowrivo"},
   {"n": "adb nobody there", "do": [["code.adb", {"cmd": "id", "port": "9", "timeout": "3"}]], "fails": "Couldn't reach ADB at localhost:9"},
   {"n": "termux missing", "do": [["code.termux", {"path": "~/x.sh"}]], "fails": "isn't installed"}
+]},
+"Scripts that never end": {"cases": [
+  {"n": "js endless loop", "do": [["code.js", {"code": "while(true){}", "timeout": "3"}]], "fails": "ran longer than 3 seconds", "t": 30},
+  {"n": "js after an endless loop", "do": [["code.js", {"code": "fl.set('x',1+1)"}]], "is": {"x": "2"}, "t": 30}
 ]},
 "AI": {"cases": [
   {"n": "no key", "do": [["code.java", {"code": "import com.riyadm.flowrivo.*; import com.riyadm.flowrivo.actions.*; h=Hub.Companion.getGet();h.getPrefs().setAiProvider(\"anthropic\"); h.getVault().put(\"ai.anthropic\",null);"}], ["ai.ask", {"prompt": "hi"}]], "fails": "Add your Anthropic key in Settings, AI"},
@@ -855,7 +858,9 @@
   {"n": "note", "do": [["fl.note", {"text": "Hello log"}]], "want": ["Hello log"]},
   {"n": "note empty", "do": [["fl.note", {}]], "fails": "Text is empty"},
   {"n": "plugin not set up", "do": [["fl.plugin", {"plugin": "x"}]], "fails": "Set up the plugin first"},
-  {"n": "plugin gone", "do": [["fl.plugin", {"plugin": "no.such/no.such.Edit|x|{\"v\":{},\"t\":{}}"}]], "fails": "isn't installed"}
+  {"n": "plugin gone", "do": [["fl.plugin", {"plugin": "no.such/no.such.Edit|x|{\"v\":{},\"t\":{}}"}]], "fails": "isn't installed"},
+  {"n": "engine off", "do": [["fl.engine", {"do": "off"}]], "check": [["dumpsys activity services com.riyadm.Flowrivo", "MonitorService.*isForeground=true", "not"]]},
+  {"n": "engine on again", "do": [["fl.engine", {"do": "restart"}]], "check": [["dumpsys activity services com.riyadm.Flowrivo", "MonitorService.*isForeground=true"]]}
 ]},
 "Media & camera": {"before": ["mkdir -p /sdcard/Music/flw/sub"], "cases": [
   {"n": "play file and wait", "do": [["net.request", {"url": "{H}/a.wav", "save": "Music/flw/a.wav"}], ["net.request", {"url": "{H}/b.wav", "save": "Music/flw/sub/b.wav"}], ["media.play", {"file": "Music/flw/a.wav", "async": "false"}]]},
