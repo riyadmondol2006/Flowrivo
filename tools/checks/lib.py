@@ -4,6 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); SHOTS=os.path.expanduser('~/.ca
 sys.argv=[sys.argv[0],'-',sys.argv[1],sys.argv[2],sys.argv[3]]+sys.argv[4:]
 exec(open(HERE+'/../device_test.py').read().split("if __name__")[0])
 S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo'
+if S.startswith('emulator-') and not (subprocess.run(['adb','-s',S,'emu','avd','name'],capture_output=True,text=True).stdout or 'flowrivo').startswith('flowrivo'): sys.exit(S+" belongs to another project")
 def sh(c): return subprocess.run(A+['shell',c],capture_output=True,text=True).stdout.strip()
 def emu(*c): return subprocess.run(A+['emu',*c],capture_output=True,text=True).stdout.strip()
 def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':a} for n,(t,a) in enumerate(steps)]})
