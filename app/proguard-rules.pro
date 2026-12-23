@@ -28,3 +28,5 @@
 # Export as app: apksig reads its ASN.1 classes through annotations and field reflection.
 -keep class com.android.apksig.internal.asn1.** { *; }
 -keep @com.android.apksig.internal.asn1.Asn1Class class * { *; }
+-keep class com.riyadm.flowrivo.actions.JavaTools { public <methods>; }
+-keep class com.riyadm.flowrivo.actions.JavaShellResult { public <methods>; }
