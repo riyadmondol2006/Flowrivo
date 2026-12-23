@@ -33,7 +33,7 @@ import com.riyadm.flowrivo.*
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.system.ScreenEvent
 import com.riyadm.flowrivo.ui.FlowrivoTheme
-import com.riyadm.flowrivo.ui.lightBars
+import com.riyadm.flowrivo.ui.pageBars
 import com.riyadm.flowrivo.ui.prompt.overLock
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
@@ -175,7 +175,7 @@ open class ScreenActivity : ComponentActivity() {
             BackHandler { l.leave() }
             when (mode) {
                 ScreenMode.FULLSCREEN, ScreenMode.DREAM -> { val back = pageColor(l); val v = androidx.compose.ui.platform.LocalView.current
-                    if (back != null) SideEffect { lightBars(window, v, back.luminance() > .5f) }
+                    if (back != null) SideEffect { pageBars(window, v, back.luminance() > .5f) }
                     Surface(Modifier.fillMaxSize(), color = back ?: MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } }
                 ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { com.riyadm.flowrivo.ui.widgets.Calm(); Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
                 else -> { com.riyadm.flowrivo.ui.widgets.Shade(); Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } } }
