@@ -46,10 +46,12 @@ class Engine(private val hub: Hub) {
     /** Kept across restarts per flow: `on` while it's active, `refused` when it's active but its task was held back, `last` and `runs`, and `keep` for settings to put back. */
     private val sp = hub.app.getSharedPreferences("engine", Context.MODE_PRIVATE)
     private var main: Job? = null
+    private var began = 0L
+    private val turns = Turns()
 
     @Synchronized fun start() {
         if (main?.isActive == true) return
-        running.value = true
+        running.value = true; began = SystemClock.elapsedRealtime()
         hub.signals.monitorStarted()
         main = hub.scope.launch {
             // Only what's watching right now should hear that the engine started, not a flow switched on hours later.
@@ -103,6 +105,8 @@ class Engine(private val hub: Hub) {
         val early = ArrayList<In>()
         var active = was
         var settled = false
+        // "Run the exit task when Flowrivo starts" is about the start of the engine, not of a flow that's switched on later.
+        var tidy = flow.exitOnStart && !was && SystemClock.elapsedRealtime() - began < 5_000
         val flips = LoopGuard(60, 10_000, 0); val runs = LoopGuard(200, 10_000, 30_000)
         synchronized(this@Engine) {
             if (!me.isActive) return@coroutineScope
@@ -144,6 +148,7 @@ class Engine(private val hub: Hub) {
                 if (!settled) return@synchronized
                 // Still waiting for a slow trigger, such as a first location: stay as we are. A broken one won't report, so it counts as off.
                 val nowOn = f.trigger.truth(states, null) ?: (active && broken.isEmpty())
+                if (tidy) { tidy = false; if (!nowOn) leave(f, "Flowrivo started") }
                 if (nowOn != active) {
                     active = nowOn
                     update(f.id) { it.copy(active = nowOn) }
@@ -227,8 +232,8 @@ class Engine(private val hub: Hub) {
         val now = System.currentTimeMillis(); val n = sp.getInt("runs.${f.id}", 0) + 1
         sp.edit().putLong("last.${f.id}", now).putInt("runs.${f.id}", n).remove("refused.${f.id}").apply()
         update(f.id) { it.copy(lastRunAt = now, runs = n, note = "Ran ${task.name}", noteAt = now) }
-        val on = isOn(f.id)
-        hub.scope.launch {
+        val on = isOn(f.id); val turn = turns.join(f.id, task.id)
+        hub.scope.launch { turn.take(f.inOrder, { note(f.id, "${task.name} waits for ${hub.store.now.task(it)?.name ?: "the task before it"} to finish") }) {
             val before = if (f.restoreOnExit && on) DeviceSnapshot.take(hub.app).also { putBack.begin(f.id, it); if (!isOn(f.id)) putBack.end(f.id) } else null
             try { hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), f.name, f.id)) } finally {
                 if (before != null) {
@@ -236,7 +241,7 @@ class Engine(private val hub: Hub) {
                     if (back != null) DeviceSnapshot.restore(hub.app, back) else if (isOn(f.id)) sp.edit().putString("keep.${f.id}", DeviceSnapshot.write(putBack.kept(f.id))).apply()
                 }
             }
-        }
+        } }
         // While it's active its ending is still to come, so [leave] switches it off then.
         if (!on) retire(f)
     }
@@ -250,10 +255,11 @@ class Engine(private val hub: Hub) {
         hub.notices.unask(f.id)
         val task = hub.store.now.task(f.exitTaskId)
         if (refused && task != null) note(f.id, "Ended. ${task.name} was left out, because the flow's task didn't run")
-        hub.scope.launch {
+        val turn = turns.join(f.id, task?.id.orEmpty())
+        hub.scope.launch { turn.take(f.inOrder && task != null && !refused, { note(f.id, "Ended. ${task?.name} waits for ${hub.store.now.task(it)?.name ?: "the task before it"} to finish") }) {
             putBack.end(f.id)?.let { DeviceSnapshot.restore(hub.app, it) }
             if (task != null && !refused) hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), "${f.name}: ${why.lowercase()}", f.id))
-        }
+        } }
         retire(f)
     }
     fun resetRuns(id: String) { sp.edit().remove("runs.$id").apply(); update(id) { it.copy(runs = 0) } }
@@ -267,12 +273,13 @@ class Engine(private val hub: Hub) {
 
 /** The handful of settings a flow can put back when it ends. */
 object DeviceSnapshot {
-    private val SYSTEM = listOf("screen_brightness", "screen_brightness_mode", "screen_off_timeout", "accelerometer_rotation", "user_rotation")
+    private val SYSTEM = listOf("screen_brightness", "screen_brightness_mode", "screen_off_timeout", "accelerometer_rotation", "user_rotation", "haptic_feedback_enabled", "sound_effects_enabled", "vibrate_when_ringing", "notification_light_pulse")
     fun take(ctx: Context): Map<String, Int> {
         val am = ctx.getSystemService(android.media.AudioManager::class.java)
         return buildMap {
             put("ringer", am.ringerMode); put("dnd", ctx.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter)
             listOf(0, 1, 2, 3, 4, 5).forEach { s -> runCatching { put("vol$s", am.getStreamVolume(s)) } }
+            runCatching { put("sync", if (android.content.ContentResolver.getMasterSyncAutomatically()) 1 else 0) }
             SYSTEM.forEach { k -> runCatching { put(k, android.provider.Settings.System.getInt(ctx.contentResolver, k)) } }
         }
     }
@@ -281,6 +288,7 @@ object DeviceSnapshot {
         values.forEach { (k, v) -> runCatching { when {
             k.startsWith("vol") -> am.setStreamVolume(k.drop(3).toInt(), v, 0)
             k == "ringer" -> am.ringerMode = v
+            k == "sync" -> android.content.ContentResolver.setMasterSyncAutomatically(v == 1)
             k == "dnd" -> ctx.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(v)
             else -> android.provider.Settings.System.putInt(ctx.contentResolver, k, v)
         } } }
