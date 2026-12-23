@@ -73,8 +73,8 @@ fun Workspace.tagsOf(ids: Collection<String>): List<String> { val s = ids.toSet(
 fun shareAll(hub: Hub, ids: Set<String>, title: String) { val w = hub.store.now; Sharing.send(hub, hub.backups.export(w.flows.filter { it.id in ids }, w.tasks.filter { it.id in ids }, w.screens.filter { it.id in ids }, title)) }
 
 /** What can be done with the ticked rows. [one] adds entries that only make sense for a single row. */
-@Composable fun PickActions(hub: Hub, picked: Picked, all: List<String>, kind: String, snack: SnackbarHostState, one: @Composable ColumnScope.(id: String, done: () -> Unit) -> Unit = { _, _ -> }) {
-    val scope = rememberCoroutineScope(); val w by hub.store.flow.collectAsState(); var menu by remember { mutableStateOf(false) }; var ask by kept { "" }; val ids = picked.ids.toSet()
+@Composable fun PickActions(hub: Hub, picked: Picked, all: List<String>, kind: String, snack: SnackbarHostState, scope: kotlinx.coroutines.CoroutineScope, one: @Composable ColumnScope.(id: String, done: () -> Unit) -> Unit = { _, _ -> }) {
+    val w by hub.store.flow.collectAsState(); var menu by remember { mutableStateOf(false) }; var ask by kept { "" }; val ids = picked.ids.toSet()
     val name = if (ids.size == 1) w.flow(ids.first())?.name ?: w.task(ids.first())?.name ?: w.screen(ids.first())?.name.orEmpty() else many(ids.size, kind); fun edit(l: String, f: (Workspace) -> Workspace) { hub.store.edit(l, f); picked.clear() }
     fun drop() { edit("Delete $name") { it.without(ids) }; scope.launch { if (snack.showSnackbar("Deleted $name", "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) hub.store.undo() } }
     val users = w.flows.count { it.enterTaskId in ids || it.exitTaskId in ids }
