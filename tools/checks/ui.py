@@ -7,7 +7,7 @@ SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x12
 PAGES=['home','tasks','screens','activity','more','variables','health','settings','recipes','backups','tiles','draft','import','search','stats','remote','about','recipe/night','export/home']
 def shot(n,scale='30%'): os.makedirs(SHOTS,exist_ok=True); subprocess.run(f"adb -s {S} exec-out screencap -p | magick - -resize {scale} -quality 80 {SHOTS}/{n}.jpg",shell=True)
 def size(k): px,d,f,*x=SIZES[k]; reset(); [sh(c) for c in x]; sh(f'wm size {px}; wm density {d}; settings put system font_scale {f}'); time.sleep(2.5); return d/160
-def reset(): sh('wm size reset; wm density reset; settings put system font_scale 1.0; settings delete secure font_weight_adjustment; cmd uimode night no; cmd overlay disable com.android.internal.systemui.navbar.threebutton'); sh(f'cmd locale set-app-locales {P} --locales ""')
+def reset(): sh('wm size reset; wm density reset; settings put system font_scale 1.0; settings put secure font_weight_adjustment 0; cmd uimode night no; cmd overlay disable com.android.internal.systemui.navbar.threebutton'); sh(f'cmd locale set-app-locales {P} --locales ""')
 def tree():
     for _ in range(3):
         sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml')

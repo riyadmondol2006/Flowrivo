@@ -43,8 +43,11 @@ private val Dark = darkColorScheme(
 private val Onest = FontFamily(listOf(400, 500, 600, 700).map { Font(R.font.onest, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
 val Mono = FontFamily.Monospace
 
-private val Type = Typography().run {
-    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+private val Type = type(androidx.compose.ui.text.style.TextAlign.Unspecified)
+/** The words are English whichever way the page runs, so in a right-to-left layout they keep their own direction but still line up on the right. */
+private val TypeRtl = type(androidx.compose.ui.text.style.TextAlign.Right)
+private fun type(align: androidx.compose.ui.text.style.TextAlign) = Typography().run {
+    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(textAlign = align, fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val m = FontWeight.Medium; val s = FontWeight.SemiBold; val r = FontWeight.Normal
     Typography(displayLarge.o(s, 52, 58, -1.0), displayMedium.o(s, 42, 48, -.8), displaySmall.o(s, 34, 40, -.6), headlineLarge.o(s, 30, 36, -.5), headlineMedium.o(s, 26, 32, -.4), headlineSmall.o(s, 22, 28, -.2), titleLarge.o(s, 20, 26, -.1), titleMedium.o(m, 16, 22), titleSmall.o(m, 14, 20), bodyLarge.o(r, 16, 24), bodyMedium.o(r, 14, 20), bodySmall.o(r, 13, 18), labelLarge.o(m, 14, 20), labelMedium.o(m, 12, 16, .1), labelSmall.o(m, 11, 16, .2))
 }
@@ -62,7 +65,7 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
     // Focus has to be easy to see from across a room on a TV, so it's stronger than the default.
     val ripple = RippleConfiguration(rippleAlpha = androidx.compose.material.ripple.RippleAlpha(.16f, .24f, .08f, .1f))
     if (!forceDark) Dress(dark, s.background)
-    CompositionLocalProvider(LocalFlow provides f, LocalRippleConfiguration provides ripple) { MaterialTheme(s, Shapes(RoundedCornerShape(6.dp), RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp)), Type, content) }
+    CompositionLocalProvider(LocalFlow provides f, LocalRippleConfiguration provides ripple) { MaterialTheme(s, Shapes(RoundedCornerShape(6.dp), RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp)), if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) TypeRtl else Type, content) }
 }
 
 /** Status bar icons and the window's own colour follow the theme chosen in Settings, which may not be the phone's. See-through windows are left alone, because another app shows behind them. */
