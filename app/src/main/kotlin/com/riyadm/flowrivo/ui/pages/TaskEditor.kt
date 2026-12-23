@@ -166,7 +166,7 @@ private val ALONE = setOf(Blocks.IF, Blocks.ELSE, Blocks.END_IF, Blocks.FOR, Blo
         if (d.outputs.isNotEmpty()) OutputList(d.outputs)
         if (keep == null && k != Blocks.IF && k != Blocks.ELSE && k != Blocks.END_IF && k != Blocks.END_FOR && s.type != "flow.anchor") { TextButton({ more = !more }) { Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null); Spacer(Modifier.width(8.dp)); Text("Condition, errors and label") }
             AnimatedVisibility(more) { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                OutlinedTextField(s.label, { save(s.copy(label = it)) }, Modifier.fillMaxWidth(), label = { Text("Label") }, singleLine = true); if (s.label.isNotBlank()) LabelColour(s, save); SwitchRow(0, 1, "Only run if", if (s.cond == null) "Always runs" else CondText.show(s.cond), null, s.cond != null) { save(s.copy(cond = if (it) Cond.Test() else null)) }; s.cond?.let { x -> CondEditor(x, loc) { save(s.copy(cond = it)) }; if (x is Cond.Test) TextButton({ save(s.copy(cond = Cond.Group(GroupMode.ALL, listOf(x, Cond.Test())))) }) { Text("Add another check") } }
+                OutlinedTextField(s.label, { save(s.copy(label = it)) }, Modifier.fillMaxWidth(), label = { Text("Label") }, singleLine = true); if (s.label.isNotBlank()) LabelColour(s, save); SwitchRow(0, 1, "Only run if", if (s.cond == null) "Always runs" else if (unfilled(s.cond!!)) "Fill in what to check below" else CondText.show(s.cond), null, s.cond != null) { save(s.copy(cond = if (it) Cond.Test() else null)) }; s.cond?.let { x -> CondEditor(x, loc) { save(s.copy(cond = it)) }; if (x is Cond.Test) TextButton({ save(s.copy(cond = Cond.Group(GroupMode.ALL, listOf(x, Cond.Test())))) }) { Text("Add another check") } }
                 Text("If it fails", style = MaterialTheme.typography.titleMedium); Column { listOf(ErrorMode.STOP to "Stop the task", ErrorMode.CONTINUE to "Carry on", ErrorMode.RETRY to "Try again", ErrorMode.RUN_TASK to "Run another task, then carry on").forEachIndexed { j, (m, l) -> RadioRow(j, 4, l, "", s.onError.mode == m) { save(s.copy(onError = s.onError.copy(mode = m))) } } }
                 if (s.onError.mode == ErrorMode.RETRY) FieldForm(formOf { slider("n", "Extra tries", 2, 1, 10); number("ms", "Wait between tries", 1000, 0, unit = "ms") }.first, mapOf("n" to "${s.onError.retries}", "ms" to "${s.onError.delayMs}"), loc) { a, v -> save(s.copy(onError = if (a == "n") s.onError.copy(retries = v.toIntOrNull() ?: 2) else s.onError.copy(delayMs = v.toLongOrNull() ?: 0))) }
                 if (s.onError.mode == ErrorMode.RUN_TASK) FieldForm(formOf { task("t", "Task") }.first, mapOf("t" to s.onError.taskId.orEmpty()), loc) { _, v -> save(s.copy(onError = s.onError.copy(taskId = v))) }
@@ -174,6 +174,7 @@ private val ALONE = setOf(Blocks.IF, Blocks.ELSE, Blocks.END_IF, Blocks.FOR, Blo
     } } }
 }
 
+private fun unfilled(c: Cond): Boolean = when (c) { is Cond.Test -> c.left.isBlank(); is Cond.Group -> c.items.any(::unfilled) }
 @Composable private fun LabelColour(s: Step, save: (Step) -> Unit) = FieldForm(formOf { color("c", "Label colour") }.first, mapOf("c" to s.labelColor), emptyList(), vars = false) { _, v -> save(s.copy(labelColor = v)) }
 
 /** What happened the last time this step ran, or just now when it was tried from here. */
