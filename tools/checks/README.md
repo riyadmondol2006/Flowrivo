@@ -17,6 +17,7 @@ python3 tools/checks/doors.py $T web,share,gate       # everything outsiders cou
 python3 tools/checks/elements.py $T                   # every screen element in every window style
 python3 tools/checks/language.py $T                   # scripts, plugins, task order, callers from outside
 python3 tools/checks/promises.py $T                   # what docs/NEW_FEATURES.md promises
+python3 tools/checks/extras.py $T                     # share menu entries, locked projects, countdowns, flows as text, sorting by age, asked on import
 python3 tools/checks/exported.py $T                   # Export as app, with an update over it
 python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
 python3 tools/checks/profile.py $T                    # beside a copy in a work profile

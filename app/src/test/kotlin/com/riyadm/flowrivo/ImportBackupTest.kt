@@ -22,7 +22,7 @@ class ImportBackupTest {
     }
     @Test fun projectsAndTheirVariables() {
         assertEquals(listOf("Base", "Resting"), r.projects.map { it.name }); assertEquals("My setup. Ask Ann before changing it.", r.projects[0].note)
-        val p = task("Hush").params; assertEquals(listOf("loudness" to "3", "city" to "Dhaka"), p.map { it.name to it.default }); assertEquals("Loudness", p[0].label); assertEquals("number", p[0].type); assertTrue(task("Louder").params.isEmpty())
+        val p = task("Hush").params; assertEquals(listOf("loudness" to "3", "city" to "Dhaka"), p.map { it.name to it.default }); assertEquals("Loudness", p[0].label); assertEquals("number", p[0].type); assertEquals(listOf(true, false), p.map { it.ask }); assertTrue(task("Louder").params.isEmpty())
         assertEquals(Collision.STOP_OLD, task("Hush").collision); assertTrue(task("Hush").note.startsWith("Keeps calls loud."))
         noted("Turns the phone down at work"); noted("Export as app"); noted("own preferences"); noted("loudness", "couldn't be changed")
         assertEquals("Dhaka", r.variables["Home"]); assertEquals("a", r.variables["List1"]); assertTrue(r.unsupported.isEmpty())

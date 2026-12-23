@@ -1,6 +1,8 @@
 package com.riyadm.flowrivo.ui
 
 import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.system.Pack
+import com.riyadm.flowrivo.system.Backups
 import com.riyadm.flowrivo.system.Timers
 import com.riyadm.flowrivo.ui.pages.doubled
 import com.riyadm.flowrivo.ui.pages.rearranged
@@ -28,6 +30,10 @@ class ListsTest {
         val w = Workspace(projects = listOf(Project(id = "home", name = "Home"), Project(id = "p", name = "Private", locked = true)))
         assertTrue(ProjectLock.shut(w, "p")); assertFalse(ProjectLock.shut(w, "home")); assertFalse(ProjectLock.shut(w, null))
         ProjectLock.open.value += "p"; assertFalse(ProjectLock.shut(w, "p")); ProjectLock.close(); assertTrue(ProjectLock.shut(w, "p"))
+    }
+    @Test fun `answers given while importing land in every task that asks`() {
+        val room = ParamDef("room", "Your room", default = "Hall", ask = true); val x = Backups.Incoming(Pack(tasks = listOf(TaskDef(name = "a", params = listOf(room, ParamDef("level", default = "3"))), TaskDef(name = "b", params = listOf(room.copy(label = "Room"))))), emptyMap(), false)
+        assertEquals(listOf("room"), x.asks.map { it.name }); assertEquals(listOf("Attic", "3", "Attic"), x.answered(mapOf("room" to "Attic")).bundle.tasks.flatMap { it.params }.map { it.default }); assertEquals("Hall", x.answered(emptyMap()).bundle.tasks[1].params[0].default)
     }
     @Test fun `time left reads like a clock`() { assertEquals("05:00", Timers.clock(300_000)); assertEquals("00:01", Timers.clock(1)); assertEquals("00:00", Timers.clock(0)); assertEquals("1:01:05", Timers.clock(3_664_200)) }
 }

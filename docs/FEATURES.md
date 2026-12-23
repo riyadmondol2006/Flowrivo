@@ -27,7 +27,7 @@
 | Maths: operators, brackets, 27 functions, constants, unset counts as 0 | All of them, plus comparisons, logic, `min`, `max`, `avg`, `clamp`, `if`, `rand` and more. `log` is the natural logarithm, as before | Better | `LanguageTest`, `MathsTest` |
 | Date formats and offsets | The usual letters, twenty common formats recognised without one | Better | `date.format` |
 | Search, sort and rename variables, hide built-ins | Search, change, delete, rename everywhere | Better | More, Variables |
-| Variables of a project or profile, with a type, a title and a default, asked for on import | Inputs on a task, with a type, a title and a default. Import turns the old ones into those | Limited: no question when importing, so look at the inputs of the imported tasks | `ImportBackupTest` |
+| Variables of a project or profile, with a type, a title and a default, asked for on import | Inputs on a task, with a type, a title and a default. The ones marked for it are asked for on the import page | Same | `ImportBackupTest`, `ListsTest` |
 
 Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them with Shell command), `%DEVTID` and `%SIMNUM` (Android no longer lets apps read them), `%PNUM` (phones rarely know their number), `%ECC`, `%MMSRS`, `%TETHER`, `%WIMAX`.
 
@@ -50,7 +50,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 | For works out its items again on every round | They're worked out once, so changing the list inside the loop is safe | Better | `Runner.kt` |
 | Jumping into the middle of an If can run two branches | It never does | Better | `RunnerTest` |
 | Same task twice: ignore the new one, stop the old one, or run both | Those three, and wait in line | Better | `RunnerTest` |
-| Priorities from 0 to 50 decide whose action goes next | Tasks run side by side and don't block each other. The number is kept and readable as `%priority` | Left out: it existed because actions shared one queue | `Runner.kt` |
+| Priorities from 0 to 50 decide whose action goes next | When several flows react to the same thing, the one with the higher priority starts first. After that their tasks run side by side, and `%priority` tells the number | Limited: no action waits for another task's action | `engine.py` |
 | Keep the device awake during a task | The same | Same | `Hub.kt` |
 | Continue task after error | Per step: stop, carry on, try again, or run another task | Better | `RunnerTest` |
 | Task without a name | Every task has a name. Import takes it from the profile | Limited: easier to find again | `TaskerImport.kt` |
@@ -82,7 +82,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 
 | In the original | In Flowrivo | Status | Where |
 |---|---|---|---|
-| 17 elements, placed by hand at fixed spots | 31 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
+| 17 elements, placed by hand at fixed spots | 32 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
 | Overlay, blocking overlay, dialog, full screen | Those, plus bottom sheet, widget and screen saver | Better | `ScreenHost.kt` |
 | Tasks from a tap, a long tap, a change, a stroke, an item | The same, and swipes instead of strokes | Same | `elements.py` |
 | Tasks from focus, a tapped link or a key press | | Left out: import names each one | `ImportBackupTest` |
@@ -100,14 +100,14 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 |---|---|---|---|
 | Task widget, shortcut | My tasks widget, your own widgets, home screen shortcuts | Better | `Widgets.kt`, `wid.pin` |
 | Shortcuts that launchers, gesture and button apps can choose from | The same, listed as "Flowrivo task" | Same | `language.py outside` |
-| Timer widget | Set timer: a countdown in a notification, which survives a restart and runs a task | Limited: a notification instead of a widget | `wid.timer` |
+| Timer widget | Set timer: a countdown in a notification, on a widget or on a screen, which survives a restart and runs a task | Better | `extras.py countdown` |
 | Three task buttons in the notification | Settings, Quick access | Same | `QuickAccess.kt` |
 | Four tasks behind the app icon | Settings, Quick access | Same | `QuickAccess.kt` |
-| Quick settings tiles, 50 | 40, with tap, long press and double tap | Same | Quick settings tiles |
+| Quick settings tiles, 50 | 50, with tap, long press and double tap | Same | `services.py tiles` |
 | Android's device controls, the power menu | Switches, sliders and buttons | Same | `DeviceControls` |
 | Second launcher icon | The same | Same | Settings |
 | Being the camera, notes, car or voice app to catch a hardware button | | Left out: Flowrivo can be the assistant, and Button pressed catches keys | |
-| Share menu, with one entry per task | One entry. Each flow can check what was shared and from where | Limited: no entry per task | `sys.share` |
+| Share menu, with one entry per task | One entry for Flowrivo, and one for each flow that waits for something shared. Before Android 10 only the first | Same | `extras.py share` |
 | Selected text menu | The same trigger | Better | `ShareActivity` |
 | Google Assistant phrases | | Left out: needs an app published on Google Play and approved by Google | |
 | NFC tags | Tags you write, and any tag that no other app opens | Limited: a tag with a web address opens the browser | `NfcActivity` |
@@ -173,7 +173,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | A share as one long link, `taskertask://…` | Opens the import page | Same | `language.py outside` |
 | TaskerNet links | | Left out: its service is Tasker's own. Import it there and export the file | `Backups.kt` |
 | A task that runs right after importing | | Left out: nothing imported runs until you've looked at it | |
-| Description as text, for forums | Share these steps, on every run | Limited: the steps as they ran | `Activity.kt` |
+| Description as text, for forums | Copy as text, on flows and tasks. Share these steps, on every run | Better | `extras.py text` |
 | Daily backup, backup to Google Drive | Daily, to any folder. A cloud app's folder works | Better | Backups |
 | Passwords and keys in a backup, encrypted | Never in a backup | Better | `Vault.kt` |
 | Undo | Undo and redo, and forty earlier versions of everything | Better | `StorageTest` |
@@ -195,7 +195,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 |---|---|---|---|
 | Theme, colours | Auto, light, dark, black, wallpaper colours | Better | Settings |
 | Text sizes, screen orientation, status bar, animations, tips | Follows Android's own settings | Better | |
-| Lock code, also per project | Fingerprint or the phone's PIN for the whole app | Limited: no lock per project | Settings |
+| Lock code, also per project | Fingerprint or the phone's PIN, for the whole app or for single projects. A backup or the browser editor still shows everything | Same | `extras.py lock` |
 | How to notice the open app, and how often | Three ways, or whatever works best | Same | Settings |
 | How often to check location, Wi-Fi and mobile towers | The same | Same | Settings |
 | Separate limits with the screen off, and per sensor | | Left out: Android decides what may run while the phone sleeps | |
@@ -212,7 +212,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 |---|---|---|---|
 | Projects as tabs, with an icon | The same | Same | Home |
 | Projects switched on or off, with a comment | Turn flow on or off works on a whole project. Comments are kept from an import | Same | `fl.flow` |
-| Sorting by name or age | By name, by last run, or your own order by dragging | Limited: not by age | Lists, menu |
+| Sorting by name or age | By name, by age, by last run, or your own order by dragging | Better | `extras.py newest` |
 | Several at once: copy, move, delete, switch off | Flows, tasks, screens and steps. Steps also go from one task to another | Same | Lists and task editor, `editors.py` |
 | Search in everything | The same | Same | Search everything |
 | Play, step, stop | Step through with values, stop flags, dry run, try one step | Better | Ways to test |

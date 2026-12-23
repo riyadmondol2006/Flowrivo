@@ -156,7 +156,7 @@ C('hw.fingerprint','none',why='needs a swipe on a rear reader')
 # --- texts and mail ---
 C('sms.received','sms',lambda:con('sms send 5551234 your code is 42'),want={'sms_from':'5551234','sms_text':'your code is 42','sms_type':'sms'},from_='555*',text='*code*'); C('sms.unread','sms',None,off=lambda:read_all(),text='*code*'); C('sms.received','sms',lambda:con('sms send 5551234 again 43'),label='if',_if='%sms_text ~ *43*'); C('sms.received','sms',None,label='if not',n=0,wait=1,_if='%sms_text ~ *99*')
 C('sms.data','sms',lambda:data_sms(60000,'raw bytes'),want={'sms_data':'raw bytes','sms_from':r'\+?5555.*'},port=60000); C('sms.sent','sms',lambda:step('phone.sms',{'to':'5554','text':'x'}),want={'sms_to':'5554'},wait=15); C('sms.failed','sms',lambda:(air(1),time.sleep(3),step('phone.sms',{'to':'5554','text':'x'}),air(0)),want={'sms_to':'5554'},wait=20)
-C('phone.signal','sms',lambda:(con('gsm signal-profile 4'),time.sleep(26),con('gsm signal-profile 1')),off=lambda:con('gsm signal-profile 4'),wait=26,from_=0,to=4)
+C('phone.signal','sms',lambda:(con('gsm signal-profile 4'),time.sleep(26),con('gsm signal-profile 0')),off=lambda:con('gsm signal-profile 4'),wait=26,from_=0,to=4)
 C('mail.k9','sms',lambda:sh('am broadcast -a com.fsck.k9.intent.action.EMAIL_RECEIVED -d email://messages/1 --es com.fsck.k9.intent.extra.FROM ann@x.org --es com.fsck.k9.intent.extra.SUBJECT Lunch'),want={'mail_from':'ann@x.org','mail_subject':'Lunch'},subject='lunch')
 def event():
     t=int(sh('date +%s'))*1000; cal=re.findall(r'_id=(\d+)',root("content query --uri content://com.android.calendar/calendars --projection _id"))

@@ -154,6 +154,8 @@ data class ParamDef(
     val type: String = "text",
     val default: String = "",
     val required: Boolean = false,
+    /** Whoever imports the task gets asked for it, such as an address or a room of their own. */
+    val ask: Boolean = false,
 )
 
 @Serializable

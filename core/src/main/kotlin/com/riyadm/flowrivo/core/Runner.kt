@@ -499,11 +499,13 @@ class TaskRunner(
         private fun privateCopy(from: VarStore) = MemoryVarStore().also { to ->
             from.names().forEach { n -> if (n.endsWith("()")) n.dropLast(2).let { l -> from.array(l).forEach { (i, v) -> to.set("$l$i", v) } } else to.set(n, from.get(n)) }
         }
+        /** How a form asks for an input. */
+        fun inputField(p: ParamDef) = Field(cleanName(p.name), p.label.ifBlank { p.name }, runCatching { FieldType.valueOf(p.type.uppercase()) }.getOrDefault(FieldType.TEXT), p.default, p.required)
         fun customAction(ws: Workspace, type: String): ActionDef? {
             if (!type.startsWith(CUSTOM_PREFIX)) return null
             val t = ws.task(type.removePrefix(CUSTOM_PREFIX)) ?: return null
             val spec = ActionSpec(type, t.name, Category.MINE, t.note.ifBlank { "Runs your task ${t.name}" },
-                t.params.map { p -> Field(cleanName(p.name), p.label.ifBlank { p.name }, runCatching { FieldType.valueOf(p.type.uppercase()) }.getOrDefault(FieldType.TEXT), p.default, p.required) } + Field("result", "Save result in", FieldType.VARIABLE), pure = true)
+                t.params.map(::inputField) + Field("result", "Save result in", FieldType.VARIABLE), pure = true)
             return ActionDef(spec) {
                 val (trace, _) = run.runner.runChild(run, RunRequest(t, t.params.associate { cleanName(it.name) to str(cleanName(it.name)) }, "Action in ${run.task.name}"))
                 if (trace.status == RunStatus.FAILED) fail(trace.message)

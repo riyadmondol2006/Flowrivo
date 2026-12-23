@@ -1,4 +1,4 @@
-"""Later additions. Names: share (an entry of its own for each flow), lock (projects behind a PIN), countdown (on screens and on a widget), text (copy as text), newest (sorting).
+"""Later additions. Names: share (an entry of its own for each flow), lock (projects behind a PIN), countdown (on screens and on a widget), text (copy as text), newest (sorting), asks (inputs filled in on the import page).
 Usage: extras.py <port> <token file> <serial> [names,…]. Sets a PIN for a moment, so only on an emulator."""
 from lib import *
 emulator_only()
@@ -38,4 +38,9 @@ if on('text'):
     task('ttx',[('var.set',{'name':'Mode','to':'home'}),('note.toast',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); sh('input keyevent 3'); v=run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); print('     clipboard:',repr(var('Tclip'))[:300]); off('ftx')
 if on('newest'):
     bring(tasks=[{'id':f'tn{i}','name':f'Aged {i}','order':50-i,'steps':[]} for i in range(3)]); page('tasks'); tap('Sort and select'); ok('newest first is offered',tap('Newest first',1),texts()); time.sleep(1); l=[t for t in texts() if t.startswith('Aged')]; ok('and sorts by age',l==['Aged 2','Aged 1','Aged 0'],l); tap('Sort and select'); tap('My own order',1)
+if on('asks'):
+    j=json.dumps({'app':'Flowrivo','title':'Lamp','tasks':[{'id':'tasks1','name':'Lamp on','params':[{'name':'room','label':'Your room','default':'Hall','ask':True},{'name':'level','label':'How bright','default':'3'}],'steps':[{'id':'as1','type':'var.set','args':{'name':'Trm','to':'%room %level'}}]}]})
+    # The page reads the clipboard only while it's on screen, so the text is put there from inside.
+    run('clip',[['sys.clip_set',{'text':'%j'}]],inp={'j':j}); page('import'); tap('Paste from clipboard'); time.sleep(2); l=texts(); ok('the import page asks for the open input','Your room' in l and 'How bright' not in l,l); typein('Attic'); sh('input keyevent 4') if sh('dumpsys input_method | grep mInputShown=true') else None; time.sleep(1); tap('Import'); time.sleep(3)
+    d=[p['default'] for t in api('/api/workspace')['tasks'] if t['name']=='Lamp on' for p in t['params']]; ok('and the answer lands in the task',len(d)==2 and 'Attic' in d[0] and d[1]=='3',d)
 print('crash:',re.findall(r'Process: com.riyadm.Flowrivo',subprocess.run(A+['logcat','-d','-b','crash'],capture_output=True,text=True).stdout) or 'none')

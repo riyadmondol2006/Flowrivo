@@ -58,6 +58,9 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     }
 
     class Incoming(val bundle: Pack, val unsupported: Map<String, Int>, val fromTasker: Boolean, val notes: List<String> = emptyList()) {
+        /** Inputs that whoever made this left for you to fill in. The same one in several tasks is asked for once. */
+        val asks: List<ParamDef> get() = bundle.tasks.flatMap { it.params }.filter { it.ask }.distinctBy { cleanName(it.name) }
+        fun answered(a: Map<String, String>) = Incoming(bundle.copy(tasks = bundle.tasks.map { t -> t.copy(params = t.params.map { p -> if (p.ask) p.copy(default = a[cleanName(p.name)] ?: p.default) else p }) }), unsupported, fromTasker, notes)
         /** Permissions the imported steps and triggers will ask for. */
         val needs: Set<Need> get() = bundle.tasks.flatMap { t -> t.steps.mapNotNull { s -> Hub.get.actions.find(s.type)?.spec?.needs } }.flatten().toSet() + bundle.flows.flatMap { f -> f.trigger.leaves().mapNotNull { TriggerRegistry.find(it.type)?.spec?.needs } }.flatten()
         /** Steps worth a second look when the file came from somebody else. */

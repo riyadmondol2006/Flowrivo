@@ -214,7 +214,7 @@ class TaskerImport(
 
     private fun param(e: Element): ParamDef? {
         val n = cleanName(e.text("pvn") ?: return null); val kind = when (e.text("pvt")) { "n" -> "number"; "b", "onoff", "yn" -> "switch"; "f", "fs", "fss" -> "file"; "d", "ds" -> "folder"; "i", "is" -> "image"; "cl" -> "color"; "ti" -> "time"; "da" -> "date"; "a", "as", "la" -> "app"; "ta" -> "task"; "scn" -> "screen"; "c", "cn", "cg" -> "contact"; "ws" -> "wifi"; "bn" -> "bluetooth"; "can" -> "calendar"; else -> "text" }
-        return if (VAR_NAME.matches(n)) ParamDef(n, e.text("pvdn")?.ifBlank { null } ?: e.text("pvd")?.ifBlank { null }?.takeIf { it.length <= 40 } ?: n, kind, tr(e.text("pvv") ?: e.text("exportval") ?: "")) else null
+        return if (VAR_NAME.matches(n)) ParamDef(n, e.text("pvdn")?.ifBlank { null } ?: e.text("pvd")?.ifBlank { null }?.takeIf { it.length <= 40 } ?: n, kind, tr(e.text("pvv") ?: e.text("exportval") ?: ""), ask = e.text("pvci") == "true") else null
     }
 
     // Conditions
