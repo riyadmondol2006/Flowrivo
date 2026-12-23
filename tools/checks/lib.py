@@ -7,7 +7,7 @@ S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo
 if S.startswith('emulator-') and not (subprocess.run(['adb','-s',S,'emu','avd','name'],capture_output=True,text=True).stdout or 'flowrivo').startswith('flowrivo'): sys.exit(S+" belongs to another project")
 def sh(c): return subprocess.run(A+['shell',c],capture_output=True,text=True).stdout.strip()
 def emu(*c): return subprocess.run(A+['emu',*c],capture_output=True,text=True).stdout.strip()
-def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':a} for n,(t,a) in enumerate(steps)]})
+def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':{k:str(v) for k,v in a.items()}} for n,(t,a) in enumerate(steps)]})
 def flow(i,trig,enter=None,exit=None,mode='ALL',**k):
     r=api(f'/api/flow/{i}','PUT',{'id':i,'name':i,'enabled':True,'trigger':{'kind':'group','id':'g'+i,'mode':mode,'children':trig},'enterTaskId':enter,'exitTaskId':exit,**k}); assert 'error' not in r,r
 leaf=lambda t,a={},**k:{'kind':'trigger','id':'l'+t.replace('.','')+str(abs(hash(str(a)))%999),'type':t,'args':a,**k}

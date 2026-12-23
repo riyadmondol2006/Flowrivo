@@ -40,9 +40,11 @@ class FlowWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) { provideContent { GlanceTheme { val p = currentState<Preferences>(); val hub = Hub.orNull; val d = hub?.store?.now?.screens?.firstOrNull { it.id == p[DEF] }; val vars = p[VARS]?.let { s -> JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.orEmpty()
-        Box(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(12.dp)) { if (hub == null) Text("Open Flowrivo once") else if (d == null) TaskGrid(hub) else Node(d.root, d, Expander(ScopedVars(MemoryVarStore(vars), hub.globals, hub.builtins::get))) } } } }
+        // Made out here on purpose. Compose skips a block whose own values look the same, and a changed variable isn't one of them.
+        val x = hub?.let { Expander(ScopedVars(MemoryVarStore(vars), it.globals, it.builtins::get)) }; val tick = p[TICK]
+        Box(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(12.dp)) { if (hub == null || x == null) Text("Open Flowrivo once") else if (d == null) TaskGrid(hub, tick) else Node(d.root, d, x) } } } }
 
-    @Composable private fun TaskGrid(hub: Hub) { val t = hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.task(it) }.ifEmpty { hub.store.now.tasks.take(8) }
+    @Composable private fun TaskGrid(hub: Hub, @Suppress("UNUSED_PARAMETER") tick: String?) { val t = hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.task(it) }.ifEmpty { hub.store.now.tasks.take(8) }
         if (t.isEmpty()) Column(GlanceModifier.fillMaxSize().clickable(startIntent(MainActivity.link(hub.app, "tasks"))), Alignment.CenterVertically, Alignment.CenterHorizontally) { Text("Tap to make your first task", style = TextStyle(GlanceTheme.colors.onSurface, 14.sp)) }
         else LazyColumn(GlanceModifier.fillMaxSize()) { items(t, { it.id.hashCode().toLong() }) { k -> Row(GlanceModifier.fillMaxWidth().padding(8.dp).clickable(actionRunCallback<WidgetTap>(actionParametersOf(VALUE to k.id, EVENT to "run"))), verticalAlignment = Alignment.CenterVertically) { Image(ImageProvider(IconArt.glyph(k.icon, 72, -1)), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)); Spacer(GlanceModifier.width(12.dp)); Text(k.name, style = TextStyle(GlanceTheme.colors.onSurface, 15.sp, FontWeight.Medium), maxLines = 1) } } } }
 

@@ -26,7 +26,7 @@ if on('off'):
     task('goff',[('fl.engine',{'do':'off'})]); api('/api/run/goff','POST',{},3); time.sleep(2); same('switched off',(api('/api/status') or {}).get('engine',False),False)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires while off',counts()['Vev'],base['Vev']); setv(Vk='0'); task('gon',[('fl.engine',{'do':'restart'})]); 
     # Switching it back on is for the person, so press the switch on the home page.
-    sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page home'); time.sleep(5); names=[a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]; p=next((at(t) for t in ('Turn on','Resume','Start','Turn flows on') if at(t)),None)
+    sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page home'); time.sleep(4); sh('input swipe 500 900 500 1900 200; input swipe 500 900 500 1900 200'); time.sleep(1); names=[a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]; p=next((at(t) for t in ('Turn on','Resume','Start','Turn flows on') if at(t)),None)
     if p: sh(f'input tap {p[0]} {p[1]}')
     else: print('     no switch found among',names[:20]); api('/api/run/gon','POST',{},3)
     engine(); time.sleep(4); c=counts(); same('a state that ended while off gets its ending',c['Vkx']-base['Vkx'],1); same('one that still holds is left alone',(c['Vin'],c['Vout']),(base['Vin'],base['Vout'])); setv(Vk='1'); time.sleep(5); base=counts()
