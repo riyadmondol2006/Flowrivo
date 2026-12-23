@@ -162,7 +162,7 @@ object SettingsActions {
             val p = choice("panel")
             // The sound output list moved out of the settings app in Android 12, and got a proper way in with Android 14.
             if (!p.endsWith("MEDIA_OUTPUT") || !has(31)) open(Intent(p))
-            else if (has(34)) { if (!withContext(Dispatchers.Main) { android.media.MediaRouter2.getInstance(ctx).showSystemOutputSwitcher() }) fail("Android didn't show the sound outputs") }
+            else if (has(34)) { if (!withContext(Dispatchers.Main) { android.media.MediaRouter2.getInstance(ctx).showSystemOutputSwitcher() }) fail("Android didn't show the sound outputs. Play something first, since it lists them only while sound is on") }
             else ctx.sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui").putExtra("package_name", (Media.sessions(ctx).firstOrNull() ?: fail("Play something first. Android shows the sound outputs of the app that's playing")).packageName))
         }
         action("set.custom", "Change any setting", "Write a value into Android's settings tables", 235, needs = setOf(Need.SECURE_SETTINGS), keywords = "global secure system settings put", form = { choice("type", "Table", "global" to "Global", "secure" to "Secure", "system" to "System", legacy = 0); text("name", "Setting", required = true, legacy = 1); text("value", "New value", legacy = 2, hint = "Leave empty to only read"); variable("read", "Save current value in", legacy = 4) }) { val old = Sets.read(ctx, choice("type"), req("name")); if (str("value").isNotEmpty()) Sets.write(this, choice("type"), req("name"), str("value")); result("read", old ?: "null") }

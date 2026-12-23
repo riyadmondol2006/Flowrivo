@@ -22,6 +22,8 @@ import java.time.*
 
 object ControlActions {
     private fun find(s: StepScope, what: String, by: String): AccessibilityNodeInfo? = Access.need().nodes().filter { it.isVisibleToUser }.firstOrNull { n -> when (by) { "id" -> n.viewIdResourceName?.let { it == what || it.substringAfter('/') == what } == true; else -> Matching.accepts(what, n.text?.toString()) && !n.text.isNullOrEmpty() || Matching.accepts(what, n.contentDescription?.toString()) && !n.contentDescription.isNullOrEmpty() } }
+    /** Our own keyboard, when it's the chosen one. It comes up a moment after a text box gets the cursor. */
+    private suspend fun StepScope.ours(): Keyboard? { if (!Keyboard.active(ctx)) return null; withTimeoutOrNull(2500) { while (Keyboard.live == null) delay(50) }; return Keyboard.live }
     /** Apps take a moment to show new text. Reading the box before that would give the old text and the next step would write over this one. */
     private suspend fun settle(n: AccessibilityNodeInfo, want: String) { withTimeoutOrNull(700) { while (n.refresh() && n.text?.toString() != want) delay(40) } }
     private fun up(n: AccessibilityNodeInfo, ok: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? { var c: AccessibilityNodeInfo? = n; while (c != null) { if (ok(c)) return c; c = c.parent }; return null }
@@ -48,7 +50,7 @@ object ControlActions {
         }
         action("ui.wait", "Wait for text on screen", "Pause until something appears or goes", needs = setOf(Need.ACCESSIBILITY), form = { text("what", "Text", required = true, hint = "*Done*"); switch("gone", "Wait until it's gone"); number("timeout", "Give up after", 30, 1, unit = "s") }) { val end = System.currentTimeMillis() + int("timeout") * 1000L; while ((find(this, req("what"), "text") == null) != bool("gone")) { if (System.currentTimeMillis() > end) fail("\"${str("what")}\" ${if (bool("gone")) "is still there" else "didn't appear"}"); delay(250) } }
         action("ui.type", "Type text", "Into the box that has the cursor", 702, needs = setOf(Need.ACCESSIBILITY), keywords = "write input keyboard", form = { long("text", "Text", required = true, legacy = 0); number("repeat", "Times", 1, 1, 100, legacy = 1, advanced = true); switch("replace", "Replace what's there"); switch("enter", "Press Enter afterwards") }) {
-            val t = req("text").repeat(int("repeat", 1).coerceIn(1, 100)); val k = Keyboard.live
+            val t = req("text").repeat(int("repeat", 1).coerceIn(1, 100)); val k = ours()
             if (k != null && Keyboard.active(ctx) && !bool("replace")) k.type(t) else { val a = Access.need(); val n = a.nodes().firstOrNull { it.isFocused && it.isEditable } ?: a.nodes().firstOrNull { it.isEditable && it.isVisibleToUser } ?: fail("There's no text box to type into"); n.refresh(); val old = if (bool("replace") || (has(26) && n.isShowingHintText)) "" else n.text?.toString().orEmpty(); if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, old + t) })) fail("That text box refused the text"); settle(n, old + t) }
             if (bool("enter")) { delay(150); if (k != null && Keyboard.active(ctx)) k.key(KeyEvent.KEYCODE_ENTER) else if (has(30)) Access.need().nodes().firstOrNull { it.isFocused && it.isEditable }?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) }
         }
@@ -64,10 +66,10 @@ object ControlActions {
             KeyList.parse(req("keys")).forEachIndexed { i, (cmd, arg) ->
                 if (i > 0) delay(int("gap", 500).toLong())
                 when (cmd) {
-                    "wait" -> delay(arg.trim().toLongOrNull() ?: fail("wait needs a number of milliseconds")); "write" -> { val k = Keyboard.live; if (k != null && Keyboard.active(ctx)) k.type(arg) else box().let { put(it, text(it) + arg) } }; "replace" -> put(box(), arg)
+                    "wait" -> delay(arg.trim().toLongOrNull() ?: fail("wait needs a number of milliseconds")); "write" -> { val k = ours(); if (k != null && Keyboard.active(ctx)) k.type(arg) else box().let { put(it, text(it) + arg) } }; "replace" -> put(box(), arg)
                     "select" -> { val at = text(box()).indexOf(arg); if (at < 0) fail("\"$arg\" isn't in the text box"); select(at, at + arg.length) }; "selectpositions" -> arg.split(',').mapNotNull { it.trim().toIntOrNull() }.let { if (it.size != 2) fail("selectPositions needs two numbers"); select(it[0], it[1]) }; "cursor" -> (arg.trim().toIntOrNull() ?: fail("cursor needs a position")).let { select(it, it) }
                     "selectall" -> select(0, text(box()).length); "delete" -> box().let { put(it, text(it).replaceFirst(arg, "")) }; "deleteall" -> put(box(), "")
-                    else -> { val ks = arg.split('+').filter { it.isNotBlank() }.map(::code); val k = Keyboard.live; if (ks.size == 1 && k != null && Keyboard.active(ctx)) k.key(ks[0]) else if (ks.size == 1) hub.shell.must("input keyevent ${ks[0]}") else if (has(31)) hub.shell.must("input keycombination ${ks.joinToString(" ")}") else fail("Key combinations need Android 12 or newer") }
+                    else -> { val ks = arg.split('+').filter { it.isNotBlank() }.map(::code); val k = ours(); if (ks.size == 1 && k != null && Keyboard.active(ctx)) k.key(ks[0]) else if (ks.size == 1) hub.shell.must("input keyevent ${ks[0]}") else if (has(31)) hub.shell.must("input keycombination ${ks.joinToString(" ")}") else fail("Key combinations need Android 12 or newer") }
                 }
             }
         }

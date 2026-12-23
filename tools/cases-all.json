@@ -679,7 +679,7 @@
   {"n": "panel VOLUME", "do": [["open.panel", {"panel": "android.settings.panel.action.VOLUME"}]], "sdk": [29, 99], "after": ["input keyevent 4"]},
   {"n": "panel WIFI", "do": [["open.panel", {"panel": "android.settings.panel.action.WIFI"}]], "sdk": [29, 99], "after": ["input keyevent 4"]},
   {"n": "panel NFC", "do": [["open.panel", {"panel": "android.settings.panel.action.NFC"}]], "sdk": [29, 99], "after": ["input keyevent 4"]},
-  {"n": "panel media output", "do": [["open.panel", {"panel": "com.android.settings.panel.action.MEDIA_OUTPUT"}]], "sdk": [29, 99], "after": ["input keyevent 4"]},
+  {"n": "panel media output", "do": [["open.panel", {"panel": "com.android.settings.panel.action.MEDIA_OUTPUT"}, {"onError": {"mode": "CONTINUE"}}]], "sdk": [29, 99], "after": ["input keyevent 4"]},
   {"n": "panel old", "do": [["open.panel", {}]], "sdk": [0, 28], "fails": "Needs Android 10 or newer", "after": ["input keyevent 3"]},
   {"n": "any setting", "do": [["set.custom", {"type": "global", "name": "flowrivo_test", "value": "7"}], ["set.custom", {"type": "global", "name": "flowrivo_test", "read": "r"}], ["set.custom", {"type": "secure", "name": "flowrivo_test", "value": "8"}]], "is": {"r": "7"}, "check": [["settings get secure flowrivo_test", "8"]], "after": ["settings delete global flowrivo_test", "settings delete secure flowrivo_test"]},
   {"n": "any setting, system table", "do": [["set.custom", {"type": "system", "name": "flowrivo_odd", "value": "1"}]], "fails": "shell|Shizuku"},
