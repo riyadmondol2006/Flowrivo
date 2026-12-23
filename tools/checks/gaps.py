@@ -32,16 +32,18 @@ if on('json'):
 if on('switches'):
     sh('dumpsys battery unplug; svc wifi enable; svc data enable; cmd uimode night no; settings put global low_power 0; settings put secure screensaver_enabled 1'); locate(); time.sleep(4)
     G=lambda t,k: sh(f'settings get {t} {k}')
-    look=lambda:{'wifi':G('global','wifi_on') not in('0','3'),'bt':G('global','bluetooth_on') not in('0',),'data':'true' in sh("dumpsys telephony.registry | grep -m1 -i 'mUserMobileDataState\\|mDataEnabled'") or G('global','mobile_data1')=='1' or G('global','mobile_data')=='1','air':G('global','airplane_mode_on'),'dark':sh('cmd uimode night').split()[-1],'saver':G('global','low_power'),'loc':'true' in sh('cmd location is-location-enabled').lower() if sdk>=30 else G('secure','location_mode'),'dream':G('secure','screensaver_enabled')}
+    look=lambda:{'wifi':G('global','wifi_on') not in('0','3'),'bt':G('global','bluetooth_on') not in('0',),'data':'true' in sh("dumpsys telephony.registry | grep -m1 -i 'mUserMobileDataState\\|mDataEnabled'") or G('global','mobile_data1')=='1' or G('global','mobile_data')=='1','air':G('global','airplane_mode_on'),'dark':sh('cmd uimode night').split()[-1],'saver':G('global','low_power'),'loc':'true' in sh('cmd location is-location-enabled').lower() if sdk>=30 else G('secure','location_mode'),'dream':G('secure','screensaver_enabled'),'car':'mCarModeEnabled=true' in sh('dumpsys uimode')}
     def cycle(name,steps,settle=5,want=None,during=None):
         task('gsw',steps+[('var.add',{'name':'Gn'})]); setv(Gs='0',Gn='0'); flow('gfs',[eq('Gs')],'gsw',restoreOnExit=True); time.sleep(2.5); before=look(); setv(Gs='1')
         expect(f'{name}: the task ran',lambda:var('Gn')=='1',45) or print('     because',[(x.get('taskName'),x.get('message')) for x in api('/api/runs')[:2]])
         time.sleep(2); mid=look(); changed=[k for k in before if before[k]!=mid[k]]; setv(Gs='0'); want=want or before
         if not expect(f'{name}: all is back ({", ".join(changed) or "nothing"} changed)',lambda:look()==want,30): print('     now ',look(),'\n     want',want,'\n     note',note('gfs'))
         time.sleep(settle); ok(f'{name}: and stays so',look()==want,(look(),want)); off('gfs'); return changed
-    c=cycle('without a shell',[('loc.mode',{'mode':'off'}),('sys.saver',{'mode':'on'})]); ok('location and Battery Saver needed no shell',set(c)=={'loc','saver'},c)
+    c=cycle('without a shell',[('loc.mode',{'mode':'off'}),('sys.saver',{'mode':'on'}),('disp.car',{'set':'on'})]); ok('location, Battery Saver and car mode needed no shell',set(c)=={'loc','saver','car'},c)
     pref('adbEnabled','true'); r=run('ga',[['code.shell',{'cmd':'id','as':'shell'}]]); print('     shell:',msg(r)[:120],r.get('status'))
     c=cycle('with a shell',[('net.wifi',{'set':'off'}),('net.bluetooth',{'set':'toggle'}),('net.mobile',{'set':'off'}),('disp.dark',{'mode':'yes'}),('loc.mode',{'mode':'off'}),('sys.saver',{'mode':'on'}),('code.shell',{'cmd':'settings put secure screensaver_enabled 0','as':'shell'})]); ok('every switch was in it',{'wifi','bt','data','dark','loc','saver','dream'}<=set(c),c)
+    # Nothing comes after these two in the task, so Android has had no time to follow when it ends.
+    for i in range(3): c=cycle(f'the slow ones, {i+1}',[('net.mobile',{'set':'off'}),('sys.saver',{'mode':'on'})],settle=2); ok('both were in it',set(c)=={'data','saver'},c)
     c=cycle('airplane mode on',[('net.airplane',{'set':'on'})]); ok('airplane mode changed','air' in c,c)
     # Wi-Fi switched on again inside airplane mode has to come back as well.
     sh('cmd connectivity airplane-mode enable; sleep 3; svc wifi enable; sleep 4'); c=cycle('airplane mode off',[('net.airplane',{'set':'off'})]); ok('airplane mode changed back','air' in c,c); sh('cmd connectivity airplane-mode disable'); time.sleep(3)
