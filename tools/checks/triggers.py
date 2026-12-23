@@ -36,7 +36,9 @@ def cast(action,extra=''): root(f"am broadcast -a {action} -p {P} {extra}")
 def battery(**k): sh(';'.join(f'dumpsys battery set {a} {b}' for a,b in k.items()))
 def tap(t):
     p=at(t); assert p,f'no {t} on screen'; sh(f'input tap {p[0]} {p[1]}')
-def key(n,ms=0): con(f'event send EV_KEY:{n}:1'); con('event send EV_SYN:0:0'); time.sleep(ms/1000); con(f'event send EV_KEY:{n}:0'); con('event send EV_SYN:0:0')
+def key(code,ms=60):
+    """Presses a key on the emulator's own keyboard. "input keyevent" doesn't pass by accessibility services."""
+    d=re.findall(r'add device \d+: (\S+)(?:(?!add device).)*?KEY_VOLUMEUP',root('getevent -pl'),re.S)[0]; [root(f'sendevent {d} 1 {code} {v}; su 0 sendevent {d} 0 0 0') or time.sleep(ms/1000*v) for v in (1,0)]
 def sensor(n,*v): con(f'sensor set {n} '+':'.join(str(x) for x in v))
 def home(): sh('input keyevent 3')
 def wake(): sh('input keyevent 224; wm dismiss-keyguard; sleep 1; wm dismiss-keyguard')
@@ -139,7 +141,7 @@ C('app.open','ui',lambda:(home(),time.sleep(1),page()),want={'app':re.escape(H)}
 def press(long=False):
     page(); time.sleep(.7); p=at('Press here') or at('PRESS HERE') or sh('input keyevent 4') or time.sleep(1) or at('Press here') or at('PRESS HERE'); assert p,'no button'; sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} {900 if long else 40}')
 C('app.tapped','ui',press,want={'tap_text':'(?i)press here','app':re.escape(H)}); CASES[-1].args={'label':'*ress here/PRESS*'}; C('app.tapped','ui',lambda:press(True),label='long'); CASES[-1].args={'press':'long','app':H}
-C('hw.key','ui',lambda:key('KEY_VOLUMEUP',60),want={'key_name':'volume_up','key_code':'24'},key='volume_up'); C('hw.key','ui',lambda:key('KEY_VOLUMEDOWN',900),want={'key_name':'volume_down'},label='long',key='volume_down',press='long')
+C('hw.key','ui',lambda:key(115),want={'key_name':'volume_up','key_code':'24'},key='volume_up'); C('hw.key','ui',lambda:key(114,900),want={'key_name':'volume_down'},label='long',key='volume_down',press='long')
 media=lambda k:sh(('cmd media_session dispatch ' if sdk>=29 else 'media dispatch ')+k)
 C('hw.media_key','ui',lambda:media('next'),n=1,off=lambda:None,button='next')
 C('hw.search_long','ui',lambda:sh('input keyevent 219'),want={'assist_app':'.*'},n=1,wait=10)
