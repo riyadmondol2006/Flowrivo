@@ -44,7 +44,7 @@ if on('crash'):
         a=pid(); sh(f'am crash {P}'); time.sleep(4); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
     expect('three crashes in a row stop every flow',lambda:api('/api/status')['flows']=={},15); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires in safe mode',counts()['Vev'],base['Vev'])
-    sh(f'am start -n {P}/{C}.ui.MainActivity --es page health'); time.sleep(3); t=[a.get('text') for a in nodes() if a.get('text')]; p=next((at(x) for x in t if x.lower() in ('resume flows','turn flows back on','leave safe mode','resume','start again','turn back on') ),None); print('     health page:',t[:14]) if not p else sh(f'input tap {p[0]} {p[1]}'); engine(); alive('out of safe mode')
+    sh(f'am start -n {P}/{C}.ui.MainActivity --es page health'); time.sleep(3); t=[a.get('text') for a in nodes() if a.get('text')]; p=next((at(x) for x in t if x.lower() in ('resume flows','turn flows back on','leave safe mode','resume','start again','turn back on') ),None); print('     health page:',t[:14]) if not p else sh(f'input tap {p[0]} {p[1]}'); engine(); base['Vst']=counts()['Vst']; alive('out of safe mode')
 if on('boot'):
     def boot(start):
         # The setting is written while the app is stopped, since only its page may change some of them.

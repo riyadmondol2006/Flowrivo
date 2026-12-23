@@ -58,6 +58,7 @@ if on('restore'):
     A_=(3,4,'sound','all',90,0,60000,0,0); B_=(6,9,'vibrate','all',200,0,120000,1,0); C__=(2,7,'silent','priority',30,1,30000,0,0)
     names=[]
     for n,x,y in (('sound to vibrate',A_,B_),('vibrate to sound',B_,A_),('sound to silent',A_,C__),('silent to sound',C__,A_),('silent to vibrate',C__,B_)):
+        if 'vibrate' in n and run('v',[['snd.mode',{'mode':'vibrate'}]]).get('status')!='DONE': print('n/a ',n,'(this phone has no vibrator)'); continue
         put(*x); time.sleep(1); before=look(); setv(Tr='0')
         r=y; task('rs',[('snd.dnd',{'mode':'all'}),('snd.mode',{'mode':'sound'}),('vol.ring',{'level':r[0]}),('vol.media',{'level':r[1]}),('vol.alarm',{'level':r[1]}),('vol.call',{'level':r[0]}),('snd.mode',{'mode':r[2]}),('snd.dnd',{'mode':r[3]}),('disp.brightness',{'level':r[4]}),('disp.auto',{'set':'on' if r[5] else 'off'}),('disp.timeout',{'s':r[6]//1000,'m':0}),('disp.rotate',{'set':'on' if r[7] else 'off'}),('var.set',{'name':'Tr2','to':n})])
         flow('frs',[eq('Tr')],'rs',restoreOnExit=True); time.sleep(2.2); setv(Tr='1'); ok=expect('task ran',lambda:var('Tr2')==n,8) or print('     because',[(x.get('taskName'),x.get('message')) for x in api('/api/runs')[:2]]); time.sleep(.6); mid=look(); setv(Tr='0'); time.sleep(1.5); after=look()

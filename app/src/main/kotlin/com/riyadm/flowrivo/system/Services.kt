@@ -73,7 +73,7 @@ class MonitorService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val hub = Hub.orNull ?: return
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) { hub.signals.booted.tryEmit(System.currentTimeMillis()); hub.scope.launch { hub.engine.running.first { it }; delay(15_000); hub.signals.booted.resetReplayCache() } }
+        if (i.action == Intent.ACTION_BOOT_COMPLETED && (hub.prefs.startOnBoot || hub.engine.running.value)) { hub.signals.booted.tryEmit(System.currentTimeMillis()); hub.scope.launch { hub.engine.running.first { it }; delay(15_000); hub.signals.booted.resetReplayCache() } }
         MonitorService.resume(hub)
     }
 }

@@ -221,7 +221,7 @@ def setup():
     sh(f'rm -rf {D}; mkdir -p {D}; screencap -p {D}/pic.png; echo x > {D}/one.dat; chmod 666 {D}/*')
     apk('uninstall')
     if any(c.group!='last' for c in todo): apk('install')
-    global MQTT; MQTT=broker(); subprocess.run(A+['reverse','tcp:18883',f'tcp:{MQTT}'],capture_output=True); subprocess.run(A+['forward',f'tcp:{HTTP}','tcp:18231'],capture_output=True)
+    locate(); global MQTT; MQTT=broker(); subprocess.run(A+['reverse','tcp:18883',f'tcp:{MQTT}'],capture_output=True); subprocess.run(A+['forward',f'tcp:{HTTP}','tcp:18231'],capture_output=True)
     for x in ('READ_LOGS','WRITE_SECURE_SETTINGS'): sh(f'pm grant {P} android.permission.{x}')
     sh(f'appops set {P} ACTIVATE_VPN allow'); access(); sh('settings put global flowcheck3 on; settings delete global flowcheck; settings delete system flowcheck2; settings put global stay_on_while_plugged_in 0; settings put system screen_off_timeout 600000')
     sh('settings put secure lockscreen.disabled 0; locksettings set-disabled false'); wake(); work(0); root(f'pm enable {P}/{C_}.Go'); air(0) if sh('settings get global airplane_mode_on')=='1' else None
