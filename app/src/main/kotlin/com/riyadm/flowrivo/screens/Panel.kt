@@ -43,7 +43,7 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
     private val m get() = ctx.resources.displayMetrics
     private val owner = WindowOwner()
     private val lp = Lp(Lp.WRAP_CONTENT, Lp.WRAP_CONTENT, com.riyadm.flowrivo.system.Overlays.type, Lp.FLAG_LAYOUT_NO_LIMITS or if (block) 0 else Lp.FLAG_NOT_TOUCH_MODAL or Lp.FLAG_NOT_FOCUSABLE or Lp.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT; softInputMode = Lp.SOFT_INPUT_ADJUST_NOTHING }
-    private val root = Root(); private var typing = false; private var backTo: Int? = null; private var loseFocus: () -> Unit = {}
+    private val root = Root(); private var typing = false; private var touched = false; private val shownAt = android.os.SystemClock.uptimeMillis(); private var backTo: Int? = null; private var loseFocus: () -> Unit = {}
 
     /** Dialogs and pages count on the window behind them for a background. Shown floating they have none, so they get a card. Screens designed to float, and imported ones, are left as drawn. */
     private val bare = l.def.mode != com.riyadm.flowrivo.core.ScreenMode.OVERLAY && l.def.root.type != "canvas" && l.def.root.props["background"].isNullOrBlank()
@@ -69,7 +69,10 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
 
     /** A window that never takes the keyboard lets the app behind keep it. This one borrows it while something is being typed. */
     private fun type(on: Boolean, lift: Boolean = true) {
-        if (on == typing || !root.isAttachedToWindow) return; typing = on
+        if (on == typing || !root.isAttachedToWindow) return
+        // Before Android 9 a field can also be given the focus while the panel is still being filled, by a web page on it for example. Nobody has asked to type yet.
+        if (on && Build.VERSION.SDK_INT < 28 && !touched && android.os.SystemClock.uptimeMillis() - shownAt < 1500) return stopTyping()
+        typing = on
         if (on) {
             lp.flags = lp.flags and Lp.FLAG_NOT_FOCUSABLE.inv()
             // The keyboard covers about the lower half.
@@ -92,6 +95,7 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
             if (e.action == MotionEvent.ACTION_DOWN) from(e) else if (e.action == MotionEvent.ACTION_MOVE) { lp.x = ox + (e.rawX - sx).toInt(); lp.y = oy + (e.rawY - sy).toInt(); keepClose(); backTo = null; update() }
             return true
         }
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.action != MotionEvent.ACTION_OUTSIDE) touched = true; return super.dispatchTouchEvent(e) }
         override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e); if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) {
             // Up to Android 12 an open keyboard takes Back for itself, so it's closed by now. Android 8 hands the first field the focus again
             // each time it's taken away, and a blocking panel that waited for that to end would never close.
