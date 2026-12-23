@@ -2,7 +2,7 @@
 from lib import *
 
 K={'column':{'gap':'4','scroll':'true'},'row':{'arrange':'between'},'wrap':{},'box':{'place':'center'},'card':{'padding':'16'},'canvas':{},'spacer':{'size':'16'},'divider':{'color':'#ff8800'},
-'text':{'text':'<b>Hi</b> there','html':'true','marquee':'true'},'image':{'image':'https://httpbin.org/image/png','fit':'crop','height':'80'},'icon':{'icon':'star','color':'primary'},'progress':{'value':'40','shape':'ring'},'web':{'html':'<p>x</p>','height':'120'},'video':{'url':'https://example.com/none.mp4','auto':'true','height':'120'},'map':{'value':'23.8,90.4','height':'160'},'list':{'items':'a,b,c','height':'100'},
+'countdown':{'timer':'Tea','size':'32'},'text':{'text':'<b>Hi</b> there','html':'true','marquee':'true'},'image':{'image':'https://httpbin.org/image/png','fit':'crop','height':'80'},'icon':{'icon':'star','color':'primary'},'progress':{'value':'40','shape':'ring'},'web':{'html':'<p>x</p>','height':'120'},'video':{'url':'https://example.com/none.mp4','auto':'true','height':'120'},'map':{'value':'23.8,90.4','height':'160'},'list':{'items':'a,b,c','height':'100'},
 'button':{'text':'Go','icon':'play','style':'tonal'},'iconbutton':{'icon':'play','style':'filled'},'input':{'label':'Name','keyboard':'number','var':'x'},'switch':{'text':'On','var':'y'},'checkbox':{'text':'On','var':'y'},'slider':{'var':'z','min':'0','max':'10'},'range':{'var':'z'},'segments':{'items':'a,b','var':'q'},'chips':{'items':'a,b','var':'q'},'dropdown':{'items':'a,b','var':'q'},'stepper':{'var':'n'},'draw':{'height':'120'},
 'topbar':{'text':'Title','back':'true'},'tabs':{'items':'One\nTwo','value':'Two','var':'t'},'fab':{'icon':'add','text':'New'}}
 if which: K={k:p for k,p in K.items() if k in which}
