@@ -56,4 +56,6 @@ $A exec-out run-as com.riyadm.Flowrivo sh -c 'cat files/exports/*.apk' > $D/phon
 $A install $D/phone.apk                      # or tap Install, then allow the source
 ```
 
+`tools/checks/exported.py` does most of this by itself: own icon, copied values, a screen as start page, an update over a flow that was switched off.
+
 Look at: the icon in the launcher, in themed icons and in the status bar; that turning a flow off survives step 1's update; that long-pressing the icon and App info both lead to its settings; that a task or screen chosen under "Tapping the icon" opens at once and turning the phone doesn't run it twice; that both apps run side by side; and saving the key, clearing Flowrivo's data, opening the key again and updating the exported app.

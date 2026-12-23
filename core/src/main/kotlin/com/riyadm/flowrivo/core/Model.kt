@@ -1,14 +1,17 @@
 package com.riyadm.flowrivo.core
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /** Everything a user builds lives in one [Workspace]. It is plain data and serialises to readable JSON. */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class Workspace(
-    val format: Int = CURRENT_FORMAT,
+    // Always written down. A file without it would pass for the newest format once there is a second one.
+    @EncodeDefault val format: Int = CURRENT_FORMAT,
     val projects: List<Project> = listOf(Project(id = Project.DEFAULT_ID, name = "Home", icon = "home")),
     val flows: List<FlowDef> = emptyList(),
     val tasks: List<TaskDef> = emptyList(),
@@ -59,6 +62,7 @@ data class Project(
     val name: String,
     val icon: String = "folder",
     val order: Int = 0,
+    val note: String = "",
 ) {
     companion object { const val DEFAULT_ID = "home" }
 }
@@ -78,6 +82,10 @@ data class FlowDef(
     val priority: Int = 5,
     val askFirst: Boolean = false,
     val restoreOnExit: Boolean = false,
+    /** Its tasks run one after the other: the one at the end waits for the one at the start, however long that takes. */
+    val inOrder: Boolean = true,
+    /** Runs the exit task when Flowrivo starts and the triggers don't hold, so a restart can't leave things half set. */
+    val exitOnStart: Boolean = false,
     val logRuns: Boolean = true,
     val needsReview: Boolean = false,
     val tags: List<String> = emptyList(),

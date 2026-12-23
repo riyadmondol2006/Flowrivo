@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small plugin inside debug builds, so tools/checks/plugins.py can test the plugin host without a second app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity android:name=".TestPluginActivity" android:exported="true" android:label="Test plugin" android:theme="@style/Theme.Flowrivo.Clear">
+            <intent-filter><action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" /><action android:name="com.twofortyfouram.locale.intent.action.EDIT_CONDITION" /><action android:name="net.dinglisch.android.tasker.ACTION_EDIT_EVENT" /></intent-filter>
+        </activity>
+        <receiver android:name=".TestPlugin" android:exported="true" tools:ignore="ExportedReceiver">
+            <intent-filter><action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" /><action android:name="com.twofortyfouram.locale.intent.action.QUERY_CONDITION" /></intent-filter>
+            <intent-filter><action android:name="com.riyadm.flowrivo.TEST_PLUGIN" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

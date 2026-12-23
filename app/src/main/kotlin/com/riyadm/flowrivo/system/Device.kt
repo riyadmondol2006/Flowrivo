@@ -172,7 +172,9 @@ object People {
     /** Empty accepts anyone; otherwise a name or number pattern. */
     fun matches(ctx: Context, filter: String, number: String): Boolean {
         if (filter.isBlank()) return true
+        val t = filter.trim(); if (t.startsWith("!") && t.length > 1) return !matches(ctx, t.drop(1), number)
         val bare = number.filter { it.isDigit() || it == '+' }
-        return filter.split(',').map { it.trim() }.any { f -> if (f.startsWith("C:", true) || f.startsWith("CG:", true)) return@any group(ctx, f, number); com.riyadm.flowrivo.core.Matching.matches(f, number) || com.riyadm.flowrivo.core.Matching.matches(f, bare) || PhoneNumberUtils.compare(f, number) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(f, it) } == true }
+        // Commas and slashes both mean "or", except inside a regex.
+        return (if (t.startsWith("~R")) listOf(t) else t.split(',', '/')).map { it.trim() }.filter { it.isNotEmpty() }.any { f -> if (f.startsWith("C:", true) || f.startsWith("CG:", true)) return@any group(ctx, f, number); com.riyadm.flowrivo.core.Matching.matches(f, number) || com.riyadm.flowrivo.core.Matching.matches(f, bare) || PhoneNumberUtils.compare(f, number) || name(ctx, number)?.let { com.riyadm.flowrivo.core.Matching.matches(f, it) } == true }
     }
 }

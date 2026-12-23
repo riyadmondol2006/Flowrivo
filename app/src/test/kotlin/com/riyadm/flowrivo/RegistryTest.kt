@@ -42,3 +42,29 @@ class RegistryTest {
         line("Actions", codes.actions) { known.byCode(it)?.spec?.id }; special.forEach { (k, l) -> line(k.name, l) { TriggerRegistry.byCode(k, it)?.id } }; o.append("Flowrivo actions: ${actions.size}, triggers: ${triggers.size}\n"); File("build/coverage.txt").apply { parentFile.mkdirs(); writeText(o.toString()) }
     }
 }
+
+class ScriptLibraryTest {
+    /** Each function names one of our actions and its fields. A renamed field would otherwise break scripts without a word. */
+    @Test fun everyFunctionFitsItsAction() {
+        val bad = ArrayList<String>()
+        ScriptLibrary.functions.forEach { f ->
+            val spec = com.riyadm.flowrivo.actions.AllActions.registry.find(f.action)?.spec
+            if (spec == null) { bad += "${f.name}: no action ${f.action}"; return@forEach }
+            f.args.forEach { (k, v) ->
+                val field = spec.field(k); if (field == null) { bad += "${f.name}: ${f.action} has no field $k"; return@forEach }
+                // Choices written out in the expression have to be real ones.
+                if (field.type == FieldType.CHOICE) Regex("(?<=[:?]|^|\\|\\|)'([^']*)'").findAll(v).map { it.groupValues[1] }.filter { o -> field.choices.none { it.id == o } }.forEach { bad += "${f.name}: $k has no option \"$it\"" }
+            }
+        }
+        assertEquals(emptyList<String>(), bad)
+    }
+    /** Android shows a page only the methods marked for it, and one that is overridden without the mark is gone. */
+    @Test fun scriptsCanReachTheWholeBridge() {
+        val mark = android.webkit.JavascriptInterface::class.java; val base = com.riyadm.flowrivo.actions.ScriptBridge::class.java
+        val asked = Regex("__f\\.(\\w+)\\(").findAll(ScriptLibrary.wrap("", "", emptyMap(), emptyMap()) { "''" }).map { it.groupValues[1] }.toSet()
+        listOf("Scripts\$run\$bridge\$1", "ScreenBridge").forEach { n ->
+            val c = Class.forName("com.riyadm.flowrivo.actions.$n", false, base.classLoader); assertTrue(n, base.isAssignableFrom(c))
+            val open = c.methods.filter { it.isAnnotationPresent(mark) }.map { it.name }.toSet(); assertEquals(n, emptySet<String>(), asked - open)
+        }
+    }
+}

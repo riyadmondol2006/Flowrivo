@@ -41,7 +41,28 @@ data class RunRequest(
     val startAt: String? = null,
     /** This run is itself an error handler, so its own failure doesn't start another one. */
     val handlesError: Boolean = false,
-)
+    /** Gets the task's own variables as they are at the end. */
+    val leaves: ((Map<String, String>) -> Unit)? = null,
+) {
+    /** What started this, in the words `%caller1` uses: `profile=enter:Night`, `task=Backup`, `ui`, `external`. */
+    val caller: String get() {
+        val f = inputs["flowname"]
+        return when {
+            flowId != null && f != null -> if (source == f) "profile=enter:$f" else "profile=exit:$f"
+            source in setOf("Manual", "Editor", "Dry run", "One step", "Replay") -> "ui"
+            source == "Another app" -> "external"
+            source.startsWith("Started by ") -> "task=${source.removePrefix("Started by ")}"
+            source.startsWith("Action in ") -> "task=${source.removePrefix("Action in ")}"
+            source.startsWith("Error in ") -> "task=${source.removePrefix("Error in ")}"
+            source.startsWith("Screen ") -> "scene=${source.removePrefix("Screen ")}"
+            source.startsWith("Tile ") -> "qstile=${source.removePrefix("Tile ").substringBefore(',')}"
+            source.startsWith("Notification") -> "nbutton"
+            source == "Shortcut" -> "appshort"
+            source == "App icon" -> "launch"
+            else -> source.lowercase().replace(' ', '_')
+        }
+    }
+}
 
 /** Pauses a run at breakpoints and lets the UI step through it. */
 class Debugger {
@@ -85,7 +106,7 @@ class StepScope internal constructor(
     fun opt(key: String): String? = str(key).ifBlank { null }
     fun req(key: String): String = str(key).ifBlank { fail("${spec.field(key)?.label ?: key} is empty") }
     fun num(key: String): Double = numOpt(key) ?: fail("${spec.field(key)?.label ?: key} needs a number, got \"${str(key)}\"")
-    fun numOpt(key: String): Double? = str(key).trim().ifEmpty { null }?.let { it.toDoubleOrNull() ?: Maths.evalOrNull(it) }
+    fun numOpt(key: String): Double? = str(key).trim().ifEmpty { null }?.let { it.toDoubleOrNull() ?: if (Maths.isUnset(it)) null else Maths.evalOrNull(it) }
     fun int(key: String): Int = num(key).toInt()
     fun intOpt(key: String): Int? = numOpt(key)?.toInt()
     fun int(key: String, fallback: Int): Int = intOpt(key) ?: fallback
@@ -103,21 +124,29 @@ class StepScope internal constructor(
     }
     fun expand(text: String) = expander.expand(text)
     fun expandDeep(text: String) = expander.expandDeep(text)
+    /** Expands [text] with every value passed through [write] first, for values that go inside JSON or another format. */
+    fun expandWith(text: String, write: (String) -> String): String = Expander(vars, write).expand(text)
     /** Resolves an off/on/toggle field against the current value. */
     inline fun target(key: String = "set", current: () -> Boolean): Boolean = when (choice(key)) {
         "toggle" -> !current(); "off" -> false; else -> true
     }
 
     fun set(name: String, value: Any?) {
-        val n = cleanName(name)
-        if (VAR_NAME.matchEntire(n) == null) fail("\"$name\" isn't a valid variable name")
-        val v = value?.toString()
+        val n = cleanName(name); val v = value?.toString()
+        if (VAR_NAME.matchEntire(n) == null) return inside(n, name, v?.let(JsonEdit::element), v)
         vars.set(n, v)
         changed["%$n"] = v ?: "(cleared)"
     }
+    /** `data.name` or `data.spots(2)` puts the value inside the JSON that %data holds. `list(2)` is an item of a list. */
+    private fun inside(n: String, name: String, v: kotlinx.serialization.json.JsonElement?, shown: String?) {
+        val (base, path) = JsonEdit.split(n) ?: fail("\"$name\" isn't a valid variable name")
+        val now = vars.get(base); val at = path.singleOrNull() as? JsonEdit.Part.Index
+        if (now == null && at != null) { if (at.n < 1) fail("Lists count from 1, so %$n isn't an item in one"); vars.set("$base${at.n}", shown); changed["%$base${at.n}"] = shown ?: "(cleared)"; return }
+        vars.set(base, JsonEdit.put(now.orEmpty(), path, v)); changed["%$n"] = shown ?: "(cleared)"
+    }
     fun setList(name: String, values: List<String>?) {
         val n = cleanName(name)
-        if (VAR_NAME.matchEntire(n) == null) fail("\"$name\" isn't a valid list name")
+        if (VAR_NAME.matchEntire(n) == null) return inside(n.removeSuffix("()"), name, values?.let { l -> kotlinx.serialization.json.JsonArray(l.map(JsonEdit::element)) }, values?.joinToString())
         vars.setArray(n, values)
         changed["%$n()"] = values?.let { if (it.size > 6) it.take(6).joinToString() + "… (${it.size})" else it.joinToString() } ?: "(cleared)"
     }
@@ -146,9 +175,25 @@ fun truthy(s: String) = when (s.trim().lowercase()) { "true", "on", "yes", "1" -
 
 class Run internal constructor(
     val id: Long, val request: RunRequest, val runner: TaskRunner, val depth: Int, val locals: MemoryVarStore,
-    internal val debugger: Debugger?, val root: Run?, internal val globals: VarStore,
+    internal val debugger: Debugger?, val root: Run?, internal val globals: VarStore, private val parent: Run? = null, private val now: () -> Long = System::currentTimeMillis,
 ) {
     val task get() = request.task
+    private val began = now()
+    @Volatile internal var step = 0
+    @Volatile internal var failed = false
+    /** Who started this task, then who started that one, newest first. */
+    private val callers: List<String> by lazy { listOf(request.caller) + parent?.callers.orEmpty() }
+    /** The variables every task has about itself. */
+    internal val own = object : VarStore {
+        override fun get(name: String): String? = when (name) {
+            "qtime" -> ((now() - began) / 1000).toString(); "priority" -> task.priority.toString(); "tasker_current_action_number", "step_number" -> step.toString()
+            else -> if (name.startsWith("caller")) name.drop(6).toIntOrNull()?.let { callers.getOrNull(it - 1) } else null
+        }
+        override fun array(name: String) = if (name == "caller") Lists.numbered(callers) else emptyMap()
+        override fun set(name: String, value: String?) {}
+        override fun setArray(name: String, values: List<String>?) {}
+        override fun names() = emptySet<String>()
+    }
     var result: String? = null
     internal val steps = java.util.Collections.synchronizedList(ArrayList<StepTrace>())
     val top: Run get() = root ?: this
@@ -222,7 +267,7 @@ class TaskRunner(
 
     private suspend fun execute(request: RunRequest, debugger: Debugger?, parent: Run?, wanted: () -> Boolean = { true }): Pair<RunTrace, Run> = supervisorScope {
         val locals = MemoryVarStore(request.task.params.filter { it.default.isNotEmpty() }.associate { cleanName(it.name) to it.default } + request.inputs.mapKeys { cleanName(it.key) })
-        val run = Run(ids.incrementAndGet(), request, this@TaskRunner, (parent?.depth ?: -1) + 1, locals, debugger, parent?.top, parent?.globals ?: if (request.dryRun) privateCopy(globals) else globals)
+        val run = Run(ids.incrementAndGet(), request, this@TaskRunner, (parent?.depth ?: -1) + 1, locals, debugger, parent?.top, parent?.globals ?: if (request.dryRun) privateCopy(globals) else globals, parent, now)
         val started = now()
         var trace = RunTrace(run.id, request.task.id, request.task.name, request.source, request.flowId, started, inputs = request.inputs, dryRun = request.dryRun)
         // Every ordinary ending is a value; only real cancellation crosses the coroutine boundary as an exception.
@@ -255,7 +300,7 @@ class TaskRunner(
         } finally {
             live.remove(run.id)
         }
-        trace = finish(run, trace, status, msg, parent)
+        trace = finish(run, trace, status, msg, parent); request.leaves?.invoke(locals.snapshot())
         if (status == RunStatus.FAILED && parent == null && !request.handlesError && request.task.errorTaskId != null) {
             workspace().task(request.task.errorTaskId)?.let { handler ->
                 if (handler.id != request.task.id) execute(RunRequest(handler, mapOf("errtask" to request.task.name, "errmsg" to msg, "errstep" to (trace.steps.lastOrNull { it.status == StepStatus.FAILED }?.title ?: "")), "Error in ${request.task.name}", dryRun = request.dryRun, handlesError = true), null, null)
@@ -277,14 +322,14 @@ class TaskRunner(
     private suspend fun loop(run: Run) {
         val steps = run.task.steps
         val blocks = Blocks.of(steps)
-        val vars = ScopedVars(run.locals, run.globals, builtin)
+        val vars = ScopedVars(run.locals, run.globals, builtin, run.own)
         val expander = Expander(vars)
         val loops = ArrayDeque<Loop>()
         // An Otherwise counts only when something jumped to it. Reaching one from above means the branch before it ran.
         var jumped = -1
         var pc = run.request.startAt?.let { id -> steps.indexOfFirst { it.id == id }.coerceAtLeast(0) } ?: 0
         run.request.onlyStep?.let { id ->
-            val i = steps.indexOfFirst { it.id == id }
+            val i = steps.indexOfFirst { it.id == id }; run.step = i + 1
             if (i >= 0 && Blocks.kind(steps[i]) == null) perform(run, steps[i], i, vars)
             return
         }
@@ -292,7 +337,7 @@ class TaskRunner(
         while (pc < steps.size) {
             currentCoroutineContext().ensureActive()
             if (++executed % 256 == 0L) yield()
-            val s = steps[pc]
+            val s = steps[pc]; run.step = pc + 1
             if (!s.enabled) { pc++; continue }
             run.debugger?.checkpoint(run.id, pc, s) { run.locals.snapshot() }
             val kind = Blocks.kind(s)
@@ -391,6 +436,8 @@ class TaskRunner(
                 }
                 def.spec.fields.filter { it.required }.forEach { scope.req(it.key) }
                 def.run(scope)
+                // %err is about the step before. Once one has worked, an old error mustn't look like a new one.
+                if (run.failed && "%err" !in scope.changed) { vars.set("err", null); run.failed = false }
                 record(run, step, index, StepStatus.OK, t0, now() - t0, scope, attempt = attempt, title = if (step.type == Blocks.SECTION) step.label.ifBlank { def.spec.title } else def.spec.title)
                 return
             } catch (e: CancellationException) {
@@ -402,7 +449,7 @@ class TaskRunner(
             } catch (e: Throwable) {
                 pending = failure(run, step, index, t0, scope, explain(e), null, attempt, def.spec.title)
             }
-            vars.set("err", code.toString())
+            vars.set("err", code.toString()); run.failed = true
             vars.set("errmsg", pending.message)
             val policy = step.onError
             when (policy.mode) {
@@ -524,11 +571,8 @@ object Items {
     private const val MAX = 100_000
     private val RANGE = Regex("(-?\\d+):(-?\\d+)(?::(-?\\d+))?")
     fun parse(raw: String, vars: VarStore, x: Expander): List<String> {
-        Regex("%([A-Za-z][A-Za-z0-9_]*)\\(:?\\)").matchEntire(raw.trim())?.let { m ->
-            val a = vars.array(m.groupValues[1])
-            if (a.isNotEmpty()) return a.values.toList()
-            if (vars.get(m.groupValues[1]) == null) return emptyList()
-        }
+        x.items(raw)?.let { return it }
+        Regex("%([A-Za-z][A-Za-z0-9_]*)\\(:?\\)").matchEntire(raw.trim())?.let { m -> if (vars.array(m.groupValues[1]).isEmpty() && vars.get(m.groupValues[1]) == null) return emptyList() }
         val text = x.expand(raw)
         if (text.trimStart().startsWith("[")) Structured.json(text, "()")?.let { return it }
         val parts = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }

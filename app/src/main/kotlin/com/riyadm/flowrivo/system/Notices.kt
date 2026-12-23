@@ -152,6 +152,8 @@ object Shortcuts {
     /** Shortcut intents carry a private key, so other apps can't run tasks through the same door. */
     fun key(hub: Hub): String = hub.app.getSharedPreferences("engine", 0).let { sp -> sp.getString("shortcutKey", null) ?: newId().also { sp.edit().putString("shortcutKey", it).apply() } }
     fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) }) } }
+    /** The answer to an app that asked for a shortcut. */
+    fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))
     fun pin(hub: Hub, t: TaskDef, label: String?, icon: String?) { if (!ShortcutManagerCompat.requestPinShortcut(hub.app, info(hub, t, label, icon), null)) throw StepFailure("Your home screen doesn't support shortcuts") }
 }
 
@@ -171,18 +173,5 @@ class RecordService : Service() {
         private var started: CompletableDeferred<String?>? = null
         suspend fun start(s: StepScope, f: java.io.File, source: Int, aac: Boolean, mb: Int) { val c = (s.host as Hub).app; val d = CompletableDeferred<String?>(); started = d; try { c.startForegroundService(Intent(c, RecordService::class.java).putExtra("file", f.path).putExtra("source", source).putExtra("aac", aac).putExtra("mb", mb)) } catch (e: Exception) { s.fail("Android won't let a background app start recording. Open Flowrivo, or allow display over other apps", Need.OVERLAY) }; withTimeoutOrNull(5000) { d.await() }?.let { s.fail(it) } }
         fun stop(c: Context) { com.riyadm.flowrivo.actions.Recorder.stop(); c.stopService(Intent(c, RecordService::class.java)) }
-    }
-}
-
-/** What other apps may send in, and only while "Allow other apps" is on. */
-class ExternalReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) {
-        val hub = Hub.orNull ?: return; if (!hub.prefs.allowExternal) return
-        when (i.action) {
-            // Reading extras can throw when they hold a class we don't have, and that would bring the whole app down.
-            "com.riyadm.flowrivo.RUN_TASK" -> runCatching { i.extras?.keySet().orEmpty().filter { it != "task" && VAR_NAME.matches(it) }.associateWith { i.getStringExtra(it).orEmpty() } to i.getStringExtra("task").orEmpty() }.onSuccess { (inputs, task) -> hub.runTask(task, inputs, "Another app") }
-            "com.riyadm.flowrivo.COMMAND" -> i.getStringExtra("command")?.let { hub.signals.commands.tryEmit(it to "Another app") }
-            "com.riyadm.flowrivo.TRIGGER" -> hub.signals.extra.tryEmit(mapOf("type" to "trigger", "extra_id" to i.getStringExtra("id").orEmpty()))
-        }
     }
 }

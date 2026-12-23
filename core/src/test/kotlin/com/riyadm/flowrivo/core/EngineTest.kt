@@ -21,8 +21,8 @@ class VariablesTest {
     }
     @Test fun indirect() = t("Ada", "%%ptr")
     @Test fun structured() {
-        t("Lin", "%json.user.name"); t("Lin", "%json[user.name]"); t("1,2", "%json.items.id"); t("2", "%json[items(2).id]"); t("photo.jpg", "%file.jpg")
-        t("36,29", "%csv.Age"); t("Go,Stop", "%html[a]"); t("x.html,y.html", "%html[a]=:=href")
+        t("Lin", "%json.user.name"); t("Lin", "%json[user.name]"); t("1", "%json.items.id"); t("1,2", "%json.items.id()"); t("2", "%json[items(2).id]"); t("photo.jpg", "%file.jpg")
+        t("36", "%csv.Age"); t("36,29", "%csv.Age()"); t("Go", "%html[a]"); t("Go,Stop", "%html[a]()"); t("x.html", "%html[a]=:=href"); t("x.html,y.html", "%html[a=:=href]()")
         t("""{"id":1}.txt""", "%json[items(1)].txt")
     }
     @Test fun unsetReferencesStayAsWritten() { t("%zz(2) and %zz(#x)", "%zz(%i) and %zz(#x)"); t("%name(2)", "%name(%i)"); t("%Ada", "%%name"); t("Ada[2].x", "%name[%i].x"); t("Ada[2]", "%%ptr[%i]"); t("%%zz(2)", "%%zz(%i)") }

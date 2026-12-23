@@ -36,9 +36,11 @@ object Exporter {
 
     private fun dir(h: Hub) = File(h.app.filesDir, "exports").apply { mkdirs() }
     private val setups = MapSerializer(String.serializer(), Setup.serializer())
-    private fun load(h: Hub): Map<String, Setup> = runCatching { FlowrivoJson.decodeFromString(setups, File(dir(h), "setups.json").readText()) }.getOrDefault(emptyMap())
+    /** Names, versions and icons of what was exported. It sits next to the big files, not among them, because those are left out of Android's backup. */
+    private fun book(h: Hub) = File(h.app.filesDir, "export-setups.json")
+    private fun load(h: Hub): Map<String, Setup> = listOf(book(h), File(dir(h), "setups.json")).firstOrNull { it.exists() }?.let { f -> runCatching { FlowrivoJson.decodeFromString(setups, f.readText()) }.getOrNull() }.orEmpty()
     @Synchronized fun remember(h: Hub, ref: String, s: Setup) {
-        val all = load(h) + (ref to s); File(dir(h), "setups.json").writeText(FlowrivoJson.encodeToString(setups, all))
+        val all = load(h) + (ref to s); book(h).writeText(FlowrivoJson.encodeToString(setups, all))
         // Icon pictures nobody uses any more. New ones get a minute's grace, since they are copied before they are chosen.
         val used = all.values.map { it.icon }.toSet(); dir(h).listFiles().orEmpty().filter { it.name.startsWith("icon-") && it.path !in used && System.currentTimeMillis() - it.lastModified() > 60_000 }.forEach { it.delete() }
     }

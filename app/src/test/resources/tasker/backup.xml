@@ -1,0 +1,61 @@
+<TaskerData sr="" dvi="1" tv="6.8.2-beta">
+	<dmetric>1080.0,2400.0</dmetric>
+	<Profile sr="prof1" ve="2"><cdate>1</cdate><cldm>90</cldm><edate>1</edate><flags>37</flags><id>1</id><limit>true</limit><mid0>10</mid0><mid1>11</mid1><nme>Quiet at work</nme><pc>Only on weekdays.</pc><pri>8</pri><repeats>3</repeats>
+		<ProfileVariable sr="pv0"><clearout>false</clearout><immutable>true</immutable><pvci>true</pvci><pvd>How loud it should be when I am at work and nobody else is there</pvd><pvdn>Loudness</pvdn><pvn>%loudness</pvn><pvt>n</pvt><pvv>3</pvv><strout>true</strout></ProfileVariable>
+		<State sr="con0" ve="2"><code>160</code><Str sr="arg0" ve="3">Office</Str><Str sr="arg1" ve="3"/><Str sr="arg2" ve="3"/><Int sr="arg3" val="2"/></State></Profile>
+	<Profile sr="prof2" ve="2"><cld>5</cld><flags>24</flags><id>2</id><mid0>12</mid0><nme>Leave as is</nme><State sr="con0" ve="2"><code>10</code><Int sr="arg0" val="0"/></State></Profile>
+	<Profile sr="prof3" ve="2"><id>3</id><mid0>13</mid0><nme>Old one</nme><Time sr="con0"><fh>7</fh><fm>0</fm><th>9</th><tm>30</tm></Time></Profile>
+	<Project sr="proj0" ve="2"><cdate>1</cdate><id>a1</id><name>Base</name><pids>1,3</pids><scenes>All elements</scenes><tids>10,11,13,14,20,21,22</tids><pc>My setup. Ask Ann before changing it.</pc>
+		<ProfileVariable sr="pv0"><pvdn>City</pvdn><pvn>%city</pvn><pvt>t</pvt><pvv>Dhaka</pvv></ProfileVariable>
+		<Share sr="Share"><b>false</b><d>Turns the phone down at work.</d><g>Sound</g><p>true</p><t>quiet</t></Share>
+		<Kid sr="Kid"><launchID>13</launchID><pkg>com.example.kid</pkg><vTarg>30</vTarg><vnme>1.0</vnme><vnum>1</vnum></Kid></Project>
+	<Project sr="proj1" ve="2"><enbl>false</enbl><id>a2</id><name>Resting</name><pids>2</pids><tids>12</tids></Project>
+	<Scene sr="sceneAll elements"><heightLand>-1</heightLand><heightPort>1200</heightPort><nme>All elements</nme><widthLand>-1</widthLand><widthPort>1000</widthPort>
+		<ButtonElement sr="elements10" ve="2"><clickTask>20</clickTask><geom>0,0,200,100,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Go</Str><Str sr="arg1" ve="3">Press %city</Str><Int sr="arg2" val="18"/><Int sr="arg3" val="100"/><Str sr="arg4" ve="3">#FFFF0000</Str><Str sr="arg5" ve="3"/><Int sr="arg6" val="0"/><Img sr="arg7" ve="2"/></ButtonElement>
+		<CheckBoxElement sr="elements11"><checkchangeTask>21</checkchangeTask><geom>0,100,200,100,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Tick</Str><Int sr="arg1" val="1"/></CheckBoxElement>
+		<DoodleElement sr="elements3"><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Scribble</Str><Str sr="arg1" ve="3">1</Str><Int sr="arg2" val="255"/></DoodleElement>
+		<EditTextElement sr="elements4"><focuschangeTask>21</focuschangeTask><geom>0,200,200,100,-1,-1,-1,-1</geom><valueselectedTask>21</valueselectedTask><Str sr="arg0" ve="3">Name</Str><Str sr="arg1" ve="3">%hint</Str><Int sr="arg2" val="16"/><Int sr="arg3" val="100"/><Str sr="arg4" ve="3">#FF00FF00</Str><Str sr="arg5" ve="3"/><Int sr="arg6" val="0"/><Int sr="arg7" val="0"/><Int sr="arg8" val="1000"/></EditTextElement>
+		<ImageElement sr="elements5"><geom>0,0,50,50,-1,-1,-1,-1</geom><strokeTask>21</strokeTask><Str sr="arg0" ve="3">Pic</Str><Img sr="arg1" ve="2"><nme>mw_action_home</nme></Img><Int sr="arg2" val="128"/></ImageElement>
+		<ListElement sr="elements6"><geom>0,0,50,50,-1,-1,-1,-1</geom><itemclickTask>22</itemclickTask><Str sr="arg0" ve="3">Rooms</Str><Int sr="arg1" val="1"/><Str sr="arg2" ve="3">%rooms</Str><Int sr="arg3" val="0"/></ListElement>
+		<MapElement sr="elements7"><geom>0,0,50,50,-1,-1,-1,-1</geom><maplongclickTask>21</maplongclickTask><Str sr="arg0" ve="3">World</Str><Str sr="arg1" ve="3">23.8,90.4</Str><Int sr="arg2" val="12"/></MapElement>
+		<OvalElement sr="elements8"><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Dot</Str><Int sr="arg1" val="0"/><Str sr="arg2" ve="3">#FF0000FF</Str><Str sr="arg3" ve="3">#FF00FFFF</Str><Int sr="arg4" val="0"/><Str sr="arg5" ve="3">#FF000000</Str></OvalElement>
+		<PickerElement sr="elements9"><geom>0,0,50,50,-1,-1,-1,-1</geom><valueselectedTask>21</valueselectedTask><Str sr="arg0" ve="3">Count</Str><Int sr="arg1" val="2"/><Int sr="arg2" val="9"/><Int sr="arg3" val="4"/></PickerElement>
+		<RectElement sr="elements1"><geom>0,0,1000,1200,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Back</Str><Int sr="arg1" val="2"/><Str sr="arg2" ve="3">#FF111111</Str><Str sr="arg3" ve="3">#FF222222</Str><Int sr="arg4" val="3"/><Str sr="arg5" ve="3">#FF333333</Str><Int sr="arg6" val="20"/><Int sr="arg7" val="0"/></RectElement>
+		<SliderElement sr="elements12"><geom>0,0,50,50,-1,-1,-1,-1</geom><valueselectedTask>21</valueselectedTask><Str sr="arg0" ve="3">Volume</Str><Int sr="arg1" val="0"/><Int sr="arg2" val="5"/><Int sr="arg3" val="15"/><Int sr="arg4" val="7"/><Int sr="arg5" val="0"/><Img sr="arg6" ve="2"/></SliderElement>
+		<SpinnerElement sr="elements13"><geom>0,0,50,50,-1,-1,-1,-1</geom><itemselectedTask>22</itemselectedTask><Str sr="arg0" ve="3">Pick</Str><Int sr="arg1" val="0"/><ListElementItem sr="item0"><label>One</label></ListElementItem><ListElementItem sr="item1"><label>Two</label><action ve="7"><code>548</code><Str sr="arg0" ve="3">two</Str></action></ListElementItem></SpinnerElement>
+		<SwitchElement sr="elements14"><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Light</Str><Int sr="arg1"><var>%light</var></Int></SwitchElement>
+		<TextElement sr="elements2"><geom>0,0,50,50,-1,-1,-1,-1</geom><RectElement sr="background"><Str sr="arg0" ve="3"/><Int sr="arg1" val="0"/><Str sr="arg2" ve="3">#77010203</Str></RectElement><Str sr="arg0" ve="3">Title</Str><Str sr="arg1" ve="3">&lt;b&gt;Hi&lt;/b&gt; %SILENT</Str><Int sr="arg2" val="24"/><Int sr="arg3" val="100"/><Str sr="arg4" ve="3">#FFFFFFFF</Str><Int sr="arg8" val="2"/></TextElement>
+		<ToggleElement sr="elements15"><checkchangeTask>21</checkchangeTask><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Fan</Str><Int sr="arg1" val="0"/><Str sr="arg2" ve="3">Off</Str><Str sr="arg3" ve="3">Fan on</Str></ToggleElement>
+		<VideoElement sr="elements16"><geom>0,0,50,50,-1,-1,-1,-1</geom><videoTask>21</videoTask><Str sr="arg0" ve="3">Clip</Str><Str sr="arg1" ve="3">Movies/a.mp4</Str><Int sr="arg2" val="1"/><Int sr="arg3" val="0"/></VideoElement>
+		<WebElement sr="elements17"><geom>0,0,50,50,-1,-1,-1,-1</geom><linkclickTask>21</linkclickTask><Str sr="arg0" ve="3">Panel</Str><Int sr="arg1" val="2"/><Str sr="arg2" ve="3">&lt;h1 onClick="setWifi( false )"&gt;Off&lt;/h1&gt;</Str><Int sr="arg3" val="1"/></WebElement>
+		<WebElement sr="elements18"><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Site</Str><Int sr="arg1" val="0"/><Str sr="arg2" ve="3">https://example.com</Str><Int sr="arg3" val="0"/></WebElement>
+		<WebElement sr="elements19"><geom>0,0,50,50,-1,-1,-1,-1</geom><Str sr="arg0" ve="3">Local</Str><Int sr="arg1" val="1"/><Str sr="arg2" ve="3">Web/a.html</Str></WebElement>
+		<PropertiesElement sr="props"><keyTask>21</keyTask><Int sr="arg0" val="0"/><Int sr="arg1" val="1"/><Str sr="arg2" ve="3">#FF202020</Str><Int sr="arg3" val="0"/><Str sr="arg4" ve="3">Control</Str><Str sr="arg7" ve="3">One,Two</Str></PropertiesElement>
+	</Scene>
+	<Setting sr="set0"><n>lck</n><t>String</t><v>1234</v></Setting>
+	<Task sr="task10"><id>10</id><nme>Hush</nme><pri>12</pri><rty>1</rty><pc>Keeps calls loud.</pc>
+		<Action sr="act0" ve="7"><code>307</code><Int sr="arg0" val="0"/><Int sr="arg1" val="0"/><Int sr="arg2" val="0"/></Action>
+		<Action sr="act1" ve="7"><code>425</code><Int sr="arg0" val="0"/></Action>
+		<Action sr="act2" ve="7"><code>548</code><Str sr="arg0" ve="3">%loudness in %city %err %caller1 %arr(+;)</Str></Action></Task>
+	<Task sr="task11"><id>11</id><Action sr="act0" ve="7"><code>548</code><Str sr="arg0" ve="3">bye</Str></Action></Task>
+	<Task sr="task12"><id>12</id><nme>Louder</nme><Action sr="act0" ve="7"><code>307</code><Int sr="arg0" val="9"/></Action></Task>
+	<Task sr="task13"><id>13</id><nme>Morning</nme>
+		<Action sr="act0" ve="7"><code>810</code><Int sr="arg0" val="200"/></Action>
+		<Action sr="act1" ve="7"><code>1040876951</code><Bundle sr="arg0"><Vals sr="val">
+			<com.twofortyfouram.locale.intent.extra.BLURB>Say hi</com.twofortyfouram.locale.intent.extra.BLURB><com.twofortyfouram.locale.intent.extra.BLURB-type>java.lang.String</com.twofortyfouram.locale.intent.extra.BLURB-type>
+			<text>Hello %city</text><text-type>java.lang.String</text-type>
+			<many>&lt;StringArrayList sr=""&gt;&lt;_array_many0&gt;a &amp;amp; b&lt;/_array_many0&gt;&lt;_array_many1&gt;c&lt;/_array_many1&gt;&lt;/StringArrayList&gt;</many><many-type>java.util.ArrayList</many-type>
+			<box>Bundle[{a=1}]</box><box-type>android.os.Bundle</box-type>
+			<net.dinglisch.android.tasker.extras.REQUESTED_TIMEOUT>9000</net.dinglisch.android.tasker.extras.REQUESTED_TIMEOUT><net.dinglisch.android.tasker.extras.REQUESTED_TIMEOUT-type>java.lang.Integer</net.dinglisch.android.tasker.extras.REQUESTED_TIMEOUT-type>
+			<net.dinglisch.android.tasker.extras.VARIABLE_REPLACE_KEYS>text</net.dinglisch.android.tasker.extras.VARIABLE_REPLACE_KEYS><net.dinglisch.android.tasker.extras.VARIABLE_REPLACE_KEYS-type>java.lang.String</net.dinglisch.android.tasker.extras.VARIABLE_REPLACE_KEYS-type>
+		</Vals></Bundle><Str sr="arg1" ve="3">com.example.plugin</Str><Str sr="arg2" ve="3">com.example.plugin.EditActivity</Str><Int sr="arg3" val="20"/><Int sr="arg4" val="1"/></Action></Task>
+	<Task sr="task20"><id>20</id><nme>Tapped</nme><Action sr="act0" ve="7"><code>548</code><Str sr="arg0" ve="3">%element_name on %scene_name</Str></Action></Task>
+	<Task sr="task21"><id>21</id><nme>Changed</nme><Action sr="act0" ve="7"><code>548</code><Str sr="arg0" ve="3">%new_val</Str></Action></Task>
+	<Task sr="task22"><id>22</id><nme>Picked</nme><Action sr="act0" ve="7"><code>548</code><Str sr="arg0" ve="3">%tap_label at %tap_index</Str></Action></Task>
+	<Task sr="task14"><id>14</id><nme>Read data</nme>
+		<Action sr="act0" ve="7"><code>547</code><Str sr="arg0" ve="3">%data.name</Str><Str sr="arg1" ve="3">%par1</Str><Int sr="arg2" val="0"/><Int sr="arg3" val="0"/></Action>
+		<Action sr="act1" ve="7"><code>547</code><Str sr="arg0" ve="3">%%pointer</Str><Str sr="arg1" ve="3">log(8) + %unset</Str><Int sr="arg3" val="1"/></Action>
+		<Action sr="act2" ve="7"><code>39</code><Str sr="arg0" ve="3">%row</Str><Str sr="arg1" ve="3">%data.rows()</Str></Action>
+		<Action sr="act3" ve="7"><code>40</code></Action></Task>
+	<Variable sr="var0"><n>%Home</n><v>Dhaka</v></Variable><Variable sr="var1"><n>%List1</n><v>a</v></Variable><Variable sr="var2"><n>%List2</n><v>b</v></Variable><Variable sr="var3"><n>%BATT</n><v>50</v></Variable>
+</TaskerData>

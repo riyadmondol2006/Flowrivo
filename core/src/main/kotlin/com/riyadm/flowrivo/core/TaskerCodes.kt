@@ -312,7 +312,7 @@ object TaskerCodes {
         2101 to mapOf("rs_text" to "share_text", "rs_subject" to "share_subject", "rs_files" to "share_files", "rs_mime_type" to "share_type", "rs_package" to "share_app"),
     )
     /** What tasks behind a screen element could read. */
-    val sceneOutputs = mapOf("new_val" to "value", "tap_label" to "value")
+    val sceneOutputs = mapOf("new_val" to "value", "tap_label" to "value", "select_labels" to "value", "label" to "value", "url" to "value", "scene_name" to "screen", "element_name" to "element", "event_type" to "event")
 
     /** Built-in variables we have under another name. */
     val globals = mapOf("LOCN" to "LOC", "LOCNACC" to "LOCACC", "LOCNTMS" to "LOCTMS", "NIGHT" to "DARK", "KEYG" to "LOCKED", "MUTED" to "MIC", "SILENT" to "RINGER")
@@ -325,6 +325,10 @@ object TaskerCodes {
         "CPUFREQ" to "Read it with Shell command", "CPUGOV" to "Read it with Shell command", "DEVTID" to "Android no longer lets apps read it", "ECC" to "Android has no general way to read email", "MMSRS" to "Picture message subjects aren't available",
         "PNUM" to "Phones rarely know their own number", "SIMNUM" to "Android no longer lets apps read it", "TETHER" to "Use Network info", "WIMAX" to "WiMAX no longer exists",
     )
+    /** Settings that went back by themselves when a profile ended, and that "Put settings back afterwards" covers. Tasks and scripts can hide such a step too. */
+    val putBack = setOf(303, 304, 305, 306, 307, 308, 310, 312, 313, 808, 810, 812, 822, 136, 177, 256, 259, 331, 130, 129, 131)
+    /** The ones it can't put back, because Android only lets a shell change them. */
+    val notPutBack = mapOf(425 to "Wi-Fi", 294 to "Bluetooth", 113 to "the hotspot", 114 to "USB tethering", 989 to "the dark theme", 988 to "car mode", 109 to "the wallpaper")
     /** Set by a step in the original. We add the step only when a file reads them. */
     val madeByUs = setOf("HTTPD", "HTTPR", "HTTPL", "FOTO", "VOICE")
 }

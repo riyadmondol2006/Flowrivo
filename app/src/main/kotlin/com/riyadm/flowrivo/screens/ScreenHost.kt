@@ -46,13 +46,15 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
     internal var onMove: (String, String, String, String) -> Unit = { _, _, _, _ -> }
     private val main = CoroutineScope(Dispatchers.Main.immediate)
 
-    fun expander() = Expander(object : VarStore {
+    /** The screen's own variables, with the global ones behind them. */
+    val store: VarStore = object : VarStore {
         override fun get(name: String) = if (isGlobalName(name)) hub.globals.get(name) ?: hub.builtins.get(name) else locals[name]
         override fun set(name: String, value: String?) = setVar(name, value)
         override fun array(name: String) = if (isGlobalName(name)) hub.globals.array(name) else locals.filterKeys { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.mapKeys { it.key.drop(name.length).toInt() }.toSortedMap()
-        override fun setArray(name: String, values: List<String>?) {}
+        override fun setArray(name: String, values: List<String>?) { if (isGlobalName(name)) hub.globals.setArray(name, values) else main.launch { locals.keys.filter { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.forEach { locals.remove(it) }; values.orEmpty().forEachIndexed { i, v -> locals["$name${i + 1}"] = v } } }
         override fun names() = locals.keys + hub.globals.names()
-    })
+    }
+    fun expander() = Expander(store)
     fun setVar(n: String, v: String?) { val k = cleanName(n); if (k.isEmpty()) return; if (isGlobalName(k)) hub.globals.set(k, v) else if (v == null) locals.remove(k) else locals[k] = v }
     fun vars(m: Map<String, String>) { main.launch { locals.putAll(m) } }
     fun props(n: UiNode): Map<String, String> = n.props + overrides[n.name.ifEmpty { n.id }].orEmpty() + overrides[n.id].orEmpty()
@@ -69,7 +71,7 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
         hub.signals.screenEvents.tryEmit(ScreenEvent(def.name, n.name.ifEmpty { n.id }, event, value)); val e = n.events[event] ?: return; val x = expander()
         fun t(s: String) = x.expand(s.replace("%value", value.replace("%", "\\%")))
         if (e.setVar.isNotBlank()) setVar(e.setVar, t(e.setValue)); if (e.command.isNotBlank()) hub.signals.commands.tryEmit(t(e.command) to def.name)
-        hub.store.now.task(e.taskId)?.let { hub.launch(RunRequest(it, locals.toMap() + mapOf("value" to value, "element" to n.name, "screen" to def.name), "Screen ${def.name}")) }; if (e.close) close(value.ifEmpty { n.name })
+        hub.store.now.task(e.taskId)?.let { hub.launch(RunRequest(it, locals.toMap() + mapOf("value" to value, "element" to n.name, "screen" to def.name, "event" to event), "Screen ${def.name}")) }; if (e.close) close(value.ifEmpty { n.name })
     }
 }
 

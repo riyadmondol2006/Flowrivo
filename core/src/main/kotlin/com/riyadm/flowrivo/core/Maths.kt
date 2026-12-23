@@ -5,7 +5,7 @@ import java.math.RoundingMode
 import kotlin.math.*
 import kotlin.random.Random
 
-/** Small arithmetic evaluator for "do maths" fields. Comparisons and logic give 1 or 0. */
+/** Small arithmetic evaluator for "do maths" fields. Comparisons and logic give 1 or 0, and a variable that isn't set counts as 0. */
 object Maths {
     class MathError(message: String) : IllegalArgumentException(message)
 
@@ -24,6 +24,11 @@ object Maths {
         val s = BigDecimal(v).setScale(maxDigits.coerceIn(0, 15), RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
         return if (s == "-0") "0" else s
     }
+
+    private val UNSET = Regex("%+[A-Za-z][A-Za-z0-9_]*(?:\\([^()]*\\))?")
+
+    /** Nothing but the name of a variable that isn't set. In a sum that's 0, but a field that needs a number should say so. */
+    fun isUnset(text: String) = UNSET.matches(text.trim())
 
     private class Parser(val src: String) {
         var pos = 0
@@ -82,6 +87,8 @@ object Maths {
             if (pos >= src.length) throw MathError("Expression ends early: \"$src\"")
             if (eat("(")) { val v = expression(); if (!eat(")")) throw MathError("Missing ) in \"$src\""); return v }
             val c = src[pos]
+            // Where a value belongs, % can only start the name of a variable that had nothing to put in its place.
+            if (c == '%') { val m = UNSET.matchAt(src, pos) ?: throw MathError("Unexpected '%' in \"$src\""); pos += m.value.length; return 0.0 }
             if (c.isDigit() || c == '.') {
                 val m = Regex("0[xX][0-9a-fA-F]+|\\d*\\.?\\d+(?:[eE][+-]?\\d+)?|\\d+\\.").matchAt(src, pos) ?: throw MathError("Bad number in \"$src\"")
                 pos += m.value.length
@@ -103,7 +110,7 @@ object Maths {
         }
 
         private fun constant(n: String) = when (n.lowercase()) {
-            "pi" -> PI; "e" -> E; "true" -> 1.0; "false" -> 0.0
+            "pi" -> PI; "e" -> E; "true" -> 1.0; "false" -> 0.0; "phi" -> (1 + sqrt(5.0)) / 2; "eul" -> 0.5772156649015329; "ln2" -> ln(2.0); "ln10" -> ln(10.0); "log2e" -> 1 / ln(2.0); "log10e" -> 1 / ln(10.0)
             else -> throw MathError("\"$n\" isn't a number")
         }
 
@@ -113,14 +120,14 @@ object Maths {
             return when (name.lowercase()) {
                 "abs" -> abs(one()); "ceil" -> ceil(one()); "floor" -> floor(one())
                 "round" -> if (a.size == 2) { val f = 10.0.pow(a[1]); floor(a[0] * f + 0.5) / f } else floor(one() + 0.5)
-                "int", "trunc" -> truncate(one()); "sign" -> sign(one())
-                "sqrt" -> sqrt(one()); "cbrt" -> cbrt(one()); "exp" -> exp(one())
-                "ln" -> ln(one()); "log", "log10" -> if (a.size == 2) log(a[0], a[1]) else log10(one()); "log2" -> log2(one())
+                "int", "trunc" -> truncate(one()); "sign", "signum" -> sign(one()); "roundhe" -> Math.rint(one())
+                "sqrt" -> sqrt(one()); "cbrt" -> cbrt(one()); "exp" -> exp(one()); "expm1" -> expm1(one())
+                "ln", "log" -> if (a.size == 2) log(a[0], a[1]) else ln(one()); "log10" -> log10(one()); "log2" -> log2(one()); "log1p" -> ln1p(one())
                 "sin" -> sin(one()); "cos" -> cos(one()); "tan" -> tan(one())
                 "asin" -> asin(one()); "acos" -> acos(one())
                 "atan" -> if (a.size == 2) atan2(a[0], a[1]) else atan(one()); "atan2" -> two().let { atan2(it.first, it.second) }
                 "sinh" -> sinh(one()); "cosh" -> cosh(one()); "tanh" -> tanh(one())
-                "todegrees", "deg" -> Math.toDegrees(one()); "toradians", "rad" -> Math.toRadians(one())
+                "todegrees", "todeg", "deg" -> Math.toDegrees(one()); "toradians", "torad", "rad" -> Math.toRadians(one())
                 "pow" -> two().let { it.first.pow(it.second) }; "hypot" -> two().let { hypot(it.first, it.second) }
                 "min" -> a.minOrNull() ?: throw MathError("min needs a value")
                 "max" -> a.maxOrNull() ?: throw MathError("max needs a value")
@@ -128,6 +135,7 @@ object Maths {
                 "sum" -> a.sum()
                 "clamp" -> if (a.size == 3) a[0].coerceIn(a[1], a[2]) else throw MathError("clamp takes value, low, high")
                 "rand", "random" -> when (a.size) { 0 -> Random.nextDouble(); 1 -> Random.nextDouble() * a[0]; else -> a[0] + Random.nextDouble() * (a[1] - a[0]) }
+                "nextup" -> one().nextUp(); "ulp" -> one().ulp; "getexp" -> Math.getExponent(one()).toDouble()
                 "if" -> if (a.size == 3) (if (a[0] != 0.0) a[1] else a[2]) else throw MathError("if takes test, yes, no")
                 else -> throw MathError("There's no function called $name")
             }

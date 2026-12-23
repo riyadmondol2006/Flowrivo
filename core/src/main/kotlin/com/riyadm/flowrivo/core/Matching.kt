@@ -3,10 +3,12 @@ package com.riyadm.flowrivo.core
 /**
  * Glob-style matching: `*` is any run of characters, `+` is one or more, `/` separates alternatives,
  * and a leading `!` negates. Case is ignored unless the pattern itself contains a capital letter.
+ * `~R` in front, or `!~R`, makes the rest a regex that may match anywhere.
  */
 object Matching {
     fun matches(pattern: String, text: String): Boolean {
         if (pattern.isEmpty()) return text.isEmpty()
+        if (pattern.startsWith("~R")) return Regex(pattern.drop(2)).containsMatchIn(text)
         if (pattern.startsWith("!") && pattern.length > 1) return !matches(pattern.drop(1), text)
         return splitAlternatives(pattern).any { matchesOne(it, text) }
     }
@@ -119,11 +121,16 @@ object Conditions {
 
     private fun num(s: String): Double? = s.trim().toDoubleOrNull() ?: Maths.evalOrNull(s)
     private fun compare(a: String, b: String): Int? {
-        val x = a.trim().toDoubleOrNull() ?: return null
-        val y = b.trim().toDoubleOrNull() ?: return null
-        return x.compareTo(y)
+        val x = a.trim().toDoubleOrNull(); val y = b.trim().toDoubleOrNull()
+        // Next to a number, a variable that isn't set counts as 0, as it does in sums.
+        if (x != null && y == null && Maths.isUnset(b)) return x.compareTo(0.0)
+        if (y != null && x == null && Maths.isUnset(a)) return 0.0.compareTo(y)
+        return if (x == null || y == null) null else x.compareTo(y)
     }
+    private val DATE = Regex("\\d{4}-\\d{2}-\\d{2}\\b.*")
     private fun ordered(a: String, b: String): Int {
+        // 2026-12-01 is a date, not a subtraction. Written this way, dates sort as text.
+        if (DATE.matches(a.trim()) && DATE.matches(b.trim())) return a.trim().compareTo(b.trim())
         val x = num(a); val y = num(b)
         return if (x != null && y != null) x.compareTo(y) else a.compareTo(b, ignoreCase = true)
     }

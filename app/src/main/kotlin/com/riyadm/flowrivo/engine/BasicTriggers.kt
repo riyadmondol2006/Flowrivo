@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.*
 import java.time.*
 import java.time.temporal.ChronoUnit
 
-internal fun clock(s: String): LocalTime? = s.trim().replace('.', ':').split(':').let { p -> runCatching { LocalTime.of(p[0].trim().toInt(), p.getOrNull(1)?.trim()?.toInt() ?: 0) }.getOrNull() }
+internal fun clock(s: String): LocalTime? = s.trim().toLongOrNull()?.takeIf { it > 100_000_000 }?.let { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0) } ?: s.trim().replace('.', ':').split(':').let { p -> runCatching { LocalTime.of(p[0].trim().toInt(), p.getOrNull(1)?.trim()?.toInt() ?: 0) }.getOrNull() }
 internal fun ints(s: String) = s.split(',', ' ').mapNotNull { it.trim().toIntOrNull() }.toSet()
 private fun ZonedDateTime.ms() = toInstant().toEpochMilli()
 
