@@ -170,9 +170,12 @@ object Shortcuts {
     fun opens(hub: Hub, task: String, key: String?) = hub.app.getSharedPreferences("engine", 0).getString("shortcutSecret", null)?.let { fits(it, task, key) } == true
     fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + sharing(hub.store.now).map { share(hub, it) }) } }
     const val SHARE = "share."
-    /** Flows that wait for something shared. Android shows only a few, so the ones on top of your list come first. */
+    /**
+     * Flows that wait for something shared. Android shows only a few, so the ones on top of your list come first.
+     * They also show up behind the app icon, after your tasks, and open the flow there: an entry kept from the home screen is kept from the share menu too.
+     */
     private fun sharing(w: Workspace) = if (Build.VERSION.SDK_INT < 29) emptyList() else w.flows.filter { f -> f.enabled && f.trigger.leaves().any { it.type == "sys.share" } }.sortedBy { it.order }.take(8)
-    private fun share(hub: Hub, f: FlowDef) = ShortcutInfoCompat.Builder(hub.app, SHARE + f.id).setShortLabel(f.name.ifBlank { "Flowrivo" }).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, hub.store.now.task(f.enterTaskId)?.icon ?: "flow", 192))).setCategories(setOf("com.riyadm.flowrivo.SHARE")).setLongLived(true).setRank(9).setExcludedFromSurfaces(ShortcutInfoCompat.SURFACE_LAUNCHER).setIntent(MainActivity.link(hub.app, "flow/${f.id}")).build()
+    private fun share(hub: Hub, f: FlowDef) = ShortcutInfoCompat.Builder(hub.app, SHARE + f.id).setShortLabel(f.name.ifBlank { "Flowrivo" }).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, hub.store.now.task(f.enterTaskId)?.icon ?: "flow", 192))).setCategories(setOf("com.riyadm.flowrivo.SHARE")).setLongLived(true).setRank(9).setIntent(MainActivity.link(hub.app, "flow/${f.id}")).build()
     fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
     /** The answer to an app that asked for a shortcut. */
     fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))

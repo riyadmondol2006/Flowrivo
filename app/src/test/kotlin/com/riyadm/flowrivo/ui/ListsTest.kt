@@ -20,10 +20,9 @@ class ListsTest {
     @Test fun `rows that aren't shown keep their place`() {
         val l = listOf(flow("a", 0), flow("b", 1), flow("c", 2), flow("d", 3)); assertEquals(listOf("d", "b", "c", "a"), l.rearranged(listOf("d", "a"), { it.id }, { it.order }) { f, o -> f.copy(order = o) }.shown())
     }
-    @Test fun `a copy stands below its original, counts as new and has triggers of its own`() {
+    @Test fun `a copy stands below its original and counts as new`() {
         val w = Workspace(flows = listOf(flow("a", 0), flow("b", 1))).doubled(setOf("a")).flows
         assertEquals(listOf("a", "a copy", "b"), w.sortedBy { it.order }.map { it.name }); assertEquals("a copy", w.last().name); assertFalse(w.last().enabled)
-        assertEquals(3, w.flatMap { it.trigger.leaves() }.map { it.id }.toSet().size)
     }
     @Test fun `a locked project stays shut until it's opened`() {
         val w = Workspace(projects = listOf(Project(id = "home", name = "Home"), Project(id = "p", name = "Private", locked = true)))

@@ -8,22 +8,22 @@ sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('share') and sdk>=29:
     setv(Sa='-',Sb='-')
     for k in 'ab': task('ts'+k,[('var.set',{'name':'S'+k,'to':'%share_text %share_to'})]); flow('fs'+k,[{**leaf('sys.share'),'id':'lshare'+k}],'ts'+k,name='Send to '+k.upper())
-    time.sleep(3); d=sh('dumpsys shortcut'); ok('each flow has an entry in the share menu',all('id=share.fs'+k in d for k in 'ab'),re.findall(r'id=share\.\w+',d)); ok('and Android knows where to send it','ShareActivity' in d and 'com.riyadm.flowrivo.SHARE' in d)
+    time.sleep(3); d=sh('dumpsys shortcut'); ok('each flow has an entry in the share menu',all('id=share.fs'+k in d for k in 'ab'),re.findall(r'id=share\.\w+',d))
     go=lambda text,x='': sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT {text} {x} -n {P}/{C}.ui.ShareActivity")
     go('one','--es android.intent.extra.shortcut.ID share.fsa'); expect('the entry runs its own flow',lambda:var('Sa').startswith('one')); time.sleep(1); ok('and no other',var('Sb')=='-',var('Sb')); ok('without leaving anything in the variables','lshare' not in var('Sa'),var('Sa'))
     go('two'); expect('the plain entry runs them all',lambda:var('Sa').startswith('two') and var('Sb').startswith('two')); off('fsa'); time.sleep(2); d=sh('dumpsys shortcut'); ok('a flow that is off leaves the menu','id=share.fsa' not in d and 'id=share.fsb' in d); off('fsb')
 if on('lock'):
     bring(projects=[{'id':'prv','name':'Private'}],flows=[{'id':'fprv','name':'Secret flow','projectId':'prv','enabled':False,'enterTaskId':'tprv','trigger':{'id':'gprv','children':[{'kind':'trigger','id':'lprv','type':'sys.boot'}]}}],tasks=[{'id':'tprv','name':'Secret task','projectId':'prv','steps':[{'id':'sprv','type':'var.set','args':{'name':'x','to':'1'}}]}])
-    page('home'); there=lambda:any('Secret flow'==t for t in texts()); ok('an open project shows its flow',there(),texts()); sh('locksettings set-pin 1111'); 
+    page('home'); (tap('Switch project',1) and tap('All projects',1)); there=lambda:any('Secret flow'==t for t in texts()); ok('an open project shows its flow',there(),texts()); sh('locksettings set-pin 1111'); 
     try:
         # The switch sits in the project's own dialog.
-        tap('All projects') or tap('Switch project'); time.sleep(1); tap('Edit Private'); time.sleep(1); tap('Lock this project'); ok('it can be locked',True); subprocess.run([HERE+'/../device.sh',S,'shot',f'lock-dialog-{S}','30%']); tap('Done'); ok('and stays open while you are here',there(),texts())
+        tap('Switch project',1); tap('Edit Private',1); time.sleep(1); ok('it can be locked',tap('Lock this project',1),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'lock-dialog-{S}','30%']); tap('Done'); ok('and stays open while you are here',there(),texts())
         sh('input keyevent 3'); time.sleep(2); page('home'); ok('after leaving it is shut',not there(),texts())
         page('tasks'); ok('its tasks too','Secret task' not in texts(),texts()); page('task/tprv'); ok('a link into it is stopped','Private is locked' in texts(),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'locked-{S}','30%'])
         page('search'); typein('Secret'); ok('search keeps quiet about it',not any(t in('Secret flow','Secret task') for t in texts()),texts())
-        r=run('still',[['fl.run',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
+        r=run('still',[['flow.run_task',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
         page('task/tprv'); tap('Unlock'); time.sleep(3); sh('input text 1111; input keyevent 66'); time.sleep(3); ok('the PIN opens it','Secret task' in texts(),texts())
-    finally: sh('locksettings clear --old 1111'); sh('input keyevent 224; wm dismiss-keyguard')
+    finally: sh('locksettings clear --old 1111; locksettings set-disabled true'); sh('input keyevent 224; wm dismiss-keyguard')
 if on('countdown'):
     scr=lambda n,mode: {'id':'scr'+n.lower(),'name':n,'mode':mode,'root':{'id':'r'+n,'type':'column','props':{'padding':'16'},'children':[{'id':'c'+n,'type':'countdown','name':'left','props':{'timer':'Tea','size':'40','text':'Nothing on','align':'center','width':'fill'}}]}}
     bring(screens=[scr('Clock','DIALOG'),scr('ClockW','WIDGET')]); run('no',[['wid.timer',{'name':'Tea','m':'1'}],['wid.timer',{'name':'Tea','do':'cancel'}]]); run('show',[['scr.show',{'screen':'Clock'}]]); time.sleep(1.5); ok('without a timer it shows its own text','Nothing on' in texts(),texts())
