@@ -97,7 +97,7 @@ if on('many'):
         return 0
     def cpu(sec=15): t=lambda:sum(int(x) for x in sh(f'cat /proc/{pid()}/stat').rsplit(')',1)[1].split()[11:13]); a=t(); time.sleep(sec); return (t()-a)/sec
     def start(): sh(f'am force-stop {P}'); time.sleep(1); r=sh(f'am start -W -n {P}/{C}.ui.MainActivity | grep TotalTime'); expect('     answers',lambda:api('/api/status').get('engine'),30); return r
-    for f in api('/api/workspace')['flows']: off(f['id']) if f.get('enabled',True) else None
+    for f in api('/api/workspace').get('flows',[]): off(f['id']) if f.get('enabled',True) else None
     sh('input keyevent 3'); time.sleep(3); m0,c0,s0=mem(),cpu(),start(); kinds=[('var.is',{'name':'Tmany','op':'EQ','value':'1'}),('app.open',{'app':'com.nobody'}),('power.level',{'from':'0','to':'5'}),('display.state',{'is':'off'}),('time.at',{'at':'03:07'}),('time.between',{'from':'02:00','to':'02:30'}),('note.posted',{'title':'zz'}),('sys.setting',{'type':'global','name':'zz','value':'1'}),('net.wifi',{'ssid':'zz'}),('sensor.light',{'from':'5000','to':'6000'})]
     setv(Tmany='0',Tmn='0'); api('/api/task/mn','PUT',{'id':'mn','name':'mn','collision':'PARALLEL','steps':[{'id':'a','type':'var.add','args':{'name':'Tmn','by':'1'}}]}); t=time.time()
     for k in range(100): flow(f'fm{k}',[leaf(*kinds[k%10],)],'mn')
