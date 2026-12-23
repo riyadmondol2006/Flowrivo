@@ -10,6 +10,7 @@ import com.riyadm.flowrivo.Hub
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
@@ -88,6 +89,8 @@ class Alarms(private val ctx: Context, private val hub: Hub) {
     suspend fun until(key: String, at: Long) {
         missed.remove(key)?.let { if (System.currentTimeMillis() - it < 180_000) return }
         if (at <= System.currentTimeMillis()) return
+        // Android moves any alarm to at least five seconds from now, so a short wait stays awake and counts by itself.
+        val left = at - System.currentTimeMillis(); if (left <= 10_000) { val w = hub.awake("timer", left + 5_000); try { delay(left) } finally { runCatching { if (w.isHeld) w.release() } }; return }
         val d = CompletableDeferred<Unit>()
         waiting.put(key, d)?.cancel()
         try {

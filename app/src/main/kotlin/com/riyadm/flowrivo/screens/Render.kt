@@ -102,6 +102,7 @@ fun RenderNode(n: UiNode, l: LiveScreen, tick: Int, outer: Modifier = Modifier, 
     if (p("corner").isNotEmpty()) m = m.clip(shape)
     p("border").split(',').let { b -> b[0].toFloatOrNull()?.takeIf { it > 0 }?.let { m = m.border(it.dp, themeColor(b.getOrElse(1) { "" }) ?: MaterialTheme.colorScheme.outline, shape) } }
     val taps = n.events.containsKey("tap") || n.events.containsKey("long"); if (taps && n.type !in setOf("button", "iconbutton", "fab", "map")) m = m.combinedClickable(onLongClick = { l.act(n, "long") }) { l.act(n, "tap") }
+    if (n.type in setOf("button", "iconbutton", "fab") && n.events.containsKey("long")) m = m.holdable { l.act(n, "long") }
     if (n.events.containsKey("swipe_left") || n.events.containsKey("swipe_right")) m = m.pointerInput(n.id) { var d = 0f; detectDragGestures({ d = 0f }, { if (d < -120) l.act(n, "swipe_left") else if (d > 120) l.act(n, "swipe_right") }) { _, a -> d += a.x } }
     edges(p("padding"))?.let { if (n.type != "card") m = m.padding(it) }
 
