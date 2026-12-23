@@ -254,7 +254,7 @@ class Engine(private val hub: Hub) {
         synchronized(queue) { queue += mine }
         // Somebody else calls the names. A flow standing in this line itself couldn't start before its turn there.
         // The gap keeps tasks let go together from racing each other.
-        hub.scope.launch { delay(40); gate.withLock { synchronized(queue) { queue.poll() }?.second?.complete(Unit); delay(25) } }
+        hub.scope.launch { delay(40); gate.withLock { synchronized(queue) { queue.poll() }?.second?.complete(Unit); delay(60) } }
         mine.second.await()
     }
     private val gate = kotlinx.coroutines.sync.Mutex()
