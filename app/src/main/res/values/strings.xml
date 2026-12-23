@@ -4,6 +4,9 @@
     <string name="ch_monitor">Running in the background</string>
     <string name="ch_ask">Ask before running</string>
     <string name="ch_error">Problems</string>
+    <string name="ch_running">Tasks while they run</string>
+    <string name="running">%s is running</string>
+    <string name="hush">Don\'t tell me again</string>
     <string name="ch_timer">Timers and recording</string>
     <plurals name="watching"><item quantity="one">Watching %d flow</item><item quantity="other">Watching %d flows</item></plurals>
     <string name="ask_run">Run %s?</string>

@@ -214,7 +214,7 @@ class Expander(private val vars: VarStore, private val write: ((String) -> Strin
 /** Reads values out of JSON, HTML, XML and CSV text. */
 object Structured {
     /** Stands for the whole thing, for JSON that is a list at the top: `%json[=:=root=:=]()`. */
-    private const val ROOT = "=:=root=:="
+    const val ROOT = "=:=root=:="
 
     /** Everything at [path], or null when there's nothing there. A path that ends in `()` takes lists apart into their items. */
     fun all(text: String, path: String, attr: String? = null): List<String>? =

@@ -73,13 +73,13 @@ object Exported {
     // --- the app's icon was tapped ---
     @Volatile private var running: Deferred<RunTrace>? = null
     /** Turning the phone rebuilds the page, which must not start the task a second time. */
-    @Synchronized fun run(hub: Hub, t: TaskDef): Deferred<RunTrace> = running?.takeIf { it.isActive } ?: hub.scope.async { hub.execute(RunRequest(t, source = "App icon")) }.also { running = it }
+    @Synchronized fun run(hub: Hub, t: TaskDef, inputs: Map<String, String> = emptyMap()): Deferred<RunTrace> = running?.takeIf { it.isActive } ?: hub.scope.async { hub.execute(RunRequest(t, inputs, "App icon")) }.also { running = it }
     val busy get() = running?.isActive == true
 
     /** Shows [id], or brings it back when it is already open so its contents survive. */
-    suspend fun show(hub: Hub, id: String) {
+    suspend fun show(hub: Hub, id: String, vars: Map<String, String> = emptyMap()) {
         val d = hub.store.now.screens.firstOrNull { it.id == id } ?: throw StepFailure("This app's screen is missing. Install it again")
         if (hub.screens.live(d.id) != null) { val t = hub.app.getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.baseActivity?.className.let { n -> n == ScreenActivity::class.java.name || n == com.riyadm.flowrivo.screens.PageActivity::class.java.name } }; if (t != null) { t.moveToFront(); return } }
-        if (d.mode == ScreenMode.WIDGET) Widgets.update(hub, d, emptyMap(), true) else hub.screens.show(d, if (d.mode == ScreenMode.DREAM) ScreenMode.FULLSCREEN else d.mode, emptyMap(), "", "", "", "", false, true, null) { m, n -> throw StepFailure(m, n) }
+        if (d.mode == ScreenMode.WIDGET) Widgets.update(hub, d, vars, true) else hub.screens.show(d, if (d.mode == ScreenMode.DREAM) ScreenMode.FULLSCREEN else d.mode, vars, "", "", "", "", false, true, null) { m, n -> throw StepFailure(m, n) }
     }
 }

@@ -142,13 +142,34 @@ class StepScope internal constructor(
         val (base, path) = JsonEdit.split(n) ?: fail("\"$name\" isn't a valid variable name")
         val now = vars.get(base); val at = path.singleOrNull() as? JsonEdit.Part.Index
         if (now == null && at != null) { if (at.n < 1) fail("Lists count from 1, so %$n isn't an item in one"); vars.set("$base${at.n}", shown); changed["%$base${at.n}"] = shown ?: "(cleared)"; return }
-        vars.set(base, JsonEdit.put(now.orEmpty(), path, v)); changed["%$n"] = shown ?: "(cleared)"
+        if (now == null && v == null) return
+        vars.set(base, if (path.isEmpty() && (v == null || v is kotlinx.serialization.json.JsonPrimitive)) shown else JsonEdit.put(now.orEmpty(), path, v)); changed["%$n"] = shown ?: "(cleared)"
     }
     fun setList(name: String, values: List<String>?) {
         val n = cleanName(name)
         if (VAR_NAME.matchEntire(n) == null) return inside(n.removeSuffix("()"), name, values?.let { l -> kotlinx.serialization.json.JsonArray(l.map(JsonEdit::element)) }, values?.joinToString())
         vars.setArray(n, values)
         changed["%$n()"] = values?.let { if (it.size > 6) it.take(6).joinToString() + "… (${it.size})" else it.joinToString() } ?: "(cleared)"
+    }
+    /** What a name in a field holds now. It can also be an item, as in `list(2)`, or a place inside JSON, as in `data.name`. */
+    fun valueOf(name: String): String? {
+        val n = cleanName(name); val (base, path) = JsonEdit.split(n) ?: return vars.get(n)
+        return vars.get(base)?.let { JsonEdit.read(it, path) } ?: (path.singleOrNull() as? JsonEdit.Part.Index)?.let { vars.get("$base${it.n}") }
+    }
+    /** Replaces what [valueOf] found, or takes it out when [value] is null. */
+    fun change(name: String, value: Any?) {
+        val n = cleanName(name); val (base, path) = JsonEdit.split(n) ?: return set(n, value)
+        val now = vars.get(base); if (now == null && value == null && path.singleOrNull() !is JsonEdit.Part.Index) return
+        if (now == null || path.isEmpty()) return if (path.isEmpty()) set(base, value) else set(n, value)
+        vars.set(base, JsonEdit.change(now, path, value?.toString()?.let(JsonEdit::element))); changed["%$n"] = value?.toString() ?: "(cleared)"
+    }
+    /** The items of a list, or of one inside JSON such as `data.list` or `data.spots(2).tags`. */
+    fun itemsOf(name: String): List<String> { val n = cleanName(name).removeSuffix("()"); val (base, path) = JsonEdit.split(n) ?: return vars.array(n).values.toList(); return if (path.isEmpty()) expander.items("%$base[${Structured.ROOT}]()").orEmpty() else expander.items("%$n()").orEmpty() }
+    /** Changes the same list [itemsOf] reads. */
+    fun editList(name: String, f: (MutableList<Item>) -> Unit) {
+        val n = cleanName(name).removeSuffix("()"); val (base, path) = JsonEdit.split(n) ?: return setList(n, vars.array(n).values.mapTo(ArrayList()) { Item(it) }.also(f).map { it.text })
+        val now = vars.get(base); if (now == null && vars.array(base).isNotEmpty()) fail("%$base is a list, and one of its items can't be changed as a list of its own")
+        var after = ""; vars.set(base, JsonEdit.list(now.orEmpty(), path) { l -> f(l); after = l.joinToString(limit = 6) { it.text } }); changed["%$n()"] = after
     }
     /** Stores into the variable the user picked in [key], if any. */
     fun result(key: String, value: Any?) { opt(key)?.let { set(it, value) } }

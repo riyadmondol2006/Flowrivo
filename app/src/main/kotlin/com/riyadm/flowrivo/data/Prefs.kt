@@ -57,6 +57,8 @@ class Prefs(ctx: Context) {
     var btScanSec by P(120)
     var cellCheckSec by P(120)
     var locationSec by P(120)
+    /** With the screen off, all four of these wait at least this long. The original waits ten minutes, so this misses nothing it would notice. */
+    var offCheckSec by P(300)
 
     // Runs
     var logRuns by P(true)
