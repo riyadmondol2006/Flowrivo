@@ -67,6 +67,7 @@ class Runner:
             for x in steps:
                 for k,v in x.get('changed',{}).items(): ch[k.lstrip('%')]=v
                 if x.get('status')=='FAILED': ch.setdefault('errmsg',x.get('message',''))
+            if not r.get('status'): d.run('stop '+n,[['flow.stop',{'task':tid}]])
             text=json.dumps(ch,ensure_ascii=False)+' '.join(x.get('message','') for x in steps)+str(r.get('result') or ''); msg=r.get('message','')
             want='STOPPED' if 'stop' in c else 'FAILED' if 'fails' in c else 'DONE'
             if st!=want: why.append(f'{st}, not {want}: {msg}')
@@ -115,6 +116,7 @@ def main(data,dt,serial,only):
         l=g['cases'] if only is None or cat in only else [c for c in g['cases'] if c['n'] in only]
         if not l: continue
         s.say(f'\n{cat}'); ran+=len(l)
+        s.sh('input keyevent 224; wm dismiss-keyguard; cmd statusbar collapse; input keyevent 3')
         for x in g.get('before',[]): s.sh(fill(x))
         if g.get('restart'): s.died([]); s.sh('input keyevent 3'); time.sleep(2)
         if g.get('parallel'):
