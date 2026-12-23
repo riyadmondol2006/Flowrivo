@@ -119,6 +119,9 @@ def main(data,dt,serial,only):
         s.sh('input keyevent 224; wm dismiss-keyguard; cmd statusbar collapse; input keyevent 3')
         for x in g.get('before',[]): s.sh(fill(x))
         if g.get('restart'): s.died([]); s.sh('input keyevent 3'); time.sleep(2)
+        if 'pack' in g:
+            i=dt.run('pack '+cat,[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo',**fill(g['pack'])})}]])
+            if i.get('status')!='DONE': s.say('FAIL','what '+cat+' needs didn\'t import:',i.get('message') or i.get('error')); s.bad.append(cat)
         if g.get('parallel'):
             with cf.ThreadPoolExecutor(2) as ex: list(ex.map(show,l))
         else: [show(c) for c in l]

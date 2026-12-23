@@ -3,7 +3,7 @@ Usage: device_test.py <cases.json> [port] [token file] [serial] [categories or n
 Turn on "Browser and AI access" in a debug build, then: adb forward tcp:18765 tcp:8765
 
 Short form, a list: [name, [[action id, {args}, {other step fields}]…], [text expected in the results]…]
-Full form, as in cases-all.json: {category: {"parallel": bool, "before": […], "after": […], "restart": bool, "cases": [case…]}}. A case has "n" (name) and "do" (steps), and may have
+Full form, as in cases-all.json: {category: {"parallel": bool, "before": […], "after": […], "restart": bool, "pack": {…}, "cases": [case…]}}. A case has "n" (name) and "do" (steps), and may have
   is      {variable: exact value, or ~regex}    want   [text expected anywhere in the results]    fails  text in the reason it must fail with
   tasks   {name: steps} made first              pack   a Flowrivo export to import first          in     the task's inputs
   before, after   shell commands                check  [[shell command, regex, "not"?]…]          got    [text the stand-in services received]
