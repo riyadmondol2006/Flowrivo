@@ -1,0 +1,15 @@
+name: Idea, or something missing
+description: An action, a trigger, or something Tasker does and Flowrivo doesn't
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to do?
+      description: What it's for helps more than how it should look
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?

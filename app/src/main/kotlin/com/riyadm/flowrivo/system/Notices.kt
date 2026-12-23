@@ -40,6 +40,7 @@ class Notices(private val ctx: Context, private val hub: Hub) {
         nm.createNotificationChannel(NotificationChannel(CH_ASK, ctx.getString(R.string.ch_ask), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_ERROR, ctx.getString(R.string.ch_error), NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_RUNNING, ctx.getString(R.string.ch_running), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        if (Updates.possible) nm.createNotificationChannel(NotificationChannel(CH_UPDATE, ctx.getString(R.string.ch_update), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_TIMER, ctx.getString(R.string.ch_timer), NotificationManager.IMPORTANCE_LOW))
     }
     /** What someone types into a reply is added to the intent on its way back, so that one must not be locked. Android asks to be told so only since 12. */
@@ -80,6 +81,9 @@ class Notices(private val ctx: Context, private val hub: Hub) {
     fun unask(id: String) { pending.remove(id); nm.cancel(id.hashCode()) }
     fun backupFailed(why: String) = nm.notify(78, NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle("Your backup needs a look").setContentText(why).setStyle(NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("backups")).build())
     fun safeModeOver() = nm.cancel(77)
+    fun updateFound(v: String) = update(ctx.getString(R.string.update_found, v), ctx.getString(R.string.update_found_text), "about")
+    fun updated(v: String) = update(ctx.getString(R.string.updated, v), ctx.getString(R.string.updated_text), "home")
+    private fun update(title: String, text: String, to: String) = nm.notify(79, NotificationCompat.Builder(ctx, CH_UPDATE).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(title).setContentText(text).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page(to)).build())
     fun taskFailed(t: RunTrace) { nm.notify(t.taskId.hashCode(), NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.failed, t.taskName)).setContentText(t.message).setStyle(NotificationCompat.BigTextStyle().bigText(t.message)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("run/${t.id}")).addAction(0, ctx.getString(R.string.hush), act("hush") { putExtra("task", t.taskId) }).build()) }
     /** Shown by [RunningNotes] while a task runs. */
     fun running(t: RunTrace, icon: Bitmap): Notification = NotificationCompat.Builder(ctx, CH_RUNNING).setSmallIcon(R.drawable.ic_status).setLargeIcon(icon).setColor(BRAND).setContentTitle(ctx.getString(R.string.running, t.taskName)).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setWhen(t.startedAt).setUsesChronometer(true).setContentIntent(page("run/${t.id}")).addAction(0, ctx.getString(R.string.stop), act("stop") { putExtra("n", "${t.id}") }).build()
@@ -87,7 +91,7 @@ class Notices(private val ctx: Context, private val hub: Hub) {
     fun timer(name: String, endsAt: Long, paused: Long?) { val b = NotificationCompat.Builder(ctx, CH_TIMER).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(name).setOngoing(true).setOnlyAlertOnce(true); if (paused != null) b.setContentText(ctx.getString(R.string.paused_left, Explain.span((paused / 1000).toInt()))).addAction(0, ctx.getString(R.string.resume), act("timer") { putExtra("task", name); putExtra("n", "resume") }) else b.setWhen(endsAt).setUsesChronometer(true).setChronometerCountDown(true).addAction(0, ctx.getString(R.string.pause), act("timer") { putExtra("task", name); putExtra("n", "pause") }); b.addAction(0, ctx.getString(R.string.cancel), act("timer") { putExtra("task", name); putExtra("n", "cancel") }); nm.notify("timer", name.hashCode(), b.build()) }
     fun timerGone(name: String) = nm.cancel("timer", name.hashCode())
 
-    companion object { const val MONITOR_ID = 1; const val CH_MONITOR = "monitor"; const val CH_ASK = "ask"; const val CH_ERROR = "errors"; const val CH_TIMER = "timers"; const val CH_RUNNING = "running"; const val BRAND = 0xFF00796B.toInt(); val pending = ConcurrentHashMap<String, Map<String, String>>() }
+    companion object { const val MONITOR_ID = 1; const val CH_MONITOR = "monitor"; const val CH_ASK = "ask"; const val CH_ERROR = "errors"; const val CH_TIMER = "timers"; const val CH_UPDATE = "updates"; const val CH_RUNNING = "running"; const val BRAND = 0xFF00796B.toInt(); val pending = ConcurrentHashMap<String, Map<String, String>>() }
 }
 
 class NoticeReceiver : BroadcastReceiver() {

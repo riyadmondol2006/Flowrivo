@@ -7,7 +7,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+/** The signing key: from keystore.properties on your own computer, or from the environment on GitHub (docs/RELEASING.md). */
+val signing = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    mapOf("storeFile" to "KEYSTORE_FILE", "storePassword" to "KEYSTORE_PASSWORD", "keyAlias" to "KEY_ALIAS", "keyPassword" to "KEY_PASSWORD").mapValues { System.getenv(it.value).orEmpty() }.takeIf { e -> e.values.all { it.isNotEmpty() } }?.forEach { (k, v) -> setProperty(k, v) }
+}
+
+val version = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+/** How many commits there are. Without git, such as in a downloaded copy of the source, it's 1. */
+val commits = providers.exec { commandLine("git", "rev-list", "--count", "HEAD"); isIgnoreExitValue = true; workingDir = rootDir }.standardOutput.asText.map { it.trim().toIntOrNull() ?: 1 }
+val number = providers.environmentVariable("VERSION_CODE").map { it.toInt() }.orElse(commits).get()
 
 android {
     namespace = "com.riyadm.flowrivo"
@@ -16,8 +25,9 @@ android {
         applicationId = "com.riyadm.Flowrivo"
         minSdk = 27
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = number
+        versionName = "${version["major"]}.${version["minor"]}.$number"
+        buildConfigField("String", "REPO", "\"riyadmondol2006/Flowrivo\"")
         // -PidSuffix=.test installs next to the normal app
         (findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
     }

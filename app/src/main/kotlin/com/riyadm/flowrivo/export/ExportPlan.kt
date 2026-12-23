@@ -51,11 +51,11 @@ object ExportPlan {
         "CHANGE_WIFI_STATE" to "net\\.(wifi|scan|hotspot|info).*", "CHANGE_NETWORK_STATE" to "net\\.(wifi|mobile|hotspot|vpn|usb|bt_tether).*", "NFC" to "net\\.nfc.*", "SET_WALLPAPER" to "disp\\.(wallpaper|colors)", "SET_ALARM" to "sys\\.(alarm|timer).*", "EXPAND_STATUS_BAR" to "disp\\.shade|ui\\..*",
         "READ_SYNC_SETTINGS" to "net\\.(sync|autosync)", "WRITE_SYNC_SETTINGS" to "net\\.(sync|autosync)", "USE_BIOMETRIC" to "ask\\.confirm_identity", "USE_FINGERPRINT" to "ask\\.confirm_identity", "HIGH_SAMPLING_RATE_SENSORS" to "sensor\\..*|sys\\.sensor.*", "BROADCAST_CLOSE_SYSTEM_DIALOGS" to "ui\\..*|phone\\..*", "MODIFY_QUIET_MODE" to "sys\\.work", "CLEAR_APP_CACHE" to "app\\.clear.*", "ACCESS_MOCK_LOCATION" to "loc\\.mock",
     ).entries.associate { (A + it.key) to Regex(it.value) } + mapOf("com.android.alarm.permission.SET_ALARM" to Regex("sys\\.(alarm|timer).*"), "com.termux.permission.RUN_COMMAND" to Regex("code\\.termux"))
-    /** Shizuku talks to Flowrivo itself. An exported app never registers with it. */
-    private val never = setOf("moe.shizuku.manager.permission.API_V23")
+    /** Shizuku talks to Flowrivo itself, and only Flowrivo updates itself. */
+    private val never = setOf("moe.shizuku.manager.permission.API_V23", "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION")
 
     /** Doors that let other apps in, or let the person edit. None of them exist in an exported app. */
-    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver", "system.TaskNames") + "rikka.shizuku.ShizukuProvider"
+    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver", "system.TaskNames", "system.UpdateReceiver") + "rikka.shizuku.ShizukuProvider"
     private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity", "NfcAny"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
     /** Opens when a tile is held, so it's there for as long as there are tiles. */
     private val held = parts("system.TileHeldActivity")

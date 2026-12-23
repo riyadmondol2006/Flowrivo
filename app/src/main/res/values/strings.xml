@@ -7,6 +7,11 @@
     <string name="ch_running">Tasks while they run</string>
     <string name="running">%s is running</string>
     <string name="hush">Don\'t tell me again</string>
+    <string name="ch_update">New versions</string>
+    <string name="update_found">Flowrivo %s is out</string>
+    <string name="update_found_text">Tap to see what\'s new and install it</string>
+    <string name="updated">Flowrivo %s is installed</string>
+    <string name="updated_text">Your flows carry on where they were</string>
     <string name="ch_timer">Timers and recording</string>
     <plurals name="watching"><item quantity="one">Watching %d flow</item><item quantity="other">Watching %d flows</item></plurals>
     <string name="ask_run">Run %s?</string>

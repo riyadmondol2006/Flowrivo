@@ -44,6 +44,15 @@ class Prefs(ctx: Context) {
     var sortBy by P("order")
     var lockApp by P(false)
 
+    // Updates
+    var updateCheck by P(true)
+    var updateLast by P(0L)
+    /** The version a notification has already told about, and the one being installed. */
+    var updateTold by P("")
+    var updateTo by P("")
+    /** Debug builds only: where to look instead of GitHub. */
+    var updateFrom by P("")
+
     // Notification
     var notifyActiveFlows by P(true)
     var notifyErrors by P(true)

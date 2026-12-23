@@ -28,6 +28,8 @@ python3 tools/checks/promises.py $T                   # what docs/NEW_FEATURES.m
 python3 tools/checks/extras.py $T                     # share menu entries, locked projects, countdowns, flows as text, sorting by age, asked on import
 python3 tools/checks/gaps.py $T                       # lists inside JSON, switches put back, GPS or network, running tasks, quiet failures, screen off, tags, %launch_data, task names
 python3 tools/checks/screens2.py $T                   # the reference, changing a draft by talking, focus, links and keys on screens, row layouts, shared variables, the file for script editors
+python3 tools/checks/update.py $T newer.apk           # looks for a new version, downloads and installs it. newer.apk: VERSION_CODE=900 tools/build.sh :app:assembleDebug
+python3 tools/checks/pictures.py $T                   # takes the pictures in docs/images, with made-up flows
 python3 tools/checks/exported.py $T                   # Export as app, with an update over it
 python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
 python3 tools/checks/profile.py $T                    # beside a copy in a work profile

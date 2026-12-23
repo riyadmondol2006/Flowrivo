@@ -1,0 +1,18 @@
+Flowrivo
+Copyright 2026 riyadmondol2006
+https://github.com/riyadmondol2006/Flowrivo
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The app contains these parts by others. Their licence texts are in app/src/main/assets/licences, and in the app
+under More, About, Open source licences.
+
+Apache License 2.0:  AndroidX and Jetpack Compose, Glance, WorkManager, CameraX, Material icons, Kotlin and its
+                     libraries, OkHttp, Okio, Coil, ZXing, osmdroid, BeanShell, dadb, apksig, Reorderable
+MIT License:         jsoup, Shizuku API
+SIL Open Font 1.1:   Onest
+
+Map data and pictures: OpenStreetMap contributors, Open Database License.
+
+Tasker is a trademark of its owner. Flowrivo is an independent project and has no connection with it. The name is used
+only to say which files can be imported and how the two compare.
