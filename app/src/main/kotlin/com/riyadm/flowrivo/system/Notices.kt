@@ -38,7 +38,9 @@ class Notices(private val ctx: Context, private val hub: Hub) {
         nm.createNotificationChannel(NotificationChannel(CH_ERROR, ctx.getString(R.string.ch_error), NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_TIMER, ctx.getString(R.string.ch_timer), NotificationManager.IMPORTANCE_LOW))
     }
-    private fun act(action: String, extras: Intent.() -> Unit = {}): PendingIntent { val i = Intent(ctx, NoticeReceiver::class.java).setAction(action).apply(extras); return PendingIntent.getBroadcast(ctx, (action + i.getStringExtra("task") + i.getStringExtra("flow") + i.getStringExtra("n")).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or if (action == "reply" && Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) }
+    /** What someone types into a reply is added to the intent on its way back, so that one must not be locked. Android asks to be told so only since 12. */
+    @android.annotation.SuppressLint("UnspecifiedImmutableFlag")
+    private fun act(action: String, extras: Intent.() -> Unit = {}): PendingIntent { val i = Intent(ctx, NoticeReceiver::class.java).setAction(action).apply(extras); return PendingIntent.getBroadcast(ctx, (action + i.getStringExtra("task") + i.getStringExtra("flow") + i.getStringExtra("n")).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or if (action != "reply") PendingIntent.FLAG_IMMUTABLE else if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0) }
     private fun page(p: String) = PendingIntent.getActivity(ctx, p.hashCode(), MainActivity.link(ctx, p), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     fun monitor(): Notification {
