@@ -102,6 +102,7 @@ class WorkspaceStore(ctx: Context, private val scope: CoroutineScope) {
         val p = f.name.split('.'); Version(p[0].toLongOrNull() ?: return@mapNotNull null, p.getOrElse(1) { "" }, f.name, f.path)
     }
     fun readTask(v: Version) = runCatching { FlowrivoJson.decodeFromString(TaskDef.serializer(), File(v.file).readText()) }.getOrNull()
+    fun readScreen(v: Version) = runCatching { FlowrivoJson.decodeFromString(ScreenDef.serializer(), File(v.file).readText()) }.getOrNull()
     fun readFlow(v: Version) = runCatching { FlowrivoJson.decodeFromString(FlowDef.serializer(), File(v.file).readText()) }.getOrNull()
 }
 

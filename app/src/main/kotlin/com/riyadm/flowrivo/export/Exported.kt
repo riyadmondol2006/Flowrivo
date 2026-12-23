@@ -80,7 +80,7 @@ object Exported {
     /** Shows [id], or brings it back when it is already open so its contents survive. */
     suspend fun show(hub: Hub, id: String) {
         val d = hub.store.now.screens.firstOrNull { it.id == id } ?: throw StepFailure("This app's screen is missing. Install it again")
-        if (hub.screens.live(d.id) != null) { val t = hub.app.getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.baseActivity?.className == ScreenActivity::class.java.name }; if (t != null) { t.moveToFront(); return } }
+        if (hub.screens.live(d.id) != null) { val t = hub.app.getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.baseActivity?.className.let { n -> n == ScreenActivity::class.java.name || n == com.riyadm.flowrivo.screens.PageActivity::class.java.name } }; if (t != null) { t.moveToFront(); return } }
         if (d.mode == ScreenMode.WIDGET) Widgets.update(hub, d, emptyMap(), true) else hub.screens.show(d, if (d.mode == ScreenMode.DREAM) ScreenMode.FULLSCREEN else d.mode, emptyMap(), "", "", "", "", false, true, null) { m, n -> throw StepFailure(m, n) }
     }
 }

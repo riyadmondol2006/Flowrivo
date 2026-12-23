@@ -40,6 +40,8 @@ class Prefs(ctx: Context) {
     var amoled by P(false)
     var startOnBoot by P(true)
     var lastProject by P("home")
+    /** How the lists are sorted: order, name or recent. */
+    var sortBy by P("order")
     var lockApp by P(false)
     var haptics by P(true)
 

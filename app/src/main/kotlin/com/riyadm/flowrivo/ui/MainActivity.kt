@@ -40,7 +40,7 @@ class MainActivity : FragmentActivity() {
     private val link = MutableStateFlow<String?>(null)
     private val unlocked = MutableStateFlow(false)
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; if (b == null) read(intent); unlocked.value = !hub.prefs.lockApp || b?.getBoolean("open") == true
+        super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; chooseNight(this, hub.prefs.theme); if (b == null) read(intent); unlocked.value = !hub.prefs.lockApp || b?.getBoolean("open") == true
         setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else if (com.riyadm.flowrivo.export.Exported.on) com.riyadm.flowrivo.export.ExportedApp(hub, link) else App(hub, link) } } }
         if (!unlocked.value) ask()
     }

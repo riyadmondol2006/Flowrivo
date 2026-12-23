@@ -53,7 +53,7 @@ object ManifestEdit {
             val n = p.attr(NAME)?.text.orEmpty(); p.attr(LABEL)?.let { l -> if (l.type == Axml.REF && l.data == title) l.set(s.name) }
             s.tiles[n]?.let { p.put("label", LABEL).set(it); p.put("enabled", ENABLED).set(true) }; if (n in s.enable) p.put("enabled", ENABLED).set(true)
             p.attr(TASK_AFFINITY)?.let { t -> t.text?.takeIf { it.startsWith("$space.") }?.let { t.set(s.id + it.removePrefix(space)) } }
-            if (s.pageInRecents && n == "$space.screens.ScreenActivity") p.drop(NO_RECENTS)
+            if (s.pageInRecents && (n == "$space.screens.ScreenActivity" || n == "$space.screens.PageActivity")) p.drop(NO_RECENTS)
             if (n == "$space.ui.MainActivity") home(p, s.tiles.isNotEmpty())
         }
         // Whatever still carries the old id: provider addresses and the permission that guards the app's own broadcasts.

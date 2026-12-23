@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
@@ -59,5 +61,15 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
     val f = FlowColors(s.tertiary, s.tertiaryContainer, s.primary, s.primaryContainer, if (dark) Color(0xFFBCC4FF) else Color(0xFF4B57A9), if (dark) Color(0xFF2B3470) else Color(0xFFDFE1FF), if (dark) Color(0xFFDFE1FF) else Color(0xFF141A4D), s.primary, s.error)
     // Focus has to be easy to see from across a room on a TV, so it's stronger than the default.
     val ripple = RippleConfiguration(rippleAlpha = androidx.compose.material.ripple.RippleAlpha(.16f, .24f, .08f, .1f))
+    if (!forceDark) Dress(dark, s.background)
     CompositionLocalProvider(LocalFlow provides f, LocalRippleConfiguration provides ripple) { MaterialTheme(s, Shapes(RoundedCornerShape(6.dp), RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp)), Type, content) }
 }
+
+/** Status bar icons and the window's own colour follow the theme chosen in Settings, which may not be the phone's. See-through windows are left alone, because another app shows behind them. */
+@Composable private fun Dress(dark: Boolean, back: Color) { val v = LocalView.current; val a = remember(v) { generateSequence(v.context) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity } ?: return
+    val solid = remember(a) { a.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent)).let { t -> !t.getBoolean(0, false).also { t.recycle() } } }
+    if (solid) SideEffect { a.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(back.toArgb())); lightBars(a.window, v, !dark) }
+}
+fun lightBars(w: android.view.Window, v: android.view.View, light: Boolean) = androidx.core.view.WindowCompat.getInsetsController(w, v).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+/** Tells Android which theme was chosen, so the splash screen matches it too. */
+fun chooseNight(c: android.content.Context, theme: String) { if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (theme) { "dark" -> android.app.UiModeManager.MODE_NIGHT_YES; "light" -> android.app.UiModeManager.MODE_NIGHT_NO; else -> android.app.UiModeManager.MODE_NIGHT_AUTO }) }
