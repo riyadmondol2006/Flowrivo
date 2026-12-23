@@ -66,7 +66,7 @@ object TaskerCodes {
         // Screens
         on(46) { to("flow.anchor"); s(0); note("Create scene isn't needed. \"${s(0)}\" is made when Show screen opens it") }
         on(47) {
-            to("scr.show"); copy("screen" to 0); val m = n(1) ?: 0; val mode = when { m <= 3 -> "overlay"; m <= 7 -> "dialog"; else -> "fullscreen" }; set("mode", mode); if (m in 1..3) set("block", true)
+            to("scr.show"); copy("screen" to 0, "locked" to 6); val m = n(1) ?: 0; val mode = when { m <= 3 -> "overlay"; m <= 7 -> "dialog"; else -> "fullscreen" }; set("mode", mode); if (m in 1..3) set("block", true)
             if (mode == "overlay") { listOf("x" to 2, "y" to 3).forEach { (k, i) -> if (isVar(i)) { set(k, s(i)); note("The position came from a variable from 0 to 200. Here it's a percentage") } else set(k, "${(n(i) ?: 100) / 2}%") }; set("drag", false) }
             set("wait", !on(7)); unsure("how this screen opens")
         }
@@ -106,11 +106,11 @@ object TaskerCodes {
         on(544) { to("wid.timer"); copy("name" to 0); pick("do", 1, "cancel", "resume", "cancel", "keep"); unsure("what the timer should do"); if (args["do"] == "keep") args["do"] = "resume" }
         on(546) { to("wid.timer"); copy("name" to 0, "s" to 1, "m" to 2); val h = (n(3) ?: 0) + (n(4) ?: 0) * 24; set("h", if (isVar(3)) s(3) else h); set("do", "start") }
         // Dialogs
-        on(550) { to("ask.message"); copy("title" to 0, "text" to 1, "timeout" to 4); set("b1", "OK"); s(2) }
-        on(552) { to("ask.tasks"); copy("text" to 0, "t1" to 2, "t2" to 3, "t3" to 4, "timeout" to 7) }
-        on(551) { to("ask.list"); copy("title" to 0, "timeout" to 3); if (rows.isEmpty()) off("Type the menu's items. They weren't stored in a form that can be read") else { set("items", rows.joinToString("\n") { it.first }); if (rows.any { it.second.isNotEmpty() }) note("Its items ran tasks: ${rows.filter { it.second.isNotEmpty() }.joinToString { "${it.first} ran ${it.second}" }}. Add an If for each after this step") } }
+        on(550) { to("ask.message"); copy("title" to 0, "text" to 1, "timeout" to 4, "locked" to 5); set("b1", "OK"); s(2) }
+        on(552) { to("ask.tasks"); copy("text" to 0, "t1" to 2, "t2" to 3, "t3" to 4, "timeout" to 7, "locked" to 8) }
+        on(551) { to("ask.list"); copy("title" to 0, "timeout" to 3, "locked" to 4); if (rows.isEmpty()) off("Type the menu's items. They weren't stored in a form that can be read") else { set("items", rows.joinToString("\n") { it.first }); if (rows.any { it.second.isNotEmpty() }) note("Its items ran tasks: ${rows.filter { it.second.isNotEmpty() }.joinToString { "${it.first} ran ${it.second}" }}. Add an If for each after this step") } }
         on(360) { to("ask.input"); copy("title" to 1, "text" to 2, "default" to 3, "timeout" to 4, "select" to 7); if (on(6)) note("The question was HTML. Take the tags out"); val t = s(5).trim(); INPUT[t.toIntOrNull() ?: 1]?.let { set("type", it) }; set("var", cleanName(s(8)).ifEmpty { "input" }); set("must", true) }
-        on(595) { to("ask.input"); set("title", s(0).ifBlank { cleanName(s(1)) }); copy("var" to 1, "default" to 3, "timeout" to 6); pick("type", 2, "text", "text", "text", "decimal", "number", "password", "phone", "pin") }
+        on(595) { to("ask.input"); set("title", s(0).ifBlank { cleanName(s(1)) }); copy("var" to 1, "default" to 3, "timeout" to 6, "locked" to 7); pick("type", 2, "text", "text", "text", "decimal", "number", "password", "phone", "pin") }
         on(390) {
             to("ask.pick"); copy("title" to 2, "default" to 4, "timeout" to 5); s(3); val t = s(1).lowercase()
             set("type", when { "true" in t -> "truefalse"; "yes" in t -> "yesno"; "date" in t && "time" !in t -> "date"; "time" in t -> "time"; "colo" in t -> "color"; "number" in t && "contact" !in t -> "number"; "director" in t || "folder" in t -> "folder"; "file" in t || "image" in t -> "file"; "contact" in t -> "contact"; "app" in t || "launcher" in t -> "app"; "icon" in t -> "icon"; "task" in t -> "task"; "locat" in t -> "place"; else -> { note("\"${s(1)}\" isn't one of our pickers. Choose the closest"); "file" } }); set("var", "input")
@@ -147,7 +147,7 @@ object TaskerCodes {
         on(118) { to("net.get"); copy("server" to 0, "path" to 1, "data" to 2, "cookies" to 3, "agent" to 4, "timeout" to 5, "mime" to 6, "save" to 7, "trust" to 8); webGlobals() }
         on(116) { to("net.post"); copy("server" to 0, "path" to 1, "data" to 2, "cookies" to 3, "agent" to 4, "timeout" to 5, "mime" to 6, "save" to 7, "trust" to 8); webGlobals() }
         on(117) { to("net.head"); copy("server" to 0, "path" to 1, "data" to 2, "cookies" to 3, "agent" to 4, "timeout" to 5, "trust" to 6); webGlobals() }
-        on(351) { to("net.auth"); copy("method" to 1, "client" to 2, "secret" to 3, "auth" to 4, "token" to 5, "force" to 7, "user" to 9, "password" to 10); set("scopes", lines(s(6)).joinToString(" ")); if ((n(1) ?: 0) == 0) note("Add http://127.0.0.1:18765/ as a redirect address where you made the client id") }
+        on(351) { to("net.auth"); copy("method" to 1, "client" to 2, "secret" to 3, "auth" to 4, "token" to 5, "force" to 7, "timeout" to 8, "user" to 9, "password" to 10); set("scopes", lines(s(6)).joinToString(" ")); if ((n(1) ?: 0) == 0) note("Add http://127.0.0.1:18765/ as a redirect address where you made the client id") }
         on(173) { to("net.firewall"); copy("apps" to 1); pick("mode", 0, "allow_all", "only", "block", "only"); unsure("whether the apps are blocked or allowed") }
         on(330) { to("net.nfc_write"); copy("data" to 1); val t = s(2).lowercase(); set("type", when { "app" in t -> "app"; "ur" in t -> "url"; else -> "text" }); if (s(1).isBlank()) off("This waited for a tag and read it. Use the NFC tag trigger, or type something to write") }
         on(332) { to("loc.mode"); pick("mode", 0, "off", "on", "toggle") }
@@ -207,14 +207,14 @@ object TaskerCodes {
         on(345) { to("var.test"); copy("data" to 1, "var" to 2); s(0); set("type", "length"); if ((n(0) ?: 0) > 0) unsure("which test to use") }
         // Calendar
         on(464) {
-            to("cal.edit"); val a = s(1).lowercase(); set("do", when { "del" in a || "rem" in a -> "delete"; "up" in a || "edit" in a -> "update"; else -> "add" }); copy("calendar" to 2, "id" to 3, "title" to 4, "text" to 5, "allday" to 6, "start" to 7, "end" to 8, "place" to 10, "color" to 12); if ("free" in s(11).lowercase()) set("free", true)
+            to("cal.edit"); val a = s(1).lowercase(); set("do", when { "del" in a || "rem" in a -> "delete"; "up" in a || "edit" in a -> "update"; else -> "add" }); copy("calendar" to 2, "id" to 3, "title" to 4, "text" to 5, "allday" to 6, "start" to 7, "end" to 8, "organizer" to 9, "place" to 10, "color" to 12); if ("free" in s(11).lowercase()) set("free", true)
         }
         on(567) {
             to("cal.edit"); set("do", "add"); copy("calendar" to 1, "title" to 2, "text" to 3, "place" to 4, "free" to 5, "allday" to 6); val t = s(0).split('/').map { it.trim() }; val at = t[0].ifEmpty { "0" }; val len = t.getOrNull(1).orEmpty().ifEmpty { "60" }
             date("event_start", at); date("event_end", if ('%' in at + len) "$at+$len" else "${(at.toIntOrNull() ?: 0) + (len.toIntOrNull() ?: 60)}"); set("start", "%event_start"); set("end", "%event_end")
         }
         on(465) { to("cal.reminder"); val a = s(1).lowercase(); set("do", if ("del" in a || "rem" in a) "delete" else "add"); copy("event" to 2, "id" to 3, "minutes" to 4); val m = s(5).lowercase(); set("how", if ("mail" in m) "2" else if ("sms" in m) "3" else "1") }
-        on(467) { to("cal.guest"); val a = s(1).lowercase(); set("do", when { "del" in a || "rem" in a -> "delete"; "up" in a -> "status"; else -> "add" }); copy("event" to 2, "id" to 3, "name" to 4, "email" to 5); val m = s(6).lowercase(); set("status", when { "dec" in m -> "2"; "tent" in m || "may" in m -> "4"; else -> "1" }) }
+        on(467) { to("cal.guest"); val a = s(1).lowercase(); set("do", when { "del" in a || "rem" in a -> "delete"; "up" in a -> "status"; else -> "add" }); copy("event" to 2, "id" to 3, "name" to 4, "email" to 5); val m = s(6).lowercase(); set("status", when { "dec" in m -> "2"; "tent" in m || "may" in m -> "4"; else -> "1" }); val r = s(7).lowercase(); set("role", when { "organi" in r -> "2"; "perf" in r -> "3"; "speak" in r -> "4"; else -> "1" }); val k = s(8).lowercase(); set("kind", when { "opt" in k -> "2"; "res" in k -> "3"; else -> "1" }) }
         on(463) { to("cal.edit_app"); copy("id" to 3, "title" to 4, "text" to 5, "start" to 6, "end" to 7); if ("add" in s(2).lowercase()) { copies.remove("id"); set("id", "") } }
         // Variables
         on(126) { to("flow.return"); copy("value" to 0, "stop" to 1); if (on(2)) note("The original also passed variables back. Turn on Share this task's variables where the task is run") }
@@ -225,7 +225,7 @@ object TaskerCodes {
             outs.drop(1).forEachIndexed { i, o -> after += "date.format" to mapOf("from" to "seconds", "in" to "%dt_seconds", "out" to o, "var" to (names.getOrNull(i + 1) ?: "formatted${i + 2}")) }; if (s(4).isNotEmpty()) note("The original read several dates at once. This reads the first")
         }
         on(488) { to("json.format"); copy("json" to 1); set("format", if (s(2).lowercase().startsWith("min")) "mini" else "pretty"); s(3).toIntOrNull()?.let { set("indent", it) }; val v = s(1).trim(); set("var", if (on(4) && VAR_NAME.matches(cleanName(v)) && v.startsWith("%")) cleanName(v) else "json") }
-        on(393) { to("list.merge"); copy("names" to 1, "type" to 2, "by" to 3, "format" to 4); val v = cleanName(s(5)).removeSuffix("()").ifEmpty { "merged" }; set("var", v); if (s(6).isNotEmpty()) { set("joiner", s(6)); set("joined", v) } }
+        on(393) { to("list.merge"); copy("names" to 1, "type" to 2, "by" to 3, "format" to 4, "expand" to 7); val v = cleanName(s(5)).removeSuffix("()").ifEmpty { "merged" }; set("var", v); if (s(6).isNotEmpty()) { set("joiner", s(6)); set("joined", v) } }
         on(392) { to("var.structure"); copy("name" to 1); val t = s(2).lowercase(); set("type", when { "json" in t -> "json"; "xml" in t || "html" in t -> "html"; "csv" in t -> "csv"; t.isBlank() || "auto" in t -> "auto"; else -> "text" }) }
         // Flowrivo itself
         on(133) { to("fl.setting"); s(0); set("name", ""); set("value", s(1)); off("Our settings have other names. Choose one, or delete this step") }

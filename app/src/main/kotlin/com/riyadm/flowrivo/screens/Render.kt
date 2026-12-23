@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.VideoView
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -162,7 +161,7 @@ private class WebGate { var shown = ""; var done: String? = null; var home: Pair
 @SuppressLint("SetJavaScriptEnabled")
 @Composable private fun WebElement(m: Modifier, url: String, html: String, js: Boolean, open: Boolean, cmd: String?, loaded: (String) -> Unit) {
     val hub = Hub.get; val gate = remember { WebGate() }; val home = if (html.isNotBlank()) OWN_PAGE else if ("://" in url) url else "https://$url"; gate.home = if (html.isNotBlank() || open) home.toUri().let { it.scheme to it.authority } else null
-    AndroidView({ c -> WebView(c).apply { settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; webViewClient = object : WebViewClient() {
+    AndroidView({ c -> WebView(c).apply { settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; webViewClient = object : com.riyadm.flowrivo.system.CalmWebClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { if (r.isForMainFrame) gate.at(r.url.toString()); return false }
             override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) = gate.at(u.orEmpty())
             override fun onPageFinished(v: WebView?, u: String?) = loaded(u.orEmpty()) }

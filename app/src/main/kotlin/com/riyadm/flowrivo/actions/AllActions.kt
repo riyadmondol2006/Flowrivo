@@ -44,7 +44,7 @@ internal object Sets {
             // Android accepts only its own public names here; anything else has to go through a shell.
             if (runCatching { Settings.System.putString(c.contentResolver, name, value) }.getOrDefault(false)) return
         } else if (c.has("android.permission.WRITE_SECURE_SETTINGS") && runCatching { if (table == "global") Settings.Global.putString(c.contentResolver, name, value) else Settings.Secure.putString(c.contentResolver, name, value) }.getOrDefault(false)) return
-        val r = try { s.hub.shell.run("settings put $table ${sh(name)} ${sh(value)}") } catch (e: StepFailure) { s.fail("Changing \"$name\" needs secure settings access", Need.SECURE_SETTINGS) }
+        val r = try { s.hub.shell.run("settings put $table ${sh(name)} ${sh(value)}") } catch (e: StepFailure) { if (table == "system") s.fail("Android lets only a shell change \"$name\". Connect Shizuku, ADB over Wi-Fi or root in Health check", Need.SHELL) else s.fail("Changing \"$name\" needs secure settings access", Need.SECURE_SETTINGS) }
         if (!r.ok) s.fail(r.err.lines().firstOrNull().orEmpty().ifBlank { "Android refused to change $name" })
     }
 }

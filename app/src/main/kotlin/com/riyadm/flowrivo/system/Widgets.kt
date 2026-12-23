@@ -87,11 +87,11 @@ class WidgetPinned : BroadcastReceiver() { override fun onReceive(c: Context, i:
 
 /** Switches and sliders in Android's Device controls. */
 object DeviceControls {
-    data class Def(val id: String, val type: String, val title: String, val subtitle: String, val icon: String, val command: String, val on: Boolean, val min: Float, val max: Float, val value: Float, val step: Float, val locked: Boolean)
+    data class Def(val id: String, val type: String, val title: String, val subtitle: String, val icon: String, val command: String, val on: Boolean, val min: Float, val max: Float, val value: Float, val step: Float, val locked: Boolean, val format: String = "%.0f")
     val feeds = java.util.concurrent.CopyOnWriteArrayList<ControlFeed>()
     private fun sp(h: Hub) = h.app.getSharedPreferences("controls", 0)
-    fun set(h: Hub, d: Def?, id: String) { val e = sp(h).edit(); if (d == null) e.remove(id) else e.putString(id, JSONObject().put("t", d.type).put("n", d.title).put("s", d.subtitle).put("i", d.icon).put("c", d.command).put("o", d.on).put("a", d.min.toDouble()).put("b", d.max.toDouble()).put("v", d.value.toDouble()).put("p", d.step.toDouble()).put("l", d.locked).toString()); e.apply(); if (d != null && Build.VERSION.SDK_INT >= 30) feeds.forEach { f -> if (id in f.ids) f.send(ControlsHost.build(h.app, d)) } }
-    fun all(h: Hub): List<Def> = sp(h).all.mapNotNull { (k, v) -> runCatching { JSONObject(v as String).let { Def(k, it.getString("t"), it.getString("n"), it.getString("s"), it.getString("i"), it.getString("c"), it.getBoolean("o"), it.getDouble("a").toFloat(), it.getDouble("b").toFloat(), it.getDouble("v").toFloat(), it.getDouble("p").toFloat(), it.getBoolean("l")) } }.getOrNull() }
+    fun set(h: Hub, d: Def?, id: String) { val e = sp(h).edit(); if (d == null) e.remove(id) else e.putString(id, JSONObject().put("t", d.type).put("n", d.title).put("s", d.subtitle).put("i", d.icon).put("c", d.command).put("o", d.on).put("a", d.min.toDouble()).put("b", d.max.toDouble()).put("v", d.value.toDouble()).put("p", d.step.toDouble()).put("l", d.locked).put("f", d.format).toString()); e.apply(); if (d != null && Build.VERSION.SDK_INT >= 30) feeds.forEach { f -> if (id in f.ids) f.send(ControlsHost.build(h.app, d)) } }
+    fun all(h: Hub): List<Def> = sp(h).all.mapNotNull { (k, v) -> runCatching { JSONObject(v as String).let { Def(k, it.getString("t"), it.getString("n"), it.getString("s"), it.getString("i"), it.getString("c"), it.getBoolean("o"), it.getDouble("a").toFloat(), it.getDouble("b").toFloat(), it.getDouble("v").toFloat(), it.getDouble("p").toFloat(), it.getBoolean("l"), it.optString("f", "%.0f")) } }.getOrNull() }
 }
 /** Hands controls to the system one at a time, as it asks for them. Java's own class for this only came with Android 13. */
 @androidx.annotation.RequiresApi(30)
@@ -123,7 +123,7 @@ class ControlsHost : ControlsProviderService() {
     }
     companion object {
         fun open(c: Context) = android.app.PendingIntent.getActivity(c, 0, MainActivity.link(c, "home"), android.app.PendingIntent.FLAG_IMMUTABLE)
-        fun build(c: Context, d: DeviceControls.Def): Control { val r = RangeTemplate("r", d.min, d.max.coerceAtLeast(d.min + 1), d.value.coerceIn(d.min, d.max.coerceAtLeast(d.min + 1)), d.step.coerceAtLeast(.01f), "%.0f"); val b = ControlButton(d.on, d.title); return Control.StatefulBuilder(d.id, open(c)).setTitle(d.title).setSubtitle(d.subtitle).setCustomIcon(IconArt.icon(c, d.icon)).setStatus(Control.STATUS_OK).setControlTemplate(when (d.type) { "toggle" -> ToggleTemplate("t", b); "range" -> r; "toggle_range" -> ToggleRangeTemplate("tr", b, r); else -> StatelessTemplate("s") }).apply { if (Build.VERSION.SDK_INT >= 33) setAuthRequired(!d.locked) }.build() }
+        fun build(c: Context, d: DeviceControls.Def): Control { val r = RangeTemplate("r", d.min, d.max.coerceAtLeast(d.min + 1), d.value.coerceIn(d.min, d.max.coerceAtLeast(d.min + 1)), d.step.coerceAtLeast(.01f), d.format); val b = ControlButton(d.on, d.title); return Control.StatefulBuilder(d.id, open(c)).setTitle(d.title).setSubtitle(d.subtitle).setCustomIcon(IconArt.icon(c, d.icon)).setStatus(Control.STATUS_OK).setControlTemplate(when (d.type) { "toggle" -> ToggleTemplate("t", b); "range" -> r; "toggle_range" -> ToggleRangeTemplate("tr", b, r); else -> StatelessTemplate("s") }).apply { if (Build.VERSION.SDK_INT >= 33) setAuthRequired(!d.locked) }.build() }
     }
 }
 

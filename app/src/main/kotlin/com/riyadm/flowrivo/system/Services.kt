@@ -57,7 +57,8 @@ class MonitorService : Service() {
     override fun onTaskRemoved(i: Intent?) { if (Hub.get.prefs.engineOn) start(this) }
     override fun onDestroy() { job?.cancel(); super.onDestroy() }
     companion object {
-        fun start(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.let { h -> if (h.prefs.engineOn) h.engine.start() } } }
+        /** The plain start is tried first: it's allowed while we're on screen, and unlike the other one it doesn't kill the app when a slow phone needs more than five seconds to get to it. */
+        fun start(c: Context) { val i = Intent(c, MonitorService::class.java); runCatching { try { c.startService(i) } catch (e: IllegalStateException) { ContextCompat.startForegroundService(c, i) } }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.let { h -> if (h.prefs.engineOn) h.engine.start() } } }
         fun setOn(hub: Hub, on: Boolean) { hub.prefs.engineOn = on; if (!on) hub.engine.stop(); start(hub.app) }
 
         private fun boots(hub: Hub) = hub.app.getSharedPreferences("engine", Context.MODE_PRIVATE)
