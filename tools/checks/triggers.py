@@ -169,7 +169,8 @@ C('hw.fingerprint','none',why='needs a swipe on a rear reader')
 C('sms.received','sms',lambda:con('sms send 5551234 your code is 42'),want={'sms_from':'5551234','sms_text':'your code is 42','sms_type':'sms'},from_='555*',text='*code*'); C('sms.unread','sms',None,off=lambda:read_all(),text='*code*'); C('sms.received','sms',lambda:con('sms send 5551234 again 43'),label='if',_if='%sms_text ~ *43*'); C('sms.received','sms',None,label='if not',n=0,wait=1,_if='%sms_text ~ *99*')
 C('sms.data','sms',lambda:data_sms(60000,'raw bytes'),want={'sms_data':'raw bytes','sms_from':r'\+?5555.*'},port=60000); C('sms.sent','sms',lambda:step('phone.sms',{'to':'5554','text':'x'}),want={'sms_to':'5554'},wait=15)
 # In airplane mode there's no signal at all. The emulator's own signal levels only last a few seconds.
-C('phone.signal','sms',lambda:alone(lambda:air(1),lambda:until(lambda:count('n',next(c for c in CASES if c.id=='phone.signal')),10),lambda:air(0)),off=lambda:None,wait=25,quiet=0,from_=0,to=2)
+# Android 8.1's emulator keeps its signal in airplane mode, but there a level stays as it's set.
+C('phone.signal','sms',lambda:con('gsm signal-profile 0') if sdk<28 else alone(lambda:air(1),lambda:until(lambda:count('n',next(c for c in CASES if c.id=='phone.signal')),10),lambda:air(0)),off=lambda:sdk<28 and con('gsm signal-profile 4'),wait=25,quiet=0,from_=0,to=2)
 C('sms.failed','sms',lambda:alone(lambda:air(1),lambda:time.sleep(3),lambda:step('phone.sms',{'to':'5554','text':'x'}),lambda:air(0)),want={'sms_to':'5554'},wait=20)
 C('mail.k9','sms',lambda:sh('am broadcast -a com.fsck.k9.intent.action.EMAIL_RECEIVED -d email://messages/1 --es com.fsck.k9.intent.extra.FROM ann@x.org --es com.fsck.k9.intent.extra.SUBJECT Lunch'),want={'mail_from':'ann@x.org','mail_subject':'Lunch'},subject='lunch')
 def event():

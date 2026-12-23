@@ -178,7 +178,7 @@ object Cells {
     @SuppressLint("MissingPermission")
     fun level(ctx: Context): Int? {
         if (Build.VERSION.SDK_INT >= 28) return ctx.getSystemService(TelephonyManager::class.java).signalStrength?.level
-        return Listener.level(ctx)
+        return if (android.provider.Settings.Global.getInt(ctx.contentResolver, "airplane_mode_on", 0) == 1) null else Listener.level(ctx)
     }
     /** Before Android 9 the strength can't be asked for, only listened to. The first question starts listening and waits a moment for the answer. */
     @Suppress("DEPRECATION") private object Listener {

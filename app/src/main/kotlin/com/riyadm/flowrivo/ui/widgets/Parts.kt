@@ -103,9 +103,12 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() ->
     Box(Modifier.fillMaxSize().padding(sides).consumeWindowInsets(sides).imePadding(), Alignment.TopCenter) { Box(Modifier.widthIn(max = max).fillMaxSize()) { CompositionLocalProvider(LocalBottom provides p.calculateBottomPadding(), content = content) } }
 }
 
+/** For the top of a dialog or sheet. Before Android 9 a new window gives its first text box the focus, and the keyboard covers half of it. */
+@Composable fun Calm() { if (android.os.Build.VERSION.SDK_INT < 28) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { com.riyadm.flowrivo.screens.calm(it) }; v } } }
+
 /** A full-screen form on phones, a large centred sheet where there's room to keep the page behind in view. */
 @Composable fun FullDialog(close: () -> Unit, body: @Composable () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    val w = LocalWindowInfo.current.containerDpSize; val roomy = w.width >= 600.dp && w.height >= 600.dp
+    Calm(); val w = LocalWindowInfo.current.containerDpSize; val roomy = w.width >= 600.dp && w.height >= 600.dp
     val v = androidx.compose.ui.platform.LocalView.current; val light = MaterialTheme.colorScheme.background.luminance() > .5f && !roomy; SideEffect { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { com.riyadm.flowrivo.ui.lightBars(it, v, light) } }
     CompositionLocalProvider(LocalPane provides false, LocalBottom provides 0.dp) {
         if (roomy) Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.Center) { Surface(Modifier.widthIn(max = 640.dp).heightIn(max = 880.dp).fillMaxSize(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.background, content = body) }

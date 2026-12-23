@@ -41,6 +41,8 @@ class MainActivity : FragmentActivity() {
     private val unlocked = MutableStateFlow(false)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge(); val hub = Hub.get; chooseNight(this, hub.prefs.theme); if (b == null) read(intent); unlocked.value = !hub.prefs.lockApp || b?.getBoolean("open") == true
+        // Before Android 9 every new page would hand its first text box the focus, and the keyboard with it.
+        com.riyadm.flowrivo.screens.calm(window)
         setContent { FlowrivoTheme(hub.prefs) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { val ok by unlocked.collectAsState(); if (!ok) Locked { ask() } else if (com.riyadm.flowrivo.export.Exported.on) com.riyadm.flowrivo.export.ExportedApp(hub, link) else App(hub, link) } } }
         if (!unlocked.value) ask()
     }
