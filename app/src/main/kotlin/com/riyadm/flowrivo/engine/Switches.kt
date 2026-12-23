@@ -44,8 +44,8 @@ object Switches {
     /** Following a schedule comes in two kinds since Android 13. Without knowing which, it's left alone. */
     private val DARK = Switch("dark", "the dark theme", { when (val m = night().nightMode) { 0, 1, 2 -> m; 3 -> if (Build.VERSION.SDK_INT < 33) 3 else 3 + Settings.Secure.getInt(contentResolver, "ui_night_mode_custom_type"); else -> null } }, { v ->
         "cmd uimode night " + when (v) { 0 -> "auto"; 1 -> "no"; 2 -> "yes"; 4 -> "custom_bedtime"; else -> if (Build.VERSION.SDK_INT < 33) "custom" else "custom_schedule" }
-        // Older versions only look at the setting itself again when car mode changes.
-    }) { v -> Build.VERSION.SDK_INT < 29 && v < 3 && secret() && Settings.Secure.putInt(contentResolver, "ui_night_mode", v) && night().run { enableCarMode(0); disableCarMode(0); true } }
+        // Android 9 looks at the setting itself again when car mode changes. 8.1 doesn't, and is left to the shell.
+    }) { v -> Build.VERSION.SDK_INT < 29 && v < 3 && secret() && Settings.Secure.putInt(contentResolver, "ui_night_mode", v) && night().run { enableCarMode(0); disableCarMode(0); nightMode == v } }
     private val SWITCHES = listOf(
         AIRPLANE, WIFI, BLUETOOTH,
         Switch("data", "mobile data", { @Suppress("MissingPermission") getSystemService(TelephonyManager::class.java).let { if (it.simState == TelephonyManager.SIM_STATE_READY) (if (it.isDataEnabled) 1 else 0) else null } }, { "svc data ${word(it)}" }),

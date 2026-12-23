@@ -48,14 +48,17 @@ import kotlinx.coroutines.launch
                 }
                 DraftCard(hub, talk.last().draft, talk.size > 1)
                 Button({ add(talk.last().draft) }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text("Add it, switched off") }
-                if (busy) Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Working on it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Problem(err)
             }
-            // The next wish stays within reach, however long the draft is.
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) { Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 8.dp, 8.dp + LocalBottom.current), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
+            // The next wish stays within reach, however long the draft is, and what became of it is said right there.
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) { Column {
+                if (busy || err.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 0.dp)) {
+                    if (busy) Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Working on it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Problem(err)
+                }
+                Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 8.dp, 8.dp + LocalBottom.current), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
                 OutlinedTextField(q, { q = it }, Modifier.weight(1f), label = { Text("What should change?") }, placeholder = { Text("Only on weekdays", maxLines = 1) }, maxLines = 4)
                 IconButton({ ask() }, Modifier.padding(bottom = 4.dp).size(48.dp), enabled = q.trim().length > 1 && !busy && key) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
-            } }
+            } } }
         }
     } }
 }
