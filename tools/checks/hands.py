@@ -15,6 +15,7 @@ def field(kind,icon,go,ok,want=lambda x,f: True):
     i,f=first(kind,want)
     if not i: print('FAIL no action has a',kind); return
     step('hp',i); tap(title(i),1.2); tap(icon if icon else f['label'],2); shot('hd-'+kind.lower()); go(); expect(f'{kind.lower()} picker, in {title(i)}',lambda: ok(args('hp').get(f['key'],'')),6); print('     got',repr(args('hp').get(f['key'],''))[:120]); [sh('input keyevent 4') or time.sleep(.6) for _ in range(2)]
+HI=int(re.findall(r'x(\d+)',sh('wm size'))[-1]); LOW=HI-150 # What ends below this may hide under the navigation bar.
 def texts(): return [n.get('text') or n.get('content-desc') for n in tree().iter('node') if n.get('text') or n.get('content-desc')]
 if on('pick'):
     sh('echo hello > /sdcard/Download/aa-note.txt; mkdir -p /sdcard/Download/aa-folder'); sh('content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:'); r=re.findall(r'_id=(\d+)',sh('content query --uri content://com.android.contacts/raw_contacts --projection _id'))
@@ -55,7 +56,8 @@ if on('import'):
             sh('input swipe 500 1900 500 500 200'); time.sleep(.6)
         l=sorted((box(x) for x in tree().iter('node') if x.get('text')=='Import'),key=lambda b:b[1]); l and sh('input tap %d %d'%((l[-1][0]+l[-1][2])//2,(l[-1][1]+l[-1][3])//2)); expect(f'{f} is imported',lambda: len(W()['tasks'])>n,10); time.sleep(1); shot('hd-imported-'+f[:4])
 if on('share'):
-    page('flow/fnight',2); tap('More'); tap('Share',3); shot('hd-share'); expect('the share sheet opens',lambda: 'chooser' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower() or 'intentresolver' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower(),5); sh('input keyevent 4'); time.sleep(1)
+    # The Android 8.1 emulator has nobody else to share with, so the file comes straight back to us.
+    page('flow/fnight',2); tap('More'); tap('Share',3); shot('hd-share'); expect('the share sheet opens',lambda: 'chooser' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower() or 'intentresolver' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower() or sdk<28 and 'ShareActivity' in sh('logcat -d -b events | grep am_create_activity | tail -4'),5); sh('input keyevent 4'); time.sleep(1)
 if on('search'):
     page('search',1.5); tap('Names, steps, notes, values'); typ('porch'); time.sleep(.8); shot('hd-search'); expect('search finds a value inside a step',lambda: says('Wind down'),4); tap('Wind down',1.5); expect('and opens it',lambda: says('For each'),4); page('search',1.2); tap('Names, steps, notes, values'); typ('zzzz'); expect('and says when nothing matches',lambda: says('Nothing matches'),4)
 if on('health'):
@@ -66,8 +68,8 @@ if on('recipes'):
         page('recipe/'+i,1.5); [ (tap(l,.8), sh('input keyevent KEYCODE_MOVE_END'), typ(v), sh('input keyevent 111'), time.sleep(.4)) for l,v in fill ]; n=len(W()['flows'])
         for _ in range(5):
             b=find('Add and turn on')
-            if b and b[3]<2300: break
-            sh('input swipe 500 1800 500 700 250'); time.sleep(.7)
+            if b and b[3]<LOW: break
+            sh(f'input swipe 500 {HI*3//4} 500 {HI*3//10} 250'); time.sleep(.7)
         shot('hd-r-'+i); tap('Add and turn on',2); expect(f'recipe {i} makes a flow that is on',lambda: len(W()['flows'])==n+1 and [f for f in W()['flows'] if f.get('order')==max(x.get('order',0) for x in W()['flows'])][-1].get('enabled',True),5)
     add('shake'); add('charged'); add('morning'); add('webhook'); add('forward',[('To address','https://example.com/t')]); add('car',[("Car's Bluetooth",'MyCar')]); add('cleanup'); add('work',[('Work','23.8,90.4')])
 if on('one'):
@@ -84,12 +86,12 @@ if on('settings') or on('quick'):
         if 'mInputShown=true' in sh('dumpsys input_method'): sh('input keyevent 4'); time.sleep(.8) # A swipe that starts on the keyboard moves nothing.
         for _ in range(14):
             b=find(k)
-            if b and b[3]<2250: return True
-            sh('input swipe 500 1700 500 900 200'); time.sleep(.6)
+            if b and b[3]<LOW: return True
+            sh(f'input swipe 500 {HI*7//10} 500 {HI*3//8} 200'); time.sleep(.6)
     if on('settings'): page('settings',1.5); expect('Settings has a Bluetooth scan time',lambda: to('Scan for Bluetooth every'),40); shot('hd-set1'); expect('and Google Drive',lambda: to('Client secret'),40); tap('Client id'); typ('test-client'); shot('hd-drive'); tap('Save',1.2); expect('a client id is kept',lambda: find('Forget Client id') is not None,4); tap('Forget Client id',1); expect('and can be forgotten',lambda: find('Forget Client id') is None,4)
     if on('settings'):
         pref=lambda k: next((a or b for a,b in re.findall(rf'name="{k}"(?: value="([^"]*)"|>([^<]*)<)',sh(f'run-as {P} cat shared_prefs/settings.xml'))),None)
-        page('home',1); page('settings',1.5); expect('there is a limit on kept runs',lambda: to('Runs to keep'),40); tap('Runs to keep',.8); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67 67 67'); time.sleep(1); shot('hd-number'); expect('a number can be cleared, and it says what fits',lambda: find('Use 10 or more') is not None,4); typ('60'); expect('and written again',lambda: pref('keepRuns')=='60' and find('Use 10 or more') is None,5); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67'); typ('200'); sh('input keyevent 111')
-        expect('there is a broker',lambda: to('Server'),40); tap('Server',.8); typ('broker.example'); expect('a name can be typed in one go',lambda: pref('mqttHost')=='broker.example',5); shot('hd-broker'); sh('input keyevent KEYCODE_MOVE_END; '+'input keyevent 67; '*14); sh('input keyevent 111')
-        page('home',1); page('settings',1.5); to('Allow other apps'); a=find('Allow other apps'); tap('Allow other apps',1.5); b=find('Allow other apps'); expect('a switch far down leaves you where you are',lambda: a and a==b and pref('allowExternal')=='true',4); tap('Allow other apps',1)
-    page('quick',1.5); tap('First button',1.2); tap('Wind down',1.5); shot('hd-quick'); expect('a button chosen in Quick access is on the notification',lambda: '"Wind down"' in sh(f"dumpsys notification --noredact | grep -A60 'pkg={P} '"),8)
+        page('home',1); page('settings',1.5); expect('there is a limit on kept runs',lambda: to('Runs to keep'),40); tap('Runs to keep',.8); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67 67 67'); time.sleep(1); shot('hd-number'); find('Use 10 or more') or sh('input swipe 500 900 500 600 300'); expect('a number can be cleared, and it says what fits',lambda: find('Use 10 or more') is not None,4); typ('60'); expect('and written again',lambda: pref('keepRuns')=='60' and find('Use 10 or more') is None,5); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67'); typ('200'); sh('input keyevent 111')
+        expect('there is a broker',lambda: to('Server'),40); tap('Server',.8); sh('input keyevent KEYCODE_MOVE_END; input keyevent '+'67 '*24); typ('broker.example'); expect('a name can be typed in one go',lambda: pref('mqttHost')=='broker.example',5); shot('hd-broker'); sh('input keyevent KEYCODE_MOVE_END; '+'input keyevent 67; '*14); sh('input keyevent 111')
+        run('ext',[['fl.setting',{'name':'allowExternal','value':'false'}]]); page('home',1); page('settings',1.5); to('Allow other apps'); a=find('Allow other apps'); tap('Allow other apps',1.5); b=find('Allow other apps'); expect('a switch far down leaves you where you are',lambda: a and a==b and pref('allowExternal')=='true',4); tap('Allow other apps',1)
+    page('quick',1.5); tap('First button',1.2); [find('Wind down') or sh(f'input swipe 500 {HI*7//10} 500 {HI*45//100} 150') or time.sleep(.5) for _ in range(30)]; tap('Wind down',1.5); shot('hd-quick'); expect('a button chosen in Quick access is on the notification',lambda: '"Wind down"' in sh(f"dumpsys notification --noredact | grep -A60 'pkg={P} '"),8)

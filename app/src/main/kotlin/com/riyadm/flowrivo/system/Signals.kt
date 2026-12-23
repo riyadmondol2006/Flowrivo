@@ -90,8 +90,13 @@ fun Context.signalLevel(): Flow<Int> = callbackFlow {
         val l = object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener { override fun onSignalStrengthsChanged(s: SignalStrength) { trySend(s.level) } }
         tm.registerTelephonyCallback(mainExecutor, l); awaitClose { tm.unregisterTelephonyCallback(l) }
     } else @Suppress("DEPRECATION") {
-        val l = object : PhoneStateListener() { @Deprecated("") override fun onSignalStrengthsChanged(s: SignalStrength?) { trySend(s?.level ?: 0) } }
-        tm.listen(l, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS); awaitClose { tm.listen(l, PhoneStateListener.LISTEN_NONE) }
+        // Older versions keep quiet about the signal once the radio is off, and only say that it is.
+        var level = 0; var off = false
+        val l = object : PhoneStateListener() {
+            @Deprecated("") override fun onSignalStrengthsChanged(s: SignalStrength?) { level = s?.level ?: 0; trySend(if (off) 0 else level) }
+            @Deprecated("") override fun onServiceStateChanged(s: android.telephony.ServiceState?) { off = s?.state == android.telephony.ServiceState.STATE_POWER_OFF; trySend(if (off) 0 else level) }
+        }
+        tm.listen(l, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS or PhoneStateListener.LISTEN_SERVICE_STATE); awaitClose { tm.listen(l, PhoneStateListener.LISTEN_NONE) }
     }
 }.flowOn(Dispatchers.Main).distinctUntilChanged().debounce(1500)
 
