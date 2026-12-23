@@ -38,11 +38,14 @@ class TaskerImport(
             runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             isExpandEntityReferences = false
         }
-        val root = f.newDocumentBuilder().parse(input).documentElement
+        val root = try { f.newDocumentBuilder().parse(input).documentElement } catch (e: org.xml.sax.SAXException) { throw StepFailure("This file is damaged or isn't a Tasker export") }
         if (root.tagName != "TaskerData") throw StepFailure("This isn't a Tasker export")
         survey(root)
         class Home(val project: Project, val flows: List<String>, val tasks: List<String>, val screens: List<String>)
-        val homes = root.kids("Project").mapIndexed { i, p -> Home(Project(name = p.text("name") ?: "Imported", icon = p.kids("Img").firstOrNull()?.let(::icon)?.takeIf { it in ICONS.values } ?: "folder", order = i + 1), p.ids("pids"), p.ids("tids"), p.ids("scenes")) }
+        val homes = root.kids("Project").mapIndexed { i, p -> Home(Project(name = p.text("name") ?: "Imported", icon = p.kids("Img").firstOrNull()?.let(::icon)?.takeIf { it in ICONS.values } ?: "folder", order = i + 1, note = p.text("pc").orEmpty().trim()), p.ids("pids"), p.ids("tids"), p.ids("scenes")) }
+        val resting = root.kids("Project").filter { it.text("enbl") == "false" }.flatMap { it.ids("pids") }.toSet()
+        // Variables a project shares with everything in it. Here each task gets them as inputs of its own.
+        val shared = root.kids("Project").flatMap { p -> val v = p.kids("ProfileVariable").mapNotNull(::param); if (v.isEmpty()) emptyList() else p.ids("tids").map { it to v } }.toMap()
         val taskIds = root.kids("Task").associate { (it.text("id") ?: "") to newId() }
         val names = root.kids("Task").associate { it.text("id").orEmpty() to it.text("nme").orEmpty() }
         val fallback = Project(name = "Imported", order = 99); var needFallback = false
@@ -59,10 +62,16 @@ class TaskerImport(
             if (moment && enterId != null && exitId != null) {
                 val both = TaskDef(name = "$name, both tasks", projectId = home, note = "Runs the first task, then the one that ran when the profile ended.", steps = listOf(enterId, exitId).map { Step(type = "flow.run_task", args = mapOf("task" to it, "pass" to "true")) }); extraTasks += both; enterId = both.id; exitId = null
             } else if (moment && enterId == null) { enterId = exitId; exitId = null }
-            val offBefore = listOf("enable", "enabled", "on").any { p.text(it) == "false" }
+            val offBefore = listOf("enable", "enabled", "on").any { p.text(it) == "false" } || id in resting
+            // Bits: 4 delete when used up, 8 leave settings as they are, 16 don't wait for each other, 32 run the exit task at the start.
+            val bits = p.text("flags")?.toIntOrNull() ?: 0; val lasts = !moment && enter != null
+            val limit = if (p.text("limit") == "true") p.text("repeats")?.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 0; if (limit > 0 && bits and 4 != 0) notes += "$name was deleted once it had run $limit times. Here it's switched off instead"
+            val does = if (lasts && bits and 8 == 0) root.kids("Task").firstOrNull { it.text("id") == enter }?.kids("Action").orEmpty().mapNotNull { it.text("code")?.toIntOrNull() } else emptyList()
+            val back = does.any { it in TaskerCodes.putBack }; val lost = does.mapNotNull { TaskerCodes.notPutBack[it] }.distinct(); if (lost.isNotEmpty()) notes += "$name put ${lost.joinToString(" and ")} back when it ended. Add that to the task that runs after it"
+            val remarks = listOfNotNull(if (offBefore) "This was switched off in Tasker." else null, p.text("pc")?.trim()?.ifEmpty { null })
             FlowDef(
                 name = name, projectId = home, enabled = false, needsReview = true, trigger = TriggerNode.Group(children = leaves), enterTaskId = enterId, exitTaskId = exitId,
-                cooldownSec = p.text("cldm")?.toIntOrNull() ?: 0, priority = p.text("pri")?.toIntOrNull()?.coerceIn(0, 50) ?: 5, order = i, tags = if (offBefore) listOf("was off") else emptyList(), note = if (offBefore) "This was switched off in Tasker." else "",
+                cooldownSec = p.text("cldm")?.toIntOrNull() ?: p.text("cld")?.toIntOrNull()?.times(60) ?: 0, maxRuns = limit, restoreOnExit = back, inOrder = bits and 16 == 0, exitOnStart = lasts && exitId != null && bits and 32 != 0, priority = p.text("pri")?.toIntOrNull()?.coerceIn(0, 50) ?: 5, order = i, tags = if (offBefore) listOf("was off") else emptyList(), note = remarks.joinToString("\n"),
             )
         }
         val sceneTasks = root.kids("Scene").flatMap { s -> s.all().filter { it.tagName.endsWith("Task") }.map { it.textContent.trim() } }.toSet()
@@ -73,17 +82,28 @@ class TaskerImport(
             val steps = steps(t, name); val mine = notes.toList(); notes.clear(); notes += before; notes += mine
             TaskDef(
                 id = own ?: newId(), name = name, projectId = owner(id) { it.tasks }, order = i, steps = steps, icon = t.kids("Img").firstOrNull()?.let(::icon)?.takeIf { it in ICONS.values } ?: "bolt",
-                params = (t.kids("ProfileVariable").mapNotNull(::param) + params[id].orEmpty()).distinctBy { it.name }, note = mine.joinToString("\n") { it.removePrefix("$name, ").replaceFirstChar { c -> c.titlecase() } },
+                params = (t.kids("ProfileVariable").mapNotNull(::param) + params[id].orEmpty() + shared[id].orEmpty()).distinctBy { it.name }, note = (listOfNotNull(t.text("pc")?.trim()?.ifEmpty { null }) + mine.map { it.removePrefix("$name, ").replaceFirstChar { c -> c.titlecase() } }).joinToString("\n"),
                 collision = when (t.text("rty")) { "1" -> Collision.STOP_OLD; "2" -> Collision.PARALLEL; else -> Collision.SKIP_NEW },
                 priority = (t.text("pri")?.toIntOrNull() ?: 5).coerceIn(0, 50), keepAwake = t.text("stayawake") == "true",
             )
         }
         here = emptyMap()
-        val screens = root.kids("Scene").mapIndexed { i, s -> scene(s, i, owner(s.text("nme").orEmpty()) { it.screens }, taskIds) }
+        val scenes = TaskerScenes(::tr, ::icon, ICONS.values) { notes += it }
+        val screens = root.kids("Scene").mapIndexed { i, s -> scenes.read(s, i, owner(s.text("nme").orEmpty()) { it.screens }, taskIds) }
+        extras(root)
         val vars = root.kids("Variable").mapNotNull { v -> val n = v.text("n") ?: return@mapNotNull null; cleanName(n) to (v.text("v") ?: "") }.toMap()
         val checked = tasks.map { unset(it, tasks, flows) }
         lacking.forEach { n -> notes += "%$n isn't available. ${TaskerCodes.lacking[n]}" }
         return Result(homes.map { it.project } + if (needFallback || homes.isEmpty()) listOf(fallback) else emptyList(), flows, checked + extraTasks, screens, vars, missing.toMap(), notes.toList())
+    }
+
+    /** What else a file or a full backup can hold. */
+    private fun extras(root: Element) {
+        if (root.kids("Setting").isNotEmpty()) notes += "Tasker's own preferences are in this backup. They don't apply here, so set Flowrivo up in Settings"
+        if (root.all().any { it.tagName == "Kid" }) notes += "Settings for exporting it as an app aren't carried over. Choose them again in Export as app"
+        root.kids("Project").flatMap { it.kids("Share") }.forEach { s -> s.text("d")?.trim()?.ifEmpty { null }?.let { notes += "Its author wrote: ${it.take(600)}" } }
+        root.all().filter { it.tagName == "ProfileVariable" && it.text("immutable") == "true" }.mapNotNull { it.text("pvn") }.distinct().ifEmpty { null }?.let { notes += "${it.joinToString()} couldn't be changed by tasks. Here they can" }
+        root.kids().map { it.tagName }.filter { it !in KNOWN && it.first().isUpperCase() }.distinct().forEach { notes += "The file also has $it entries, which can't be read" }
     }
 
     /** Looks over the whole file first: which names clash decides how they are translated. */
@@ -182,8 +202,8 @@ class TaskerImport(
             val (kind, x) = when (types[k.tagName]) {
                 "java.lang.Integer" -> "i" to JsonPrimitive(v.trim().toIntOrNull() ?: 0); "java.lang.Long" -> "l" to JsonPrimitive(v.trim().toLongOrNull() ?: 0L); "java.lang.Boolean" -> "b" to JsonPrimitive(v.trim().toBoolean())
                 "java.lang.Double" -> "d" to JsonPrimitive(v.trim().toDoubleOrNull() ?: 0.0); "java.lang.Float" -> "f" to JsonPrimitive(v.trim().toDoubleOrNull() ?: 0.0)
-                "[Ljava.lang.String;" -> "a" to JsonArray(strings(v).map { JsonPrimitive(tr(it)) }); "java.lang.String", null -> "s" to JsonPrimitive(tr(v))
-                else -> { notes += "The ${pkg.substringAfterLast('.')} plugin has a setting that can't be read (${k.tagName}). Open the plugin and save it again"; return@forEach }
+                "[Ljava.lang.String;" -> "a" to JsonArray(strings(v).map { JsonPrimitive(tr(it)) }); "java.util.ArrayList" -> "L" to JsonArray(strings(v).map { JsonPrimitive(tr(it)) }); "java.lang.String", null -> "s" to JsonPrimitive(tr(v))
+                else -> { notes += "The ${pkg.substringAfterLast('.')} plugin has a setting that Tasker never wrote out in full (${k.tagName}). Open the plugin and save it again"; return@forEach }
             }
             o[k.tagName] = x; t[k.tagName] = JsonPrimitive(kind)
         }
@@ -194,7 +214,7 @@ class TaskerImport(
 
     private fun param(e: Element): ParamDef? {
         val n = cleanName(e.text("pvn") ?: return null); val kind = when (e.text("pvt")) { "n" -> "number"; "b", "onoff", "yn" -> "switch"; "f", "fs", "fss" -> "file"; "d", "ds" -> "folder"; "i", "is" -> "image"; "cl" -> "color"; "ti" -> "time"; "da" -> "date"; "a", "as", "la" -> "app"; "ta" -> "task"; "scn" -> "screen"; "c", "cn", "cg" -> "contact"; "ws" -> "wifi"; "bn" -> "bluetooth"; "can" -> "calendar"; else -> "text" }
-        return if (VAR_NAME.matches(n)) ParamDef(n, e.text("pvdn")?.ifBlank { null } ?: n, kind, tr(e.text("pvv") ?: e.text("exportval") ?: "")) else null
+        return if (VAR_NAME.matches(n)) ParamDef(n, e.text("pvdn")?.ifBlank { null } ?: e.text("pvd")?.ifBlank { null }?.takeIf { it.length <= 40 } ?: n, kind, tr(e.text("pvv") ?: e.text("exportval") ?: "")) else null
     }
 
     // Conditions
@@ -248,7 +268,7 @@ class TaskerImport(
                 val args = LinkedHashMap(when { "plugin" in spec.fields.map { it.key } -> plugin(e, raw)?.let { mapOf("plugin" to it) }.orEmpty(); rule != null -> filled(item, spec.fields); else -> spec.fields.filter { it.legacy >= 0 }.mapNotNull { f -> convert(f, raw[f.legacy])?.let { f.key to it } }.toMap() })
                 e.kids("ConditionList").firstOrNull()?.let(::condition)?.let { args["_if"] = CondText.write(it) }; here = emptyMap()
                 if (eventNumbers && kind == TriggerKind.EVENT) args["_prm"] = (TaskerCodes.eventParams[code] ?: spec.outputs.map { it.name }).joinToString(",")
-                item.notes.forEach { notes += "${spec.title}: $it" }; if (raw.values.any { Regex("\\bCG?:").containsMatchIn(it) }) notes += "${spec.title}: contact groups and \"any contact\" aren't matched. Type names or numbers"
+                item.notes.forEach { notes += "${spec.title}: $it" }
                 TriggerNode.Leaf(type = spec.id, args = args, invert = invert && kind == TriggerKind.STATE).also { given[it.id] = spec.outputs; if (kind == TriggerKind.EVENT) moments += it.id }
             }
             else -> null
@@ -261,42 +281,12 @@ class TaskerImport(
         return if (hh < 0 || mm < 0) null else "%02d:%02d".format(hh, mm)
     }
 
-    // Screens
-
-    private val elements = mapOf("ButtonElement" to "button", "TextElement" to "text", "EditTextElement" to "input", "ImageElement" to "image", "CheckBoxElement" to "checkbox", "SwitchElement" to "switch", "SliderElement" to "slider",
-        "ToggleElement" to "switch", "WebElement" to "web", "RectElement" to "box", "OvalElement" to "box", "ListElement" to "list", "SpinnerElement" to "dropdown", "NumberPickerElement" to "stepper", "PickerElement" to "stepper", "MapElement" to "map", "DoodleElement" to "draw", "VideoElement" to "video")
-    private val linked = mapOf("clickTask" to "tap", "longclickTask" to "long", "itemclickTask" to "item", "itemlongclickTask" to "item_long", "valueselectedTask" to "change", "checkchangeTask" to "change", "itemselectedTask" to "change", "pageloadedTask" to "loaded", "mapclickTask" to "tap", "videoTask" to "ended", "textchangedTask" to "change")
-    private val COLOR = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
-
-    private fun scene(s: Element, i: Int, project: String, tasks: Map<String, String>): ScreenDef {
-        val name = s.text("nme") ?: "Imported screen ${i + 1}"
-        fun links(e: Element, kind: String) = e.kids().filter { it.tagName.endsWith("Task") }.mapNotNull { t -> val ev = linked[t.tagName]?.let { if (kind == "list" && it == "tap") "item" else it }; val id = tasks[t.textContent.trim()]; if (id == null) null else if (ev == null) { notes += "$name: ${e.kids("Str").firstOrNull()?.textContent.orEmpty()} ran a task on ${t.tagName.removeSuffix("Task")}, which screens here don't report"; null } else ev to UiEvent(taskId = id) }.toMap()
-        val kids = s.kids().filter { it.tagName in elements }.map { e ->
-            val kind = elements.getValue(e.tagName); val strs = e.kids("Str").associate { it.getAttribute("sr") to tr(it.textContent) }; val ints = e.kids("Int").sortedBy { it.getAttribute("sr").drop(3).toIntOrNull() ?: 0 }.map { tr(value(it)) }; val geom = e.text("geom")?.split(',').orEmpty()
-            val back = e.kids("RectElement").firstOrNull() ?: e.takeIf { kind == "box" }; val fill = back?.kids("Str")?.map { it.textContent }?.filter { COLOR.matches(it) }.orEmpty().distinct()
-            UiNode(type = kind, name = strs["arg0"].orEmpty(), events = links(e, kind), props = buildMap {
-                val words = strs["arg1"].orEmpty()
-                if (words.isNotEmpty()) when (kind) { "web", "video" -> put(if (words.trimStart().startsWith("<")) "html" else "url", words); "map" -> put("value", words); "image", "box", "draw" -> Unit; "slider", "stepper" -> put("value", words); else -> put("text", words) }
-                e.kids("Img").firstOrNull()?.let(::icon)?.takeIf { it.isNotEmpty() && (kind != "button" || it in ICONS.values || it.any { c -> c in "/:%" }) }?.let { put(if (kind == "button") "icon" else "image", it) }
-                if (kind in setOf("button", "text", "input")) { ints.firstOrNull()?.toIntOrNull()?.takeIf { it in 6..160 }?.let { put("size", "$it") }; strs.values.drop(1).firstOrNull { COLOR.matches(it) }?.let { put("color", it) } }
-                if (kind == "slider" || kind == "stepper") { val n = ints.mapNotNull { it.toIntOrNull() }; if (n.size >= 2 && n[1] > n[0]) { put("min", "${n[0]}"); put("max", "${n[1]}") } }
-                if (kind == "list" || kind == "dropdown") rows(e).map { it.first }.ifEmpty { null }?.let { put("items", it.joinToString("\n")) }
-                if (e.tagName == "OvalElement") put("corner", "1000"); if (fill.isNotEmpty()) put("background", fill.take(2).joinToString(","))
-                if (geom.size >= 4) { put("x", geom[0]); put("y", geom[1]); put("w", geom[2]); put("h", geom[3]) }
-                put("units", "px"); if (e.text("visible") == "false") put("visible", "false")
-            })
-        }
-        val props = s.kids("PropertiesElement").firstOrNull(); val fill = props?.kids("Str")?.map { it.textContent }?.firstOrNull { COLOR.matches(it) }
-        val root = UiNode(type = "canvas", children = kids, events = props?.let { links(it, "canvas") }.orEmpty(), props = buildMap { fill?.let { put("background", it) }; s.text("widthPort")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("w", "$it") }; s.text("heightPort")?.toIntOrNull()?.takeIf { it > 0 }?.let { put("h", "$it"); put("x", "0"); put("y", "0"); put("units", "px") } })
-        return ScreenDef(name = name, projectId = project, root = root, note = "Imported from Tasker. Check the layout.", order = i)
-    }
-
     // A last look
 
     /** Names a task reads that nothing sets, which usually means a result is called something else here. */
     private fun unset(t: TaskDef, all: List<TaskDef>, flows: List<FlowDef>): TaskDef {
         if (all.any { x -> x.steps.any { it.args["pass"] == "true" } } || t.steps.any { it.type in setOf("code.js", "code.js_file", "code.java", "fl.plugin", "import.unknown", "flow.anchor") }) return t
-        val set = hashSetOf("par1", "par2", "evtprm", "value", "element", "screen", "timer", "err", "errmsg", "flowname", "item"); set += t.params.map { it.name }
+        val set = hashSetOf("par1", "par2", "evtprm", "value", "element", "screen", "timer", "err", "errmsg", "flowname", "item", "caller", "priority", "qtime", "tasker_current_action_number"); set += t.params.map { it.name }
         fun add(fields: List<Field>, outs: List<Output>, args: Map<String, String>) { set += outs.map { it.name }; fields.filter { it.type == FieldType.VARIABLE }.forEach { f -> set += cleanName(args[f.key] ?: f.default).substringBefore('(') } }
         t.steps.forEach { s -> actions.find(s.type)?.spec?.let { add(it.fields, it.outputs, s.args) }; if (s.type == "var.set_many") Regex("[A-Za-z][A-Za-z0-9_]*").findAll(s.args["names"].orEmpty()).forEach { set += it.value }; if (s.type == "var.match") Regex("(?:[$#]|\\?<)([A-Za-z]+)").findAll(s.args.values.joinToString(" ")).forEach { set += it.groupValues[1] } }
         flows.filter { it.enterTaskId == t.id || it.exitTaskId == t.id }.forEach { f -> f.trigger.leaves().forEach { l -> given[l.id].orEmpty().forEach { set += it.name }; if (l.type in setOf("net.http", "sys.intent", "fl.command", "plugin.state", "plugin.event", "import.unknown")) return t } }
@@ -305,16 +295,10 @@ class TaskerImport(
         val n = "Nothing here sets ${lost.take(6).joinToString { "%$it" }}. Results may have other names in Flowrivo"; notes += "${t.name}: $n"; return t.copy(note = (t.note + "\n" + n).trim())
     }
 
-    private fun Element.kids(tag: String? = null): List<Element> {
-        val out = ArrayList<Element>(); var n: Node? = firstChild
-        while (n != null) { if (n is Element && (tag == null || n.tagName == tag)) out += n; n = n.nextSibling }
-        return out
-    }
-    private fun Element.all(): List<Element> = kids().flatMap { listOf(it) + it.all() }
-    private fun Element.text(tag: String): String? = kids(tag).firstOrNull()?.textContent
     private fun Element.ids(tag: String) = text(tag)?.split(',')?.map { it.trim() }.orEmpty()
 
     companion object {
+        private val KNOWN = setOf("Project", "Profile", "Task", "Scene", "Variable", "Setting")
         private val REF = Regex("(\\\\?)%([A-Za-z][A-Za-z0-9_]*)")
         /** A word in an old icon's file name, and our icon for it. */
         val ICONS = linkedMapOf("home" to "home", "work" to "work", "school" to "school", "car" to "car", "directions" to "car", "bike" to "bike", "walk" to "walk", "run" to "run", "train" to "train", "airplane" to "flight", "flight" to "flight", "bed" to "bed", "hotel" to "bed", "cafe" to "coffee", "restaurant" to "food", "cart" to "shop", "alarm" to "alarm", "timer" to "timer", "clock" to "clock", "schedule" to "clock", "event" to "calendar", "calendar" to "calendar", "map" to "map", "place" to "place", "location" to "place", "gps" to "place", "wifi" to "wifi", "bluetooth" to "bluetooth", "nfc" to "nfc", "vpn" to "vpn", "battery" to "battery", "power" to "power", "notifications" to "bell", "notification" to "bell", "bell" to "bell", "volume" to "volume", "vibration" to "vibrate", "mic" to "mic", "music" to "music", "play" to "play", "pause" to "pause", "stop" to "stop", "headset" to "headphones", "headphones" to "headphones", "speaker" to "speaker", "radio" to "radio", "movie" to "movie", "camera" to "camera", "photo" to "image", "image" to "image", "video" to "video", "flash" to "torch", "flashlight" to "torch", "game" to "game", "games" to "game", "phone" to "phone", "call" to "phone", "sms" to "sms", "message" to "sms", "email" to "mail", "mail" to "mail", "chat" to "chat", "send" to "send", "person" to "person", "people" to "group", "group" to "group", "contacts" to "contact", "brightness" to "brightness", "rotation" to "rotate", "lock" to "lock", "fingerprint" to "fingerprint", "key" to "key", "security" to "shield", "keyboard" to "keyboard", "wallpaper" to "wallpaper", "palette" to "palette", "apps" to "apps", "android" to "app", "folder" to "folder", "file" to "file", "save" to "save", "delete" to "delete", "copy" to "copy", "share" to "share", "print" to "print", "storage" to "storage", "code" to "code", "list" to "list", "star" to "star", "favorite" to "heart", "check" to "check", "close" to "close", "cancel" to "close", "add" to "add", "edit" to "edit", "search" to "search", "settings" to "settings", "info" to "info", "warning" to "warning", "help" to "help", "bug" to "bug", "lightbulb" to "light", "light" to "light", "tv" to "tv", "computer" to "computer", "laptop" to "computer", "watch" to "watch", "translate" to "translate", "cast" to "cast", "usb" to "usb", "memory" to "memory", "speed" to "speed", "history" to "history", "refresh" to "repeat", "sync" to "repeat", "cloud" to "cloud", "sunny" to "sun", "sun" to "sun", "night" to "moon", "moon" to "moon", "language" to "language", "web" to "language", "link" to "link", "download" to "download", "upload" to "upload", "screen" to "screen", "smartphone" to "screen", "visibility" to "visibility", "flag" to "flag", "extension" to "extension")
@@ -335,3 +319,11 @@ internal object Joins {
     }
     private fun one(l: List<Cond>, m: GroupMode) = l.singleOrNull() ?: Cond.Group(m, l.toList())
 }
+
+internal fun Element.kids(tag: String? = null): List<Element> {
+    val out = ArrayList<Element>(); var n: Node? = firstChild
+    while (n != null) { if (n is Element && (tag == null || n.tagName == tag)) out += n; n = n.nextSibling }
+    return out
+}
+internal fun Element.all(): List<Element> = kids().flatMap { listOf(it) + it.all() }
+internal fun Element.text(tag: String): String? = kids(tag).firstOrNull()?.textContent
