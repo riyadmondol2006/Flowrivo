@@ -13,8 +13,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /** A shareable bundle: plain JSON that reads well in a diff. */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
-data class Pack(val app: String = "Flowrivo", val format: Int = 1, val made: String = "", val title: String = "", val note: String = "", val projects: List<Project> = emptyList(), val flows: List<FlowDef> = emptyList(), val tasks: List<TaskDef> = emptyList(), val screens: List<ScreenDef> = emptyList(), val tiles: List<TileDef> = emptyList(), val variables: Map<String, String> = emptyMap())
+data class Pack(val app: String = "Flowrivo", @kotlinx.serialization.EncodeDefault val format: Int = Workspace.CURRENT_FORMAT, val made: String = "", val title: String = "", val note: String = "", val projects: List<Project> = emptyList(), val flows: List<FlowDef> = emptyList(), val tasks: List<TaskDef> = emptyList(), val screens: List<ScreenDef> = emptyList(), val tiles: List<TileDef> = emptyList(), val variables: Map<String, String> = emptyMap())
 
 class Backups(private val ctx: Context, private val hub: Hub) {
     private val dir get() = File(ctx.filesDir, "backups").apply { mkdirs() }
@@ -65,8 +66,11 @@ class Backups(private val ctx: Context, private val hub: Hub) {
     fun decode(bytes: ByteArray): Incoming {
         if (bytes.size > 30_000_000) throw StepFailure("That file is too large to be a Flowrivo export")
         val text = String(bytes).trimStart('\uFEFF', ' ', '\n', '\r')
+        if (isLink(text)) return decode(unpack(text))
         if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true, r.notes) }
-        return Incoming(try { FlowrivoJson.decodeFromString(Pack.serializer(), text) } catch (e: Exception) { throw StepFailure("This isn't a Flowrivo or Tasker export") }, emptyMap(), false)
+        if ("taskernet.com" in text.take(200)) throw StepFailure("TaskerNet pages can't be read directly. Import the project in Tasker, export it as XML and choose that file here")
+        val pack = try { FlowrivoJson.decodeFromJsonElement(Pack.serializer(), Formats.upgrade(FlowrivoJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: throw IllegalArgumentException())) } catch (e: NewerFormat) { throw StepFailure("This was made by a newer version of Flowrivo. Update the app, then import it") } catch (e: Exception) { throw StepFailure("This isn't a Flowrivo or Tasker export") }
+        return Incoming(pack, emptyMap(), false)
     }
 
     /** Adds a bundle. Same ids replace the old copy (an update); every flow arrives switched off. */
@@ -89,5 +93,14 @@ class Backups(private val ctx: Context, private val hub: Hub) {
         return tasks.size + flows.size + screens.size
     }
     suspend fun importQuietly(b: ByteArray): Int = add(decode(b), null, true)
-    companion object { internal val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "phone.ussd", "phone.answer", "file.delete", "file.delete_folder", "file.sql", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "sys.reboot", "sys.intent", "sys.provider", "net.request", "net.post", "net.get", "net.socket", "app.permission", "ui.type", "media.record", "media.photo", "disp.record", "disp.screenshot", "fl.setting", "fl.import", "fl.token", "fl.plugin", "drive.upload", "drive.download", "drive.trash", "drive.sign_in") }
+    companion object {
+        private val LINK = Regex("^\\s*tasker(task|profile|project)://.+", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        fun isLink(text: String) = LINK.matches(text)
+        /** Tasker can also share something as one long link: a word, then the packed file. */
+        internal fun unpack(link: String): ByteArray = try {
+            val raw = java.util.Base64.getMimeDecoder().decode(java.net.URLDecoder.decode(link.trim().substringAfter("://").replace("+", "%2B"), "UTF-8").replace('-', '+').replace('_', '/'))
+            java.util.zip.GZIPInputStream(raw.inputStream()).use { z -> z.readNBytesUpTo(30_000_001) }
+        } catch (e: java.io.IOException) { throw StepFailure("That link is cut off or damaged. Copy all of it") } catch (e: IllegalArgumentException) { throw StepFailure("That link is cut off or damaged. Copy all of it") }
+        private fun java.io.InputStream.readNBytesUpTo(max: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(16_384); while (o.size() < max) { val n = read(b); if (n < 0) break; o.write(b, 0, n) }; return o.toByteArray() }
+        internal val RISKY = setOf("code.shell", "code.java", "code.js", "code.js_file", "code.adb", "code.termux", "phone.sms", "phone.call", "phone.sms_data", "phone.ussd", "phone.answer", "file.delete", "file.delete_folder", "file.sql", "app.install", "app.uninstall", "app.clear_data", "set.custom", "sys.device_owner", "sys.accessibility", "sys.reboot", "sys.intent", "sys.provider", "net.request", "net.post", "net.get", "net.socket", "app.permission", "ui.type", "media.record", "media.photo", "disp.record", "disp.screenshot", "fl.setting", "fl.import", "fl.token", "fl.plugin", "drive.upload", "drive.download", "drive.trash", "drive.sign_in") }
 }

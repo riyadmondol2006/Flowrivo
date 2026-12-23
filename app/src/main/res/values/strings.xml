@@ -28,4 +28,5 @@
     <string name="notes_label">Flowrivo notification access</string>
     <string name="widget_text">Your tasks, or a widget you designed</string>
     <string name="perm_run">run Flowrivo tasks</string>
+    <string name="pick_task">Flowrivo task</string>
 </resources>
