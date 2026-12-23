@@ -171,7 +171,7 @@ object Cells {
             val main = Looper.getMainLooper()
             // Android 8 makes the listener belong to the thread it's created on, and only the main one will do.
             if (heard.count > 0) android.os.Handler(main).post { if (ear == null) { ear = object : PhoneStateListener() { override fun onSignalStrengthsChanged(s: SignalStrength?) { level = s?.level; heard.countDown() } }; ctx.applicationContext.getSystemService(TelephonyManager::class.java).listen(ear, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS) } }
-            if (Looper.myLooper() != main) heard.await(1, java.util.concurrent.TimeUnit.SECONDS)
+            if (Looper.myLooper() != main) heard.await(3, java.util.concurrent.TimeUnit.SECONDS)
             return level
         }
     }
