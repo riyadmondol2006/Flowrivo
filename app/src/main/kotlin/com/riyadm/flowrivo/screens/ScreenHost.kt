@@ -3,6 +3,7 @@ package com.riyadm.flowrivo.screens
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -125,6 +126,8 @@ open class ScreenActivity : ComponentActivity() {
     private var mine: LiveScreen? = null
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (intent.getBooleanExtra("locked", false)) overLock(); enableEdgeToEdge(); val hub = Hub.get; val l = hub.screens.byKey(intent.getStringExtra("id").orEmpty()) ?: return finish(); mine = l; val mode = ScreenMode.valueOf(intent.getStringExtra("mode") ?: "DIALOG"); l.onClose = { l.act(l.def.root, "close"); finish() }
+        // Before Android 9 a new window gives its first text field the focus, and the keyboard comes up over half the page. This takes it instead.
+        if (Build.VERSION.SDK_INT < 28) (window.decorView as android.view.ViewGroup).apply { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false }
         setContent { FlowrivoTheme(hub.prefs) {
             fun leave() { l.act(l.def.root, "back"); if (l.props(l.def.root)["lockBack"] != "true") l.close(null) }
             BackHandler { leave() }
