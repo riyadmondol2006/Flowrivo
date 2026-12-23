@@ -45,6 +45,9 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
     private val lp = Lp(Lp.WRAP_CONTENT, Lp.WRAP_CONTENT, com.riyadm.flowrivo.system.Overlays.type, Lp.FLAG_LAYOUT_NO_LIMITS or if (block) 0 else Lp.FLAG_NOT_TOUCH_MODAL or Lp.FLAG_NOT_FOCUSABLE or Lp.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT; softInputMode = Lp.SOFT_INPUT_ADJUST_NOTHING }
     private val root = Root(); private var typing = false; private var backTo: Int? = null; private var loseFocus: () -> Unit = {}
 
+    /** Dialogs and pages count on the window behind them for a background. Shown floating they have none, so they get a card. Screens designed to float, and imported ones, are left as drawn. */
+    private val bare = l.def.mode != com.riyadm.flowrivo.core.ScreenMode.OVERLAY && l.def.root.type != "canvas" && l.def.root.props["background"].isNullOrBlank()
+
     private fun size(s: String, full: Int) = s.trim().let { t -> when { t.isEmpty() -> Lp.WRAP_CONTENT; t.endsWith("%") -> (full * (t.dropLast(1).toFloatOrNull() ?: 100f) / 100).toInt(); else -> ((t.toFloatOrNull() ?: 0f) * m.density).toInt() } }
     private fun pos(s: String, full: Int, me: Int) = s.trim().let { t -> if (t.endsWith("%")) ((full - me) * (t.dropLast(1).toFloatOrNull() ?: 50f) / 100).toInt() else ((t.toFloatOrNull() ?: 0f) * m.density).toInt() }
     private fun update() { if (root.isAttachedToWindow) wm.updateViewLayout(root, lp) }
@@ -56,7 +59,7 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
         lp.width = size(w, m.widthPixels); lp.height = size(h, m.heightPixels); owner.attach(root)
         root.addView(ComposeView(ctx).apply { owner.attach(this); setContent { FlowrivoTheme(hub.prefs) {
             val menu = remember { TextMenu() }; val fm = LocalFocusManager.current; SideEffect { loseFocus = { fm.clearFocus(true) } }
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalTextContextMenuToolbarProvider provides menu) { menu.Around { ScreenBody(l) } }
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalTextContextMenuToolbarProvider provides menu) { menu.Around { if (bare) Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { ScreenBody(l) } else ScreenBody(l) } }
         } } })
         l.typing = { on, lift -> root.post { type(on, lift) } }
         l.onClose = { l.act(l.def.root, "close"); root.gone(); runCatching { wm.removeView(root) }; owner.end() }
