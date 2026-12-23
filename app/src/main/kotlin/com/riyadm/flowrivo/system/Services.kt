@@ -254,7 +254,10 @@ class Keyboard : InputMethodService() {
     override fun onFinishInputView(f: Boolean) { Hub.orNull?.signals?.keyboardOpen?.value = false }
     override fun onDestroy() { if (live === this) live = null; super.onDestroy() }
     fun type(s: String) = currentInputConnection?.commitText(s, 1) ?: false
-    fun key(code: Int) { currentInputConnection?.let { c -> c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) } }
+    fun key(code: Int) { currentInputConnection?.let { c ->
+        // Many text boxes ignore a plain Backspace key from a keyboard and wait to be told what to delete.
+        if (code == KeyEvent.KEYCODE_DEL) { if (c.getSelectedText(0).isNullOrEmpty()) c.deleteSurroundingText(1, 0) else c.commitText("", 1); return }
+        c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) } }
     companion object { @Volatile var live: Keyboard? = null; fun id(c: Context) = ComponentName(c, Keyboard::class.java).flattenToShortString()
  fun active(c: Context) = Settings.Secure.getString(c.contentResolver, "default_input_method") == id(c) }
 }

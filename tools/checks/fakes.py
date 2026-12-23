@@ -32,7 +32,7 @@ class Web(http.server.BaseHTTPRequestHandler):
     do_GET=do_POST=do_PUT=do_PATCH=do_DELETE=do_HEAD=do_OPTIONS=do_TRACE=any
     def route(s,p,q,body,host):
         t=body.decode('utf8','replace')
-        if host: return s.google(host,p,q,body,t)
+        if host and host not in('api.anthropic.com','api.openai.com','generativelanguage.googleapis.com'): return s.google(host,p,q,body,t)
         if p=='/echo': return s.send(200,{'method':s.command,'query':q,'body':t,'type':s.headers.get('content-type'),'agent':s.headers.get('user-agent'),'x':s.headers.get('x-test'),'cookie':s.headers.get('cookie'),'auth':s.headers.get('authorization'),'length':len(body),'md5':hashlib.md5(body).hexdigest()})
         if p.startswith('/status/'): return s.send(int(p[8:]),'{"why":"asked for"}')
         if p=='/redirect': return s.send(302,b'',Location='/echo?from=redirect')
