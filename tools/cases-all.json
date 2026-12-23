@@ -688,7 +688,7 @@
 "Code & shell": {"parallel": true, "cases": [
   {"n": "js variables", "do": [["var.set", {"name": "n", "to": "4"}], ["code.js", {"code": "var sq=n*n; fl.set('sq',sq); n=9; fl.set('o',{a:1}); fl.set('gone',null); console.log('hi'); setLocal('t',local('sq')+'!'); fl.log(fl.get('n'))"}]], "is": {"sq": "16", "n": "9", "o": "{\"a\":1}", "t": "16!"}, "want": ["hi"]},
   {"n": "js error and line", "do": [["code.js", {"code": "foo.bar()"}]], "fails": "foo is not defined"},
-  {"n": "js syntax error", "do": [["code.js", {"code": "var ="}]], "fails": "Script error: SyntaxError"},
+  {"n": "js syntax error", "do": [["code.js", {"code": "var ="}]], "fails": "Script error: (Uncaught )?SyntaxError"},
   {"n": "js actions", "do": [["code.js", {"code": "var r=fl.action('var.random',{name:'q',min:3,max:3}); fl.set('q',r.vars.q); fl.set('bad',fl.action('file.read',{file:'~/none'}).error)"}]], "is": {"q": "3", "bad": "~doesn't exist"}},
   {"n": "js files and shell", "do": [["code.js", {"code": "fl.write('~/js.txt','a'); fl.write('~/js.txt','b',true); fl.set('r',fl.read('~/js.txt')); fl.set('m',fl.shell('echo sh')); fl.set('none',fl.read('~/no')==null)"}]], "is": {"r": "ab", "m": "sh", "none": "true"}},
   {"n": "js waits for exit", "do": [["code.js", {"code": "setTimeout(function(){fl.set('late','yes');fl.exit()},600)", "auto": "false"}]], "is": {"late": "yes"}},
