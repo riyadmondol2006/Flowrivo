@@ -31,7 +31,8 @@ def bars():
         m=re.search(r'type='+k+r'.*?frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',o); r[k]=list(map(int,m.groups())) if m else None
     return r
 def audit(name,dp,t=None):
-    t=tree() if t is None else t; bad=[]; b=bars(); mine=[n for n in t.iter('node') if n.get('package')==P]
+    t=tree() if t is None else t; bad=[]; b=bars(); theirs={id(x) for w in t.iter('node') if w.get('class','').endswith('WebView') for x in w.iter('node')} # A web page's own links are up to whoever wrote it.
+    mine=[n for n in t.iter('node') if n.get('package')==P and id(n) not in theirs]
     if not mine: return [name+': the app is not on screen']
     W=max(box(n)[2] for n in mine); H=max(box(n)[3] for n in mine)
     scrolls=[box(n) for n in mine if n.get('scrollable')=='true']; nav=b.get('navigationBars')
@@ -86,9 +87,14 @@ def widget():
         if there(): return True
         W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1]); sh(f'input swipe {W*9//10} {H//3} {W//10} {H//3} 200'); time.sleep(1.2)
     print('     no widget on the home screen',words(tree())[:300])
+def web(html):
+    """Web pop-up with [html]. It stays open for the picture and then closes itself."""
+    sh('input keyevent 4'); page('home'); run('web',[['ask.html',{'html':html,'timeout':'15'}]],t=1); time.sleep(2)
+PLAIN='<h2>Tea is ready</h2><p>Black tea takes four minutes, green tea three. <a href="https://example.com">Read more</a></p>'
 TAPS={'+project':lambda: (page('home'),tap('Switch project'),tap('Edit Cabin',1.5)),'+project2':lambda: slide('Lock this project'),'+menu':lambda: (sh('input keyevent 4'),page('home'),tap('Switch project')),
  '+locked':lambda: page('task/uisecret'),'+fill':fill,'+fill2':lambda: slide('Every flow arrives switched off, so nothing runs until you say so.'),'+inputs':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More'),tap('Task settings',1.5),slide('Label')),'+ask':lambda: slide('Ask for it when this is imported'),
- '+sort':lambda: (sh('input keyevent 4'),page('tasks'),tap('Sort and select')),'+text':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More')),'+clock':lambda: (sh('input keyevent 4'),page('screen/uiclock',2)),'+element':lambda: tap('left',1.5),'+shown':lambda: (sh('input keyevent 4'),page('home'),shown()),'+widget':widget}
+ '+sort':lambda: (sh('input keyevent 4'),page('tasks'),tap('Sort and select')),'+text':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More')),'+clock':lambda: (sh('input keyevent 4'),page('screen/uiclock',2)),'+element':lambda: tap('left',1.5),'+shown':lambda: (sh('input keyevent 4'),page('home'),shown()),
+ '+web':lambda: web(PLAIN),'+web2':lambda: web('<body style="background:#123;color:#fed;margin:24px"><h2>My own colours</h2><p>A short page</p></body>'),'+web3':lambda: web('<h2>A long page</h2>'+''.join(f'<p>Line {i} of a page that is longer than the window</p>' for i in range(1,41))),'+widget':widget}
 if __name__=='__main__':
     a=sys.argv[5:]; ks=a[0].split(',') if a else ['phone','tiny','big','land']; ps=a[1].split(',') if len(a)>1 else PAGES+['+']; n=0; clear(); ps=[q for p in ps for q in (TAPS if p=='+' else [p])]
     if any(p in TAPS for p in ps): things()
