@@ -170,18 +170,29 @@ private const val OWN_PAGE = "https://screen.flowrivo.local/"
  */
 private class WebGate {
     var shown = ""; var home: Pair<String?, String?>? = null; var view: WebView? = null
-    /** On its way to another page. The old one may still show as loaded for a moment. */
-    @Volatile var leaving = false
+    /** Between two pages: nobody can say yet which one is speaking, so whoever does has to wait. */
+    @Volatile private var moving = false
+    @Volatile private var arrived = 0L
+    fun go() { moving = true }
+    fun here() { arrived = android.os.SystemClock.uptimeMillis(); moving = false }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     fun isHome(u: String?) = home != null && u != null && u.toUri().let { it.scheme to it.authority } == home
     /** The history says what is loaded, the address what is about to be. Our own text shows up in the history as "data:", which no website can load there. */
     private fun now() = runCatching { view?.let { v -> val at = v.copyBackForwardList().currentItem?.url; isHome(v.url) && (isHome(at) || isHome(OWN_PAGE) && at?.startsWith("data:text/html") == true) } == true }.getOrDefault(false)
+    /** Scripts ask on a thread of their own, which can wait. A page that settled long ago gets its answer at once. */
     val open: Boolean get() {
         if (home == null) return false
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return !leaving && now()
-        // Scripts call on a thread of their own and wait for the answer.
-        val answer = java.util.concurrent.CompletableFuture<Boolean>(); main.postDelayed({ answer.complete(now()) }, if (leaving) 400 else 0)
-        return runCatching { answer.get(3, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return !moving && now()
+        val start = android.os.SystemClock.uptimeMillis()
+        while (true) {
+            if (!moving) {
+                val answer = java.util.concurrent.CompletableFuture<Boolean>(); main.post { answer.complete(!moving && now()) }
+                if (runCatching { answer.get(3, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)) return true
+                if (!moving && android.os.SystemClock.uptimeMillis() - arrived > 600) return false
+            }
+            if (android.os.SystemClock.uptimeMillis() - start > 4000) return false
+            Thread.sleep(40)
+        }
     }
 }
 /** Pages that may run tasks hold no frames and send no forms elsewhere, since every page inside them would get the same rights. */
@@ -189,16 +200,16 @@ private const val ALONE = "<meta http-equiv=\"Content-Security-Policy\" content=
 @SuppressLint("SetJavaScriptEnabled")
 @Composable private fun WebElement(m: Modifier, url: String, html: String, js: Boolean, open: Boolean, orders: List<String>, take: () -> List<String>, touched: () -> Unit, runs: LiveScreen?, loaded: (String) -> Unit) {
     val hub = Hub.get; val gate = remember { WebGate() }; val home = if (html.isNotBlank()) OWN_PAGE else if ("://" in url) url else "https://$url"; gate.home = if (html.isNotBlank() || open) home.toUri().let { it.scheme to it.authority } else null
-    AndroidView({ c -> WebView(c).apply { gate.view = this; settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_DOWN) touched(); false }; webViewClient = object : com.riyadm.flowrivo.system.CalmWebClient() {
+    AndroidView({ c -> WebView(c).apply { gate.view = this; setDownloadListener { _, _, _, _, _ -> gate.here() }; settings.javaScriptEnabled = js; settings.domStorageEnabled = true; settings.allowFileAccess = false; setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_DOWN) touched(); false }; webViewClient = object : com.riyadm.flowrivo.system.CalmWebClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (!r.isForMainFrame || gate.isHome(r.url.toString())) return false
                 if (runs != null && html.isNotBlank()) { runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, r.url).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }; return true }
-                gate.leaving = true; return false
+                gate.go(); return false
             }
-            override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) { gate.leaving = false }
+            override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) { gate.here() }
             override fun onPageFinished(v: WebView?, u: String?) = loaded(u.orEmpty()) }
         addJavascriptInterface(object { @Suppress("unused") @android.webkit.JavascriptInterface fun command(s: String) { if (gate.open) hub.signals.commands.tryEmit(s to "Web element") } }, "flowrivo"); webChromeClient = com.riyadm.flowrivo.actions.Scripts.dialogs(hub); if (runs != null && html.isNotBlank()) addJavascriptInterface(com.riyadm.flowrivo.actions.ScreenBridge(hub, runs) { gate.open }, "__f") } }, m, onRelease = { gate.view = null; it.destroy() }) { v ->
-        val k = url + html; if (gate.shown != k) { gate.shown = k; if (html.isNotBlank()) v.loadDataWithBaseURL(OWN_PAGE, if (runs != null) "$ALONE<script>${ScriptLibrary.js}var tk=window;function exit(){}</script>$html" else html, "text/html", "utf-8", OWN_PAGE) else if (url.isNotBlank()) v.loadUrl(home) }
-        if (orders.isNotEmpty()) take().forEach { cmd -> val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); if (a in setOf("back", "forward", "url")) gate.leaving = true; when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> v.stopLoading(); "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
+        val k = url + html; if (gate.shown != k) { gate.shown = k; if (html.isNotBlank() || url.isNotBlank()) gate.go(); if (html.isNotBlank()) v.loadDataWithBaseURL(OWN_PAGE, if (runs != null) "$ALONE<script>${ScriptLibrary.js}var tk=window;function exit(){}</script>$html" else html, "text/html", "utf-8", OWN_PAGE) else if (url.isNotBlank()) v.loadUrl(home) }
+        if (orders.isNotEmpty()) take().forEach { cmd -> val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); if (a == "back" && v.canGoBack() || a == "forward" && v.canGoForward() || a !in setOf("back", "forward", "reload", "stop", "find", "js")) gate.go(); when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> v.stopLoading(); "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
     }
 }
