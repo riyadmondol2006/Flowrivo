@@ -134,7 +134,7 @@ open class ScreenActivity : ComponentActivity() {
             when (mode) {
                 ScreenMode.FULLSCREEN, ScreenMode.DREAM -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } }
                 ScreenMode.SHEET -> ModalBottomSheet({ leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
-                else -> Dialog({ leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } }
+                else -> { com.riyadm.flowrivo.ui.widgets.Shade(); Dialog({ leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } } }
             }
         } }
     }

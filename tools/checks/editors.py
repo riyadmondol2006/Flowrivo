@@ -22,6 +22,7 @@ if on('steps'):
 if on('designer'):
     api('/api/workspace'); page('screens',1.5); tap('New screen'); shot('ed-newscreen'); tap('Dialog',2); expect('a new screen opens in the designer',lambda: says('Whole screen','Title'),4); tap('Add element'); shot('ed-elements'); tap('Slider',1.5); expect('its form opens',lambda: says('Lowest','Highest'),4); shot('ed-element'); tap('Done')
     b=find('Hello',nth=0); tap('Hello'); expect('touching the preview opens that element',lambda: says('Text size'),4); tap('Done'); shot('ed-designer'); tap('More for slider'); shot('ed-elmenu'); tap('Duplicate',1.5); expect('duplicate adds one',lambda: [len(s['root'].get('children',[])) for s in W()['screens'] if s['name']=='New dialog'][-1]==3,4)
+    tap('Add element'); tap('Segments',1.5); tap('Done'); expect('a new element starts with what its form says',lambda: [n['props'].get('items') for s in W()['screens'] if s['name']=='New dialog' for n in s['root']['children'] if n['type']=='segments']==['Off,Auto,On'] and says('Auto'),4); shot('ed-segments')
 if on('flow'):
     page('flow/fnight',2); shot('ed-flow'); tap('Between times'); shot('ed-trigger'); tap('Pick a time'); shot('ed-time'); sh('input keyevent 4'); tap('Back'); tap('Add another'); shot('ed-triggers'); tap('Time and dates') or tap('Time'); shot('ed-category'); sh('input keyevent 4; input keyevent 4')
 if on('vars'):

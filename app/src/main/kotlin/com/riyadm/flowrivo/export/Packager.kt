@@ -29,7 +29,7 @@ object Packager {
                 val swap = LinkedHashMap<String, ByteArray>(); val gone = HashSet<String>()
                 j.icon?.let { icon(zip, res, ManifestEdit.icon(manifest), it, j.slots ?: Slots.of(res), swap, gone) }
                 words(res, j.brand, j.app.name); (j.slots ?: Slots.of(res)).watching?.let { id -> if (j.notice.isNotBlank()) res.strings(id).filter { it >= res.strings.styled }.forEach { res.strings[it] = j.notice.replace("%", "%%") } }
-                if (res.packageName == old) res.packageName = j.app.id; ManifestEdit.rewrite(manifest, j.app)
+                if (res.packageName == old) res.packageName = j.app.id; ManifestEdit.rewrite(manifest, j.app, j.brand)
                 swap["AndroidManifest.xml"] = manifest.write(); swap["resources.arsc"] = res.write(); j.assets.forEach { (n, b) -> swap["assets/$n"] = b }
 
                 ZipOut(raw).use { out ->

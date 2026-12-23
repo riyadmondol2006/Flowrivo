@@ -6,6 +6,7 @@ import com.riyadm.flowrivo.system.Backups
 import com.riyadm.flowrivo.system.Timers
 import com.riyadm.flowrivo.ui.pages.doubled
 import com.riyadm.flowrivo.ui.pages.rearranged
+import com.riyadm.flowrivo.ui.widgets.numberProblem
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,6 +35,15 @@ class ListsTest {
     @Test fun `answers given while importing land in every task that asks`() {
         val room = ParamDef("room", "Your room", default = "Hall", ask = true); val x = Backups.Incoming(Pack(tasks = listOf(TaskDef(name = "a", params = listOf(room, ParamDef("level", default = "3"))), TaskDef(name = "b", params = listOf(room.copy(label = "Room"))))), emptyMap(), false)
         assertEquals(listOf("room"), x.asks.map { it.name }); assertEquals(listOf("Attic", "3", "Attic"), x.answered(mapOf("room" to "Attic")).bundle.tasks.flatMap { it.params }.map { it.default }); assertEquals("Hall", x.answered(emptyMap()).bundle.tasks[1].params[0].default)
+    }
+    @Test fun `a setting takes only numbers it can use`() {
+        val keep = Field("keep", "Runs to keep", FieldType.NUMBER, min = 10, max = Int.MAX_VALUE); val port = Field("p", "Port", FieldType.NUMBER, min = 1, max = 65535)
+        assertNull(numberProblem(keep, "10")); assertNull(numberProblem(keep, " 250 ")); listOf("", "2", "x", "1.5").forEach { assertEquals(it, "Use 10 or more", numberProblem(keep, it)) }
+        assertNull(numberProblem(port, "1883")); assertEquals("Use a number from 1 to 65535", numberProblem(port, "70000")); assertNull(numberProblem(Field("h", "Server"), ""))
+    }
+    @Test fun `a new element shows what its form says`() {
+        fun new(k: String) = com.riyadm.flowrivo.screens.Elements.find(k).fresh().props
+        assertEquals("50", new("slider")["value"]); assertEquals("Off,Auto,On", new("segments")["items"]); assertEquals("Home,Settings", new("tabs")["items"]); assertEquals("32", new("countdown")["size"]); assertEquals("fill", new("list")["width"]); assertFalse("color" in new("text")); assertFalse("cross" in new("row"))
     }
     @Test fun `time left reads like a clock`() { assertEquals("05:00", Timers.clock(300_000)); assertEquals("00:01", Timers.clock(1)); assertEquals("00:00", Timers.clock(0)); assertEquals("1:01:05", Timers.clock(3_664_200)) }
 }

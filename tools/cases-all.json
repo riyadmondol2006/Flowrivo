@@ -450,7 +450,7 @@
   {"n": "read missing", "do": [["file.read", {"file": "~/none"}]], "fails": "none doesn't exist"},
   {"n": "read protected", "do": [["file.read", {"file": "/data/system/packages.xml"}]], "fails": "doesn't exist|can't read|refused|denied"},
   {"n": "read line", "do": [["file.write", {"file": "~/f2.txt", "text": "a\nb\n\nc d", "line": "false"}], ["file.read_line", {"file": "~/f2.txt", "n": "2"}], ["file.read_para", {"file": "~/f2.txt", "n": "2"}]], "is": {"line": "b", "para": "c d"}},
-  {"n": "read line too far", "do": [["file.write", {"file": "~/f3.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3.txt", "n": "5"}]], "fails": "fewer than 5 lines"},
+  {"n": "read line too far", "do": [["file.write", {"file": "~/f3.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3.txt", "n": "5"}]], "fails": "no line"},
   {"n": "read line zero", "do": [["file.write", {"file": "~/f3b.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3b.txt", "n": "0"}]], "fails": "from 1|starts at 1|at least 1"},
   {"n": "read para too far", "do": [["file.write", {"file": "~/f4.txt", "text": "a", "line": "false"}], ["file.read_para", {"file": "~/f4.txt", "n": "3"}]], "fails": "only 1 paragraph"},
   {"n": "base64 there and back", "do": [["file.write", {"file": "~/f5.bin", "text": "héllo", "line": "false"}], ["file.read_binary", {"file": "~/f5.bin", "var": "d"}], ["file.write_binary", {"name": "d", "file": "~/f5b.bin"}], ["file.read", {"file": "~/f5b.bin", "var": "t"}]], "is": {"t": "héllo", "d": "aMOpbGxv"}},

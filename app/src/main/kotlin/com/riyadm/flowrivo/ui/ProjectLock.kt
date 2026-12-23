@@ -6,11 +6,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.riyadm.flowrivo.Hub
@@ -38,7 +41,7 @@ object ProjectLock {
 
 @Composable fun lockHost(): FragmentActivity? = LocalActivity.current as? FragmentActivity
 
-@Composable fun ProjectShut(p: Project) { val a = lockHost(); Empty(IconArt.vector("lock"), "${p.name} is locked", "Its flows keep running. Unlock it to look inside or change something.") { Button({ ProjectLock.ask(a, p) }) { Text("Unlock") } } }
+@Composable fun ProjectShut(p: Project) { val a = lockHost(); Empty(IconArt.vector("lock"), "${p.name} is locked", "Its flows keep running. Unlock it to look inside or change something.", Modifier.verticalScroll(rememberScrollState())) { Button({ ProjectLock.ask(a, p) }) { Text("Unlock") } } }
 
 /** Shows [page] unless the project that [id] belongs to is locked. [id] is a flow, a task or a screen. */
 @Composable fun Guarded(hub: Hub, id: String?, back: () -> Unit, page: @Composable () -> Unit) {

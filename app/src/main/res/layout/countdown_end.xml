@@ -1,3 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- countdown.xml with its text elsewhere. Before Android 12 a widget can't be told that later. -->
-<Chronometer xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:maxLines="1" android:textColor="@color/ink" />

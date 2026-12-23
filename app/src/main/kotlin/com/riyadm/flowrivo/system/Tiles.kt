@@ -43,7 +43,7 @@ abstract class SlotTile(private val slot: Int) : TileService() {
         /** Slots with something on them, or that a flow is waiting for. */
         private fun inUse(hub: Hub) = hub.store.now.let { w -> w.tiles.map { it.slot }.toSet() + w.flows.filter { it.enabled }.flatMap { it.trigger.leaves() }.filter { it.type == "fl.tile" }.mapNotNull { (it.args["slot"] ?: "1").trim().toIntOrNull() } }
         /** Only slots in use are offered in the system's tile picker. */
-        fun expose(c: Context, used: Set<Int>) { val all = used + Hub.orNull?.let(::inUse).orEmpty(); (1..SLOTS).forEach { s -> val n = component(c, s); val want = if (s in all || s == 1) 1 else 2; if (c.packageManager.getComponentEnabledSetting(n) != want) c.packageManager.setComponentEnabledSetting(n, want, 1) } }
+        fun expose(c: Context, used: Set<Int>) { val all = used + Hub.orNull?.let(::inUse).orEmpty(); /* An exported app only has the tiles it uses, and asking about any other is an error. */ (1..SLOTS).forEach { s -> runCatching { val n = component(c, s); val want = if (s in all || s == 1) 1 else 2; if (c.packageManager.getComponentEnabledSetting(n) != want) c.packageManager.setComponentEnabledSetting(n, want, 1) } } }
         fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { inUse(hub) }.distinctUntilChanged().collect { expose(hub.app, it) } }
     }
 }

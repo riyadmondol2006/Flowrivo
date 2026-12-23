@@ -6,7 +6,6 @@ import android.app.Application
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.riyadm.flowrivo.Hub
 import com.riyadm.flowrivo.core.*
@@ -59,9 +58,9 @@ object Exported {
             if (first) { hub.app.getSharedPreferences("settings", 0).edit().apply { cfg.settings.forEach { (k, v) -> val x = v.drop(2); when (v.take(2)) { "b:" -> putBoolean(k, x == "true"); "i:" -> x.toIntOrNull()?.let { putInt(k, it) }; "s:" -> putString(k, x) } } }.commit(); onboarded = true; notifyActiveFlows = false; engineOn = p.flows.isNotEmpty() }
             else if (old.flows.isEmpty() && p.flows.isNotEmpty()) engineOn = true
         }
-        // A long press on the icon always leads to the settings, also when a tap goes straight to a task or screen.
-        runCatching { ShortcutManagerCompat.pushDynamicShortcut(hub.app, ShortcutInfoCompat.Builder(hub.app, "app.settings").setShortLabel("Settings").setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, "settings", 192))).setIntent(MainActivity.link(hub.app, "settings")).build()) }
     }
+    /** A long press on the icon always leads to the settings, also when a tap goes straight to a task or screen. */
+    fun entry(hub: Hub): ShortcutInfoCompat = ShortcutInfoCompat.Builder(hub.app, "app.settings").setShortLabel("Settings").setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, "settings", 192))).setIntent(MainActivity.link(hub.app, "settings")).build()
 
     val needs: Set<Need> get() = config?.needs.orEmpty().mapNotNull { n -> Need.entries.firstOrNull { it.name == n } }.toSet()
     /** Permissions the person can allow from here and hasn't yet. */

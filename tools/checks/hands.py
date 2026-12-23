@@ -23,8 +23,9 @@ if on('pick'):
         if not find('aa-note.txt'): tap('Show roots') and tap('Downloads',1.5)
         tap('aa-note.txt',2)
     def folder():
-        if not find('aa-folder') and not tap('Download',1.5):
-            print('     sees',texts()[:30]); l=[box(n) for n in tree().iter('node') if 'Download' in (n.get('text','')+n.get('content-desc',''))]; l and sh('input tap %d %d'%((l[0][0]+l[0][2])//2,(l[0][1]+l[0][3])//2)); time.sleep(1.5)
+        for _ in range(4): # The list of folders is sometimes read half filled. Moving it a little makes Android describe it afresh.
+            if find('aa-folder') or tap('Download',1.5): break
+            sh('input swipe 500 1500 500 1300 200'); time.sleep(1)
         tap('aa-folder',1.5); (tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)); (tap('ALLOW',1.5) or tap('Allow',1.5))
     field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and (tap('Chrome',1.2,nth=0 if not find('Chrome',nth=1) else 1), tap('Done',1.5) if find('Choose apps') else None),lambda v: 'chrome' in v)
     field('ICON',None,lambda: tap('moon',1.5) or tap('star',1.5),lambda v: v in ('moon','star')); field('COLOR','Pick a colour',lambda: tap('Purple') and tap('OK',1.2),lambda v: v.upper()=='#8E24AA')
@@ -58,7 +59,7 @@ if on('search'):
     page('search',1.5); tap('Names, steps, notes, values'); typ('porch'); time.sleep(.8); shot('hd-search'); expect('search finds a value inside a step',lambda: says('Wind down'),4); tap('Wind down',1.5); expect('and opens it',lambda: says('For each'),4); page('search',1.2); tap('Names, steps, notes, values'); typ('zzzz'); expect('and says when nothing matches',lambda: says('Nothing matches'),4)
 if on('health'):
     sh(f'appops set {P} SYSTEM_ALERT_WINDOW ignore; cmd notification disallow_listener {P}/{C}.system.NoteListener'); api('/api/flow/hn','PUT',{'id':'hn','name':'Needs notifications','enabled':True,'trigger':{'id':'hng','children':[{'kind':'trigger','id':'hnt','type':'note.posted','args':{}}]},'enterTaskId':'tday'}); page('more',1.5); shot('hd-more'); page('health',2.5); shot('hd-health'); expect('it names what is missing and who needs it',lambda: says('Needs attention','Needs notifications'),5)
-    tap('Allow',2.5); shot('hd-health2'); print('     tapping Allow opens',sh('dumpsys activity activities | grep -m1 -iE "topResumed|mResumed"')[-90:]); sh('input keyevent 4'); sh(f'appops set {P} SYSTEM_ALERT_WINDOW allow; cmd notification allow_listener {P}/{C}.system.NoteListener'); time.sleep(1.5); page('health',2); expect('and is content again',lambda: says('Everything your flows need is in place'),6)
+    tap('Allow',2.5); shot('hd-health2'); print('     tapping Allow opens',sh('dumpsys activity activities | grep -m1 -iE "topResumed|mResumed"')[-90:]); sh('input keyevent 4'); sh(f'appops set {P} SYSTEM_ALERT_WINDOW allow; cmd notification allow_listener {P}/{C}.system.NoteListener'); time.sleep(1.5); page('health',2); expect('and is content again',lambda: (lambda x: 'Health check' in x and 'Needs notifications' not in x and 'Show dialogs' not in x)(words(tree())),6) # Imported tasks may still ask for a call screening role or an owner.
 if on('recipes'):
     def add(i,fill=()):
         page('recipe/'+i,1.5); [ (tap(l,.8), sh('input keyevent KEYCODE_MOVE_END'), typ(v), sh('input keyevent 111'), time.sleep(.4)) for l,v in fill ]; n=len(W()['flows'])
@@ -84,4 +85,9 @@ if on('settings') or on('quick'):
             if b and b[3]<2250: return True
             sh('input swipe 500 1700 500 900 200'); time.sleep(.6)
     if on('settings'): page('settings',1.5); expect('Settings has a Bluetooth scan time',lambda: to('Scan for Bluetooth every'),40); shot('hd-set1'); expect('and Google Drive',lambda: to('Client secret'),40); tap('Client id'); typ('test-client'); shot('hd-drive'); tap('Save',1.2); expect('a client id is kept',lambda: find('Forget Client id') is not None,4); tap('Forget Client id',1); expect('and can be forgotten',lambda: find('Forget Client id') is None,4)
+    if on('settings'):
+        pref=lambda k: next((a or b for a,b in re.findall(rf'name="{k}"(?: value="([^"]*)"|>([^<]*)<)',sh(f'run-as {P} cat shared_prefs/settings.xml'))),None)
+        page('home',1); page('settings',1.5); expect('there is a limit on kept runs',lambda: to('Runs to keep'),40); tap('Runs to keep',.8); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67 67 67'); time.sleep(1); shot('hd-number'); expect('a number can be cleared, and it says what fits',lambda: find('Use 10 or more') is not None,4); typ('60'); expect('and written again',lambda: pref('keepRuns')=='60' and find('Use 10 or more') is None,5); sh('input keyevent KEYCODE_MOVE_END; input keyevent 67 67'); typ('200'); sh('input keyevent 111')
+        expect('there is a broker',lambda: to('Server'),40); tap('Server',.8); typ('broker.example'); expect('a name can be typed in one go',lambda: pref('mqttHost')=='broker.example',5); shot('hd-broker'); sh('input keyevent KEYCODE_MOVE_END; '+'input keyevent 67; '*14); sh('input keyevent 111')
+        page('home',1); page('settings',1.5); to('Allow other apps'); a=find('Allow other apps'); tap('Allow other apps',1.5); b=find('Allow other apps'); expect('a switch far down leaves you where you are',lambda: a and a==b and pref('allowExternal')=='true',4); tap('Allow other apps',1)
     page('quick',1.5); tap('First button',1.2); tap('Wind down',1.5); shot('hd-quick'); expect('a button chosen in Quick access is on the notification',lambda: '"Wind down"' in sh(f"dumpsys notification --noredact | grep -A60 'pkg={P} '"),8)

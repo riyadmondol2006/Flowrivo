@@ -19,6 +19,7 @@ check() { # variant file version
   grep -E '^(package|minSdk|targetSdk|application-label:|application:|launchable|testOnly|application-debuggable|uses-permission)' "$r" | sed 's/^/  /'
   grep -q "name='my.flows.lights' versionCode='$3' versionName='1.2'" "$r" || no "package line"; grep -qE '^(testOnly|application-debuggable)' "$r" && no "still a test build"
   "$T/aapt2" dump xmltree --file AndroidManifest.xml "$f" > "$r" 2>&1 || no "aapt2 xmltree"; grep -qE 'com\.riyadm\.Flowrivo|hizuku|"com\.riyadm\.flowrivo\.(prompt|screen)"' "$r" && no "old names in the manifest"
+  grep -qE 'ShareActivity|android\.app\.shortcuts|"Flowrivo' "$r" && no "share entries or spare tiles in the manifest"; [ "$(grep -oE 'system\.Tile[0-9]+' "$r" | sort -u | tr '\n' ' ')" = "system.Tile7 " ] || no "tiles: $(grep -oE 'system\.Tile[0-9]+' "$r" | sort -u | tr '\n' ' ')"
   "$T/aapt2" dump resources "$f" > "$r" 2>&1 || no "aapt2 resources"; grep -qE 'com\.riyadm\.Flowrivo|"[^"]*Flowrivo[^"]*"' "$r" && no "old names in the resources"
   for x in $(unzip -Z1 "$f" 'res/app_*.xml'); do "$T/aapt2" dump xmltree --file "$x" "$f" > "$r" 2>&1 && grep -q pathData "$r" || no "$x"; done
   # Everything that isn't rewritten has to be the template's own bytes.
