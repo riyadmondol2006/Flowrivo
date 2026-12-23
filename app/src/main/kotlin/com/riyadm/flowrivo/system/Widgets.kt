@@ -75,6 +75,20 @@ class WidgetTap : ActionCallback { override suspend fun onAction(context: Contex
 class FlowWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = FlowWidget() }
 
 object Widgets {
+    private val NAME = Regex("%([A-Za-z][A-Za-z0-9_]*)")
+    /** Draws a widget again when a variable on it changes. Looks at most once a second, and not at all without widgets. */
+    fun follow(hub: Hub) = hub.scope.launch {
+        val shown = HashMap<GlanceId, Map<String, String?>>(); val m = AppWidgetManager.getInstance(hub.app); val me = ComponentName(hub.app, FlowWidgetReceiver::class.java)
+        hub.globals.version.collect {
+            delay(1000); if (runCatching { m.getAppWidgetIds(me).isEmpty() }.getOrDefault(true)) return@collect
+            runCatching { GlanceAppWidgetManager(hub.app).getGlanceIds(FlowWidget::class.java).forEach { id ->
+                var screen: String? = null; updateAppWidgetState(hub.app, id) { screen = it[DEF] }
+                val d = hub.store.now.screens.firstOrNull { it.id == screen } ?: return@forEach
+                val now = NAME.findAll(FlowrivoJson.encodeToString(UiNode.serializer(), d.root)).map { it.groupValues[1] }.filter(::isGlobalName).toSet().associateWith { hub.globals.get(it) }
+                val was = shown.put(id, now); if (was != null && was != now || was == null && now.isNotEmpty()) refresh(hub, id)
+            } }
+        }
+    }
     suspend fun refresh(hub: Hub, id: GlanceId) { updateAppWidgetState(hub.app, id) { it[TICK] = "${System.nanoTime()}" }; FlowWidget().update(hub.app, id) }
     suspend fun assign(c: Context, appWidgetId: Int, screen: String?) { val id = GlanceAppWidgetManager(c).getGlanceIdBy(appWidgetId); updateAppWidgetState(c, id) { if (screen == null) it.remove(DEF) else it[DEF] = screen }; FlowWidget().update(c, id) }
     suspend fun update(hub: Hub, d: ScreenDef, vars: Map<String, String>, add: Boolean) {

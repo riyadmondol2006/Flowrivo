@@ -109,6 +109,7 @@ class FlowrivoApp : Application() {
         MonitorService.resume(hub)
         Timers.restore(hub)
         hub.backups.schedule()
+        SlotTile.follow(hub); Widgets.follow(hub)
     }
 }
 

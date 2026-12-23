@@ -131,7 +131,7 @@ C('call.started','ui',None,wait=3); C('call.ended','ui',None,wait=3); C('call.mi
 C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:root('am start -a android.intent.action.CALL -d tel:5550000'),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
 C('call.screened','ui',lambda:(call('call','5558888'),time.sleep(3),call('cancel','5558888')),want={'call_number':'5558888','call_blocked':'false'},sdk=(29,99),wait=12); C('call.screened','none',label='old',problem='Needs Android 10',sdk=(0,28))
 C('display.off','ui',lambda:sh('input keyevent 223')); C('display.state','ui',None,label='off',off=lambda:sh('input keyevent 224'),is_='off'); C('display.on','ui',None); C('display.state','ui',lambda:(sh('input keyevent 223'),time.sleep(1),wake()),n=None,label='unlocked',off=lambda:sh('input keyevent 223'),is_='unlocked')
-C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:sh('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'),off=lambda:wake(),wait=10)
+C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'),off=lambda:wake(),wait=10)
 C('display.orientation','ui',lambda:sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; am start -n com.android.settings/.Settings'),off=lambda:sh('settings put system user_rotation 0'),is_='landscape',wait=10); C('display.dark','ui',lambda:sh('cmd uimode night yes') if sdk>=29 else sh('service call uimode 4 i32 2'),off=lambda:sh('cmd uimode night no') if sdk>=29 else sh('service call uimode 4 i32 1'),wait=10)
 C('display.unlock_failed','none',why='needs device admin, checked by hand',problem='device admin')
 page=lambda x='':sh(f"am start -W -n '{H}/.Helper$Main' {x}")
@@ -221,11 +221,11 @@ def setup():
     sh('settings put secure lockscreen.disabled 0; locksettings set-disabled false'); wake(); work(0); root(f'pm enable {P}/{C_}.Go'); air(0) if sh('settings get global airplane_mode_on')=='1' else None
     if sdk>=29: sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}; cmd role add-role-holder android.app.role.ASSISTANT {P}')
     else: sh(f'settings put secure voice_interaction_service {P}/{C_}.system.Assistant; settings put secure assistant {P}/{C_}.system.Assistant')
-    # The last few settings can only be changed by hand, so they're written while the app is stopped.
-    sh(f'am force-stop {P}'); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
+    # The last few settings can only be changed by hand. Written and killed in one go, or the app would save its old ones over them.
+    p0=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
     for k,v,t in (('mqttHost','localhost','string'),('mqttPort','18883','int'),('allowExternal','true','boolean'),('locationSec','15','int'),('cellCheckSec','20','int'),('wifiScanSec','30','int')):
         x=re.sub(rf'\s*<\w+ name="{k}".*?(/>|</string>)','',x); x=x.replace('</map>',(f'<string name="{k}">{v}</string>' if t=='string' else f'<{t} name="{k}" value="{v}" />')+'</map>')
-    subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml'"],input=x.encode()); access(); sh(f'am start -W -n {P}/{C_}.ui.MainActivity'); time.sleep(2); home(); sh(f'ime enable {P}/{C_}.system.Keyboard; ime set {P}/{C_}.system.Keyboard')
+    subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p0}'"],input=x.encode()); time.sleep(1); sh(f'am start -W -n {P}/{C_}.ui.MainActivity'); time.sleep(2); home(); sh(f'ime enable {P}/{C_}.system.Keyboard; ime set {P}/{C_}.system.Keyboard')
     expect('app is back',lambda:api('/api/status').get('engine'),20)
     sensor('acceleration',0,0,9.8); sensor('proximity',10); sensor('light',900); sensor('pressure',1030); sensor('temperature',10); sensor('humidity',20); sensor('magnetic-field',0,-30,-30); con('gsm signal-profile 4'); battery(ac=0,usb=0,wireless=0,level=50,temp=250,status=3); geo(1,1,1)
     root("content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'"); root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"); unevent()

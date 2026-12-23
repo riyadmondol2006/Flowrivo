@@ -14,9 +14,13 @@ def tap(*names):
         if p: sh(f'input tap {p[0]} {p[1]}'); return True
     print('     nothing called',names,'among',texts()[:25]); return False
 def screen(i,mode,root_): return run('imp',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':i,'name':i,'mode':mode,'root':root_}]})}]])
+def resign():
+    """Android won't uninstall an app that's a device admin, which would leave the next session stuck."""
+    subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/resign.dex'],capture_output=True); sh(f"chmod 644 /data/local/tmp/resign.dex; run-as {P} sh -c 'cp /data/local/tmp/resign.dex code_cache/r.dex; chmod 444 code_cache/r.dex; CLASSPATH=code_cache/r.dex app_process / Resign'; rm /data/local/tmp/resign.dex")
 def pref(k,v):
-    """Some settings may only be changed by hand, so they're written while the app is stopped."""
-    sh(f'am force-stop {P}'); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml'"],input=x.encode()); sh(f'am start -W -n {P}/{C}.ui.MainActivity'); expect(f'     {k} is {v}',lambda:api('/api/status').get('engine'),20); time.sleep(2)
+    """Some settings may only be changed by hand. Written and killed in one go, or the app would save its old ones over them."""
+    
+p=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p}'"],input=x.encode()); time.sleep(1); sh(f'am start -W -n {P}/{C}.ui.MainActivity'); expect(f'     {k} is {v}',lambda:api('/api/status').get('engine'),20); time.sleep(2)
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('tiles'):
@@ -24,10 +28,11 @@ if on('tiles'):
     r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,41)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
     for b in range(1,41,8):
-        s=range(b,min(b+8,41)); sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in s)); time.sleep(2.5)
+        s=range(b,min(b+8,41)); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in s]; time.sleep(4)
         for x in s: sh(f'cmd statusbar click-tile {P}/{C}.system.Tile{x}'); time.sleep(.3)
+        time.sleep(2); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in s if x>2]
     time.sleep(2); same('all 40 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,41))); same('and fire their trigger',N('Tte'),3)
-    sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in (1,2))); time.sleep(1); sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
+    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,41)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,40)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))
@@ -39,14 +44,14 @@ if on('plugin'):
     cfg=f'{H}/.Helper$Edit|Check|'+json.dumps({'v':{'say':'%who here','n':5,'yes':True,'list':['a','b']},'t':{'say':'s','n':'i','yes':'b','list':'a'}}); r=run('plug',[['var.set',{'name':'who','to':'ann'}],['fl.plugin',{'plugin':cfg}]]); same('a plugin action runs with its variables filled in',(r.get('status'),re.findall('data="([^"]*)"',helper('fired'))),('DONE',['ann here'])); r=run('noplug',[['fl.plugin',{'plugin':'com.gone/.X|x|{"v":{},"t":{}}'}]]); print('     one that is gone says:',r.get('message'))
 if on('keyboard'):
     sh(f'ime enable {P}/{C}.system.Keyboard; ime set {P}/{C}.system.Keyboard'); sh(f"am start -W -n '{H}/.Helper$Main'"); time.sleep(1); p=at('Type here'); sh(f'input tap {p[0]} {p[1]}') if p else None; time.sleep(2); field=lambda:next((a.get('text') for a in nodes() if a.get('class')=='android.widget.EditText'),None)
-    r=run('kb',[['ui.keyboard_info'],['ui.type',{'text':'Hello 12'}]]); time.sleep(1); same('the keyboard is open and types for a task',(r['steps'][0].get('changed',{}).get('kb_open'),field()),('true','Hello 12')); shot=subprocess.run([HERE+'/../device.sh',S,'shot',f'kb-{S}','30%']); sh('input keyevent 4; input keyevent 3')
+    r=run('kb',[['ui.keyboard_info'],['var.set',{'name':'Tkb','to':'%kb_open'}],['ui.type',{'text':'Hello 12'}]]); time.sleep(1); same('the keyboard is open and types for a task',(var('Tkb'),field()),('true','Hello 12')); shot=subprocess.run([HERE+'/../device.sh',S,'shot',f'kb-{S}','30%']); sh('input keyevent 4; input keyevent 3')
 if on('dream'):
-    screen('Night','DREAM',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Sleep well %Tdr'}}]}); setv(Tdr='Ann'); old=sh('settings get secure screensaver_components'); sh(f'settings put secure screensaver_components {P}/{C}.system.ScreenDream; settings put secure screensaver_enabled 1'); time.sleep(1); sh('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'); time.sleep(4); d=sh('dumpsys dreams'); same('the screen saver runs','ScreenDream' in d and bool(re.search(r'(mCurrentDream|mCurrentDreamName|mCurrentDreamToken)=(?!null)',d)),True)
+    screen('Night','DREAM',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Sleep well %Tdr'}}]}); setv(Tdr='Ann'); old=sh('settings get secure screensaver_components'); sh(f'settings put secure screensaver_components {P}/{C}.system.ScreenDream; settings put secure screensaver_enabled 1'); time.sleep(1); root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'); time.sleep(4); d=sh('dumpsys dreams'); same('the screen saver runs','ScreenDream' in d and bool(re.search(r'(mCurrentDream|mCurrentDreamName|mCurrentDreamToken)=(?!null)',d)),True)
     setv(Tdr='Bob'); time.sleep(1.5); print('     it shows',texts()[:5]); subprocess.run([HERE+'/../device.sh',S,'shot',f'dream-{S}','25%']); sh('input keyevent 224; wm dismiss-keyguard'); sh(f"settings put secure screensaver_components '{old}'")
 if on('widget'):
     setv(Twd='one',Twt='0'); task('twt',bump('Twt')); screen('Homey','WIDGET',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Say %Twd'}},{'id':'b','type':'button','name':'b','props':{'text':'Press me'},'events':{'tap':{'taskId':'twt'}}}]}); sh('input keyevent 3'); time.sleep(1); r=run('wu',[['wid.update',{'widget':'Homey','add':'true'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(3); tap('Add automatically','ADD AUTOMATICALLY','Add to home screen','Add to Home screen','Add'); time.sleep(4); sh('input keyevent 3'); time.sleep(2)
     if not at('Say'): sh('input swipe 900 1000 100 1000 200'); time.sleep(1)
-    same('the widget is on the home screen',any(t.startswith('Say') for t in texts()),True); r=run('wu2',[['wid.update',{'widget':'Homey','vars':'Twd=two'}]]); setv(Twd='two'); time.sleep(3); same('and changes when told','Say two' in texts(),True); tap('Press me'); expect('its button runs a task',lambda:N('Twt')==1,8); subprocess.run([HERE+'/../device.sh',S,'shot',f'widget-{S}','30%'])
+    same('the widget is on the home screen',any(t.startswith('Say') for t in texts()),True); setv(Twd='two'); expect('and follows its variable',lambda:'Say two' in texts(),8); tap('Press me'); expect('its button runs a task',lambda:N('Twt')==1,8); subprocess.run([HERE+'/../device.sh',S,'shot',f'widget-{S}','30%'])
 if on('controls') and sdk>=30:
     setv(Tct='0'); task('tct',[('var.set',{'name':'Tct','to':'%control_id=%control_value'})]); flow('fct',[leaf('sys.controls',{'id':'lamp'})],'tct'); r=run('ct',[['home.control',{'id':'lamp','do':'add','type':'toggle','title':'Lamp','command':'lamp'}]]); print('    ',r.get('status'),r.get('message')); root('am start -n com.android.systemui/.controls.ui.ControlsActivity'); time.sleep(4); t=texts(); print('     page:',t[:12])
     if not at('Lamp'): tap('Add controls','Flowrivo','Choose app to add controls'); time.sleep(3); tap('Flowrivo') if at('Flowrivo') and not at('Lamp') else None; time.sleep(3); tap('Lamp'); time.sleep(1); tap('Save'); time.sleep(4); print('     then:',texts()[:12])
@@ -57,13 +62,11 @@ if on('screening') and sdk>=29:
 if on('shortcuts'):
     setv(Tsc='0'); task('tsc',bump('Tsc')); run('sc',[['wid.shortcuts',{'a':'tsc'}]]); time.sleep(1); d=root(f'dumpsys shortcut'); same('the icon offers the task','task.tsc' in d,True); k=re.findall(r'"shortcutKey">(\w+)',sh(f'run-as {P} cat shared_prefs/engine.xml')); sh(f'am start -n {P}/{C}.system.RunActivity -a com.riyadm.flowrivo.SHORTCUT --es task tsc --es key {k[0] if k else ""}'); expect('and runs it',lambda:N('Tsc')==1,5)
 if on('timer'):
-    setv(Ttm='0'); task('ttm',bump('Ttm')); r=run('tm',[['wid.timer',{'name':'Tea','m':'0','s':'20','task':'ttm'}]]); print('    ',r.get('status'),r.get('message')); sh('cmd statusbar expand-notifications'); time.sleep(2); tap('Pause','PAUSE'); time.sleep(20); same('paused, it waits',N('Ttm'),0); tap('Resume','RESUME'); expect('resumed, it finishes',lambda:N('Ttm')==1,25); sh('cmd statusbar collapse')
+    setv(Ttm='0'); task('ttm',bump('Ttm')); r=run('tm',[['wid.timer',{'name':'Tea','m':'0','s':'20','task':'ttm'}]]); print('    ',r.get('status'),r.get('message')); same('its countdown is in the shade','Tea' in sh('dumpsys notification --noredact | grep -A40 com.riyadm.Flowrivo | grep android.title='),True); run('tm2',[['wid.timer',{'name':'Tea','do':'pause'}]]); time.sleep(22); same('paused, it waits',N('Ttm'),0); run('tm3',[['wid.timer',{'name':'Tea','do':'resume'}]]); expect('resumed, it finishes',lambda:N('Ttm')==1,25)
 if on('admin'):
+    import atexit; atexit.register(resign)
     # Wrong unlocks are only told to a device admin. The PIN and the admin are taken away again at the end.
     setv(Tad='0'); task('tad',[('var.set',{'name':'Tad','to':'%attempts'})]); sh(f'dpm set-active-admin {P}/{C}.system.AdminReceiver'); flow('fad',[leaf('display.unlock_failed')],'tad'); time.sleep(3); sh('locksettings set-disabled false; locksettings set-pin 1234; input keyevent 223'); time.sleep(2); sh('input keyevent 224'); time.sleep(1); sh('input keyevent 82'); time.sleep(1.5); sh('input text 9999; input keyevent 66'); expect('a wrong PIN is noticed',lambda:var('Tad')=='1',8)
     sh('input text 1234; input keyevent 66'); time.sleep(1); sh('locksettings clear --old 1234; locksettings set-disabled true; wm dismiss-keyguard'); off('fad')
-    sh(f'am start -a android.app.action.ADD_DEVICE_ADMIN --ecn android.app.extra.DEVICE_ADMIN {P}/{C}.system.AdminReceiver'); time.sleep(2)
-    for i in range(4):
-        if any('eactivate' in t or 'DEACTIVATE' in t for t in texts()): next((tap(t) for t in texts() if 'eactivate' in t or 'DEACTIVATE' in t),None); time.sleep(1); tap('OK') if at('OK') else None; break
-        sh('input swipe 500 1400 500 400 200'); time.sleep(.7)
+    resign()
     time.sleep(1); same('admin taken away again','AdminReceiver' in sh('dumpsys device_policy | grep -A3 "Enabled Device Admins"'),False)

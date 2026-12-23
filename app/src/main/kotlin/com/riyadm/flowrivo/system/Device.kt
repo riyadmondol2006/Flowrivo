@@ -26,6 +26,7 @@ import com.riyadm.flowrivo.core.StepFailure
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.Inet4Address
 import kotlin.coroutines.resume
@@ -97,7 +98,7 @@ object Places {
     fun provider(ctx: Context, precise: Boolean): String {
         val on = lm(ctx).getProviders(true)
         // Without a network provider the shared one stays silent unless it's asked to be precise, so go to the satellites.
-        val want = if (precise || LocationManager.NETWORK_PROVIDER !in on) listOf(*(if (precise) arrayOf("fused", LocationManager.GPS_PROVIDER) else arrayOf(LocationManager.GPS_PROVIDER, "fused")), LocationManager.NETWORK_PROVIDER) else listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        val want = if (precise) listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else if (LocationManager.NETWORK_PROVIDER !in on) listOf(LocationManager.GPS_PROVIDER, "fused") else listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
         return want.firstOrNull { it in on } ?: throw StepFailure("Location is switched off", Need.LOCATION)
     }
     fun need(ctx: Context) { if (!allowed(ctx)) throw StepFailure("Flowrivo doesn't have permission to use your location", Need.LOCATION) }
@@ -115,11 +116,13 @@ object Places {
     }
     @SuppressLint("MissingPermission")
     fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false): Flow<Location> = callbackFlow {
-        need(ctx)
-        val l = object : LocationListener { override fun onLocationChanged(x: Location) { trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
+        need(ctx); var heard = false
+        val l = object : LocationListener { override fun onLocationChanged(x: Location) { heard = true; trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
         // Yesterday's place says nothing about now.
         last(ctx)?.takeIf { System.currentTimeMillis() - it.time < 900_000 }?.let { trySend(it) }
-        lm(ctx).requestLocationUpdates(provider(ctx, precise), everyMs, metres, l, Looper.getMainLooper())
+        val p = provider(ctx, precise); lm(ctx).requestLocationUpdates(p, everyMs, metres, l, Looper.getMainLooper())
+        // Some phones have network location in name only. When it has said nothing for a while, ask the satellites as well.
+        launch { delay(30_000); if (!heard && p != LocationManager.GPS_PROVIDER && lm(ctx).isProviderEnabled(LocationManager.GPS_PROVIDER) && ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) lm(ctx).requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, metres, l, Looper.getMainLooper()) }
         awaitClose { lm(ctx).removeUpdates(l) }
     }
     fun parse(s: String): Pair<Double, Double>? = s.split(',').let { p -> (p.getOrNull(0)?.trim()?.toDoubleOrNull() ?: return null) to (p.getOrNull(1)?.trim()?.toDoubleOrNull() ?: return null) }

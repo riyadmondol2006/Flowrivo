@@ -11,8 +11,11 @@ import android.service.quicksettings.TileService
 import com.riyadm.flowrivo.Hub
 import com.riyadm.flowrivo.R
 import com.riyadm.flowrivo.core.TileDef
+import com.riyadm.flowrivo.core.leaves
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Android lists tiles by class, so each slot is its own small service. */
@@ -37,8 +40,11 @@ abstract class SlotTile(private val slot: Int) : TileService() {
         fun component(c: Context, slot: Int) = ComponentName(c.packageName, "com.riyadm.flowrivo.system.Tile$slot")
         fun refresh(c: Context, slot: Int) = requestListeningState(c, component(c, slot))
         fun slotOf(n: ComponentName?) = n?.className?.substringAfter("Tile")?.toIntOrNull()
+        /** Slots with something on them, or that a flow is waiting for. */
+        private fun inUse(hub: Hub) = hub.store.now.let { w -> w.tiles.map { it.slot }.toSet() + w.flows.filter { it.enabled }.flatMap { it.trigger.leaves() }.filter { it.type == "fl.tile" }.mapNotNull { (it.args["slot"] ?: "1").trim().toIntOrNull() } }
         /** Only slots in use are offered in the system's tile picker. */
-        fun expose(c: Context, used: Set<Int>) = (1..SLOTS).forEach { s -> c.packageManager.setComponentEnabledSetting(component(c, s), if (s in used || s == 1) 1 else 2, 1) }
+        fun expose(c: Context, used: Set<Int>) { val all = used + Hub.orNull?.let(::inUse).orEmpty(); (1..SLOTS).forEach { s -> val n = component(c, s); val want = if (s in all || s == 1) 1 else 2; if (c.packageManager.getComponentEnabledSetting(n) != want) c.packageManager.setComponentEnabledSetting(n, want, 1) } }
+        fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { inUse(hub) }.distinctUntilChanged().collect { expose(hub.app, it) } }
     }
 }
 /**
