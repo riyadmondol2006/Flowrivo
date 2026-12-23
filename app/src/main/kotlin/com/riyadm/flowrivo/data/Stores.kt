@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import java.io.File
 
 private fun AtomicFile.writeText(s: String) { val o = startWrite(); try { o.write(s.toByteArray()); finishWrite(o) } catch (e: Exception) { failWrite(o); throw e } }
@@ -26,7 +27,10 @@ private class Saver<T : Any>(private val gap: Long, private val now: () -> T, pr
 /** Puts a file we couldn't read out of harm's way. The next save would replace it. */
 private fun setAside(f: File): File? = File(f.parentFile, "${f.nameWithoutExtension}-unreadable-${System.currentTimeMillis()}.${f.extension}").takeIf { k -> runCatching { f.copyTo(k) }.isSuccess || f.renameTo(k) }
 
-/** The user's flows, tasks and screens: one readable JSON file, with undo and per-item history. */
+/** Without the line breaks and indents, which are two thirds of a big project. Backups and shared files keep them for people to read. */
+private val COMPACT = Json(FlowrivoJson) { prettyPrint = false }
+
+/** The user's flows, tasks and screens: one JSON file, with undo and per-item history. */
 class WorkspaceStore(private val ctx: Context, private val scope: CoroutineScope) {
     // Above _ws, because reading the workspace is what sets it.
     var loadProblem: String? = null; private set
@@ -44,7 +48,7 @@ class WorkspaceStore(private val ctx: Context, private val scope: CoroutineScope
     val undoLabel = MutableStateFlow<String?>(null)
     val redoLabel = MutableStateFlow<String?>(null)
 
-    private val saver = Saver(250, { _ws.value }) { check(!stuck) { "The saved workspace must stay as it is" }; file.writeText(FlowrivoJson.encodeToString(Workspace.serializer(), it)) }
+    private val saver = Saver(250, { _ws.value }) { check(!stuck) { "The saved workspace must stay as it is" }; file.writeText(COMPACT.encodeToString(Workspace.serializer(), it)) }
     init { saver.start(scope, _ws); scope.launch(Dispatchers.IO) { delay(30_000); runCatching { tidyHistory(System.currentTimeMillis()) } } }
 
     /** Old versions add up in a big project. Deleted items keep theirs for a month, everything else for three. */
