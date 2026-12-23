@@ -61,22 +61,26 @@ open class MemoryVarStore(initial: Map<String, String> = emptyMap()) : VarStore 
     @Synchronized fun clearAll() { scalars.clear(); arrays.clear() }
 }
 
-/** Task-local variables over shared globals over read-only built-ins such as `%BATT`. */
+/**
+ * Task-local variables over shared globals over read-only built-ins such as `%BATT`.
+ * [own] has what every task knows about itself, such as `%caller1`. A task that sets one of those names itself gets its own value.
+ */
 class ScopedVars(
     val locals: MemoryVarStore,
     private val globals: VarStore,
     private val builtin: (String) -> String? = { null },
+    private val own: VarStore? = null,
 ) : VarStore {
     private fun target(name: String) = if (isGlobalName(name)) globals else locals
-    override fun get(name: String): String? = target(name).get(name) ?: if (isGlobalName(name)) builtin(name) else null
+    override fun get(name: String): String? = target(name).get(name) ?: if (isGlobalName(name)) builtin(name) else own?.get(name)
     override fun set(name: String, value: String?) = target(name).set(name, value)
-    override fun array(name: String) = target(name).array(name)
+    override fun array(name: String) = target(name).array(name).ifEmpty { if (isGlobalName(name)) emptyMap() else own?.array(name).orEmpty() }
     override fun setArray(name: String, values: List<String>?) = target(name).setArray(name, values)
     override fun names() = locals.names() + globals.names()
 }
 
-/** Replaces `%references` in text. Anything that isn't set is left exactly as written. */
-class Expander(private val vars: VarStore) {
+/** Replaces `%references` in text. Anything that isn't set is left exactly as written. [write] can dress up each value first. */
+class Expander(private val vars: VarStore, private val write: ((String) -> String)? = null) {
 
     fun expand(text: String): String = expand(text, 0, Int.MAX_VALUE)
 
@@ -88,10 +92,16 @@ class Expander(private val vars: VarStore) {
         while (i < text.length) {
             if (out.length > limit) { out.append(text, i, text.length); break }
             val c = text[i]
-            if (c == '\\' && text.getOrNull(i + 1) == '%') { out.append('%'); i += 2; continue }
+            if (c == '\\') {
+                // Only backslashes right before a % mean anything: \%name stays as it is, and \\%name is a backslash and then the value.
+                var n = i; while (n < text.length && text[n] == '\\') n++
+                val slashes = n - i
+                if (text.getOrNull(n) != '%') { out.append(text, i, n); i = n } else { repeat(slashes / 2) { out.append(c) }; if (slashes % 2 == 1) { out.append('%'); i = n + 1 } else i = n }
+                continue
+            }
             if (c != '%') { out.append(c); i++; continue }
             val r = reference(text, i, depth)
-            if (r == null) { out.append(c); i++ } else { out.append(r.value).append(r.rest); i = r.end }
+            if (r == null) { out.append(c); i++ } else { out.append(if (write != null && depth == 0) write.invoke(r.value) else r.value).append(r.rest); i = r.end }
         }
         return out.toString()
     }
@@ -121,11 +131,31 @@ class Expander(private val vars: VarStore) {
         val name = m.value
         val end = at + 1 + name.length
         if (t.getOrNull(end) == '(') {
-            val close = matching(t, end, '(', ')') ?: return null
-            val spec = expand(t.substring(end + 1, close), depth + 1, Int.MAX_VALUE)
-            return Ref(arrayRef(name, spec) ?: "%$name($spec)", close + 1)
+            val (spec, stop) = brackets(t, end, depth) ?: return null
+            return Ref(Lists.pick(vars.array(name), spec) ?: "%$name($spec)", stop)
         }
         return structured(name, t, end, depth) ?: vars.get(name)?.let { Ref(it, end) }
+    }
+    /** The expanded text inside the round brackets that open at [at], and where they end. */
+    private fun brackets(t: String, at: Int, depth: Int): Pair<String, Int>? {
+        if (t.getOrNull(at) != '(') return null
+        val close = matching(t, at, '(', ')') ?: return null
+        return expand(t.substring(at + 1, close), depth + 1, Int.MAX_VALUE) to close + 1
+    }
+
+    /** The items, when [text] is nothing but a reference to several of them: `%list()`, `%list(2:4)`, `%json.people()`. Values with commas stay whole. */
+    fun items(text: String): List<String>? {
+        val t = text.trim(); val m = (if (t.startsWith("%")) VAR_NAME.matchAt(t, 1) else null) ?: return null
+        if (!t.endsWith(")")) return null
+        val end = 1 + m.value.length
+        if (t[end] == '(') {
+            val (spec, stop) = brackets(t, end, 0) ?: return null; if (stop != t.length) return null
+            val a = vars.array(m.value)
+            return if (a.isEmpty() && vars.get(m.value) != null) null else Lists.select(a, spec)
+        }
+        val open = t.lastIndexOf('('); val base = vars.get(m.value) ?: return null; if (open < end) return null
+        val path = expand(t.substring(end, open)).let { if (it.startsWith("[") && it.endsWith("]")) it.substring(1, it.length - 1) else if (it.startsWith(".")) it.drop(1) else return null }
+        return Structured.list(base, path, null, true)?.let { Lists.select(Lists.numbered(it), expand(t.substring(open + 1, t.length - 1))) }
     }
 
     private fun matching(t: String, open: Int, o: Char, c: Char): Int? {
@@ -136,39 +166,12 @@ class Expander(private val vars: VarStore) {
         return null
     }
 
-    private fun arrayRef(name: String, spec: String): String? {
-        val a = vars.array(name)
-        val s = spec.trim()
-        fun find(p: String) = a.filterValues { v -> if (p.startsWith("~R")) Regex(p.drop(2)).containsMatchIn(v) else Matching.matches(p, v) }
-        if (a.isEmpty()) return when (s) { "#" -> "0"; else -> null }
-        return when {
-            s == "#" -> a.keys.max().toString()
-            s == "#>" -> a.keys.min().toString()
-            s == "#<" -> a.keys.max().toString()
-            s == ">" -> a[a.keys.min()]
-            s == "<" -> a[a.keys.max()]
-            s == "" || s == ":" -> a.values.joinToString(",")
-            s == "$" -> a.values.random()
-            s.startsWith("$?") -> find(s.drop(2)).values.randomOrNull().orEmpty()
-            s.startsWith("#?") -> find(s.drop(2)).keys.joinToString(",").ifEmpty { "0" }
-            s.startsWith("?") -> find(s.drop(1)).values.joinToString(",")
-            s.startsWith("+") -> a.values.joinToString(s.drop(1))
-            ':' in s -> {
-                val (from, to) = s.split(':', limit = 2)
-                val lo = from.trim().toIntOrNull() ?: a.keys.min()
-                val hi = to.trim().toIntOrNull() ?: a.keys.max()
-                a.filterKeys { it in lo..hi }.values.joinToString(",")
-            }
-            else -> {
-                val idx = s.toIntOrNull() ?: Maths.evalOrNull(s)?.toInt() ?: return null
-                a[idx] ?: a[if (idx < 0) a.keys.max() + 1 + idx else idx]
-            }
-        }
-    }
-
-    /** `%json.user.name`, `%json[user.name]`, `%html[div.price]`, `%csv.Email` */
+    /**
+     * `%json.user.name`, `%json[user.name]`, `%html[div.price]`, `%csv.Email`: the first match.
+     * With brackets behind it, `%json.items()` or `%csv.Email(#)`, all of them, as if it were a list.
+     */
     private fun structured(name: String, t: String, end: Int, depth: Int): Ref? {
-        val next = t.getOrNull(end)
+        val next = t.getOrNull(end); val at = end - name.length - 1
         if (next != '.' && next != '[') return null
         val base = vars.get(name) ?: return null
         val looks = base.trimStart().firstOrNull() ?: return null
@@ -181,43 +184,67 @@ class Expander(private val vars: VarStore) {
                 val am = Regex("[A-Za-z][A-Za-z0-9_-]*").matchAt(t, stop + 3)
                 if (am != null) { attr = am.value; stop = stop + 3 + am.value.length }
             }
-            return Structured.read(base, path, attr)?.let { Ref(it, stop) } ?: Ref(base, close + 1, "[$path]")
+            return found(base, path, attr, t, at, stop, depth) ?: if (Structured.isJson(base)) Ref("%$name[$path]", close + 1) else Ref(base, close + 1, "[$path]")
         }
         if (looks !in "{[<" && '\n' !in base) return null
         // Longest dotted path that resolves wins, so "%page.title.txt" still keeps its ".txt".
-        val m = Regex("(?:\\.[A-Za-z_][A-Za-z0-9_-]*(?:\\(\\d*\\))?)+").matchAt(t, end) ?: return null
+        val m = DOTTED.matchAt(t, end) ?: return null
         var path = m.value
         while (path.isNotEmpty()) {
-            Structured.read(base, path.drop(1), null)?.let { return Ref(it, end + path.length) }
+            found(base, path.drop(1), null, t, at, end + path.length, depth)?.let { return it }
             path = path.substring(0, path.lastIndexOf('.'))
         }
-        return null
+        // JSON without that name in it. Left as written, so "is set" can tell.
+        return if (Structured.isJson(base)) Ref(t.substring(at, end + m.value.length), end + m.value.length) else null
+    }
+    private fun found(base: String, path: String, attr: String?, t: String, at: Int, stop: Int, depth: Int): Ref? {
+        // "items(2)" inside the path picks for itself. Otherwise brackets may follow it.
+        val inner = Regex("(.*)\\((\\d*)\\)").matchEntire(path)
+        if (inner != null) return Structured.list(base, inner.groupValues[1], attr, true)?.let { Lists.pick(Lists.numbered(it), inner.groupValues[2]) ?: if (inner.groupValues[2].isEmpty()) "" else null }?.let { Ref(it, stop) }
+        val many = t.getOrNull(stop) == '('
+        val l = Structured.list(base, path, attr, many) ?: return null
+        if (!many) return l.firstOrNull()?.let { Ref(it, stop) }
+        val (spec, after) = brackets(t, stop, depth) ?: return l.firstOrNull()?.let { Ref(it, stop) }
+        return Ref(Lists.pick(Lists.numbered(l), spec) ?: if (l.isEmpty() && spec.isBlank()) "" else "${t.substring(at, stop)}($spec)", after)
     }
 
-    private companion object { const val MAX_DEPTH = 40; const val DEEP_LIMIT = 5_000_000 }
+    private companion object { const val MAX_DEPTH = 40; const val DEEP_LIMIT = 5_000_000; val DOTTED = Regex("(?:\\.[A-Za-z_][A-Za-z0-9_-]*(?:\\(\\d*\\)(?=\\.[A-Za-z_]))?)+") }
 }
 
 /** Reads values out of JSON, HTML, XML and CSV text. */
 object Structured {
-    fun read(text: String, path: String, attr: String?): String? = all(text, path, attr)?.let { l -> if (l.isEmpty()) null else l.joinToString(",") }
+    /** Stands for the whole thing, for JSON that is a list at the top: `%json[=:=root=:=]()`. */
+    private const val ROOT = "=:=root=:="
 
-    fun all(text: String, path: String, attr: String? = null): List<String>? {
+    /** Everything at [path], or null when there's nothing there. A path that ends in `()` takes lists apart into their items. */
+    fun all(text: String, path: String, attr: String? = null): List<String>? =
+        if (path.endsWith("()")) list(text, path.dropLast(2), attr, true)?.ifEmpty { null } else list(text, path, attr, false)?.ifEmpty { null }
+
+    /** [spread] takes lists apart, which can leave an empty one. */
+    fun list(text: String, path: String, attr: String?, spread: Boolean): List<String>? {
         val s = text.trimStart()
         return when {
-            s.startsWith("{") || s.startsWith("[") -> json(text, path)
+            s.startsWith("{") || s.startsWith("[") -> json(text, path, spread)
             s.startsWith("<") -> markup(text, path, attr)
             '\n' in s || ',' in s -> csv(text, path)
             else -> null
         }
     }
 
-    fun json(text: String, path: String): List<String>? {
-        val root = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return null
-        val parts = path.split('.').filter { it.isNotEmpty() }
-        val exact = walk(listOf(root), parts)
-        val hit = exact.ifEmpty { if (parts.size == 1) deep(root, parts[0]) else emptyList() }
-        return hit.flatMap { if (it is JsonArray && path.endsWith("()")) it else listOf(it) }.map(::text).ifEmpty { null }
+    fun json(text: String, path: String): List<String>? = if (path.endsWith("()")) json(text, path.dropLast(2), true)?.ifEmpty { null } else json(text, path, false)
+    private fun json(text: String, path: String, spread: Boolean): List<String>? {
+        val root = parsed(text) ?: return null
+        val hit = if (path == ROOT || path.isEmpty()) listOf(root) else {
+            val parts = path.split('.').filter { it.isNotEmpty() }
+            walk(listOf(root), parts).ifEmpty { if (parts.size == 1) deep(root, parts[0]) else emptyList() }.ifEmpty { return null }
+        }
+        return hit.flatMap { if (spread && it is JsonArray) it else listOf(it) }.map(::text)
     }
+    /** A loop often reads the same JSON over and over, so the last one is kept. */
+    @Volatile private var kept: Pair<String, JsonElement?>? = null
+    private fun parsed(text: String): JsonElement? { kept?.let { if (it.first == text) return it.second }; return runCatching { Json.parseToJsonElement(text) }.getOrNull().also { kept = text to it } }
+
+    fun isJson(text: String) = text.trimStart().let { it.startsWith("{") || it.startsWith("[") } && parsed(text) != null
 
     private val SEG = Regex("(.*?)(?:\\((\\d*)\\))?")
     private fun walk(from: List<JsonElement>, parts: List<String>): List<JsonElement> {
@@ -241,23 +268,27 @@ object Structured {
         }
         return cur.filter { it !is JsonNull }
     }
+    /** A single name is looked for at any depth. Whatever is inside a match isn't searched again. */
     private fun deep(el: JsonElement, key: String): List<JsonElement> {
         val bare = SEG.matchEntire(key)?.groupValues?.get(1) ?: key
         return when (el) {
-            is JsonObject -> el[bare]?.let { walk(listOf(el), listOf(key)) } ?: el.values.firstNotNullOfOrNull { deep(it, key).ifEmpty { null } }.orEmpty()
-            is JsonArray -> el.firstNotNullOfOrNull { deep(it, key).ifEmpty { null } }.orEmpty()
+            is JsonObject -> if (el[bare].let { it != null && it !is JsonNull }) walk(listOf(el), listOf(key)) else el.values.flatMap { deep(it, key) }
+            is JsonArray -> el.flatMap { deep(it, key) }
             else -> emptyList()
         }
     }
     private fun text(e: JsonElement) = if (e is JsonPrimitive) e.content else e.toString()
 
-    private fun markup(text: String, query: String, attr: String?): List<String>? {
+    private fun markup(text: String, path: String, attribute: String?): List<String>? {
         val isHtml = Regex("<!doctype html|<html|<body|<div|<p[ >]", RegexOption.IGNORE_CASE).containsMatchIn(text.take(2000))
         val doc = if (isHtml) Jsoup.parse(text) else Jsoup.parse(text, "", Parser.xmlParser())
+        if (path == ROOT) return listOf(text)
+        val attr = attribute ?: path.substringAfter("=:=", "").ifEmpty { null }
+        // Square and round brackets already mean something in a reference, so {a=b} and «2» can stand in for them.
+        val query = path.substringBefore("=:=").replace('{', '[').replace('}', ']').replace('«', '(').replace('»', ')')
         val q = query.replace('.', if (isHtml || '[' in query || '#' in query) '.' else ' ')
         val els = runCatching { doc.select(q) }.getOrNull() ?: return null
-        val direct = els.map { if (attr != null) it.attr(attr) else it.text() }.filter { it.isNotEmpty() }
-        return direct.ifEmpty { null }
+        return els.map { when (attr) { null, "text" -> it.text(); "html" -> it.outerHtml(); else -> it.attr(attr) } }.filter { it.isNotEmpty() }.ifEmpty { null }
     }
 
     fun csvRows(text: String): List<List<String>> {
@@ -287,8 +318,9 @@ object Structured {
     private fun csv(text: String, column: String): List<String>? {
         val rows = csvRows(text)
         val head = rows.firstOrNull() ?: return null
-        val m = SEG.matchEntire(column) ?: return null
-        val i = head.indexOfFirst { it.trim().equals(m.groupValues[1].trim(), ignoreCase = true) }
+        // "sheet.Email" works too, so a path copied from JSON still finds its column.
+        val m = SEG.matchEntire(column) ?: return null; val want = m.groupValues[1].trim()
+        val i = head.indexOfFirst { it.trim().equals(want, ignoreCase = true) }.let { x -> if (x >= 0) x else head.indexOfFirst { it.trim().equals(want.substringAfterLast('.'), ignoreCase = true) } }
         if (i < 0) return null
         val col = rows.drop(1).mapNotNull { it.getOrNull(i) }
         val n = m.groupValues[2].toIntOrNull()
