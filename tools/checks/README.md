@@ -2,6 +2,14 @@
 
 They drive a debug build through its browser API and look at what really happened on the device.
 
+Any emulator will do whose name starts with `flowrivo`. These two were used, Android 15 and the oldest supported version, 8.1:
+
+```bash
+echo no | avdmanager create avd -n flowrivo35 -d pixel_6 -k "system-images;android-35;google_apis;x86_64"
+echo no | avdmanager create avd -n flowrivo27 -d pixel -k "system-images;android-27;default;x86_64"
+emulator -avd flowrivo35 -port 5582 -no-window -no-audio -no-snapshot
+```
+
 ```bash
 tools/build.sh :app:assembleDebug
 tools/device.sh emulator-5582 setup 18735            # installs, permissions, browser access, prints the token file
