@@ -72,7 +72,7 @@ if on('quiet'):
 if on('pace'):
     locate(); [pref(k,v) for k,v in (('locationSec','30'),('cellCheckSec','20'),('wifiScanSec','30'),('offCheckSec','60'))]; task('gp',[('var.add',{'name':'Gpn'})])
     flow('gpc',[leaf('place.cell',{'cells':'nowhere'})],'gp'); flow('gpw',[leaf('net.wifi_near',{'ssid':'nowhere'})],'gp'); setv(Gin='-'); task('gin',[('var.set',{'name':'Gin','to':'in'})]); [(emu('geo','fix','2.0','48.0'),time.sleep(1)) for _ in range(3)]; flow('gpl',[leaf('place.near',{'place':'51.5,-0.12','radius':'200'})],'gin'); time.sleep(4)
-    alarms=lambda:sorted(set(re.findall(r'tag=\S*alarm:look\.(\w+)',sh('dumpsys alarm'))));
+    alarms=lambda:sorted(set(re.findall(r'tag=\S*alarm:look\.(\w+)',sh('dumpsys alarm').split('Removal history')[0])));
     # Only what's asked for now. Android also lists what was asked for before.
     def every(): return re.findall(r'@\+([0-9a-z]+)',' '.join(l for l in sh('dumpsys location').split('\n') if re.match(rf'\s*\d+/{P}',l) and 'Request' in l))
     a=every(); ok('no wake-ups for this with the screen on',alarms()==[],alarms()); sh('svc power stayon false; input keyevent 223'); time.sleep(4); b=every(); al=alarms(); ok('with the screen off, towers and Wi-Fi wait for one shared alarm',al==['cell','wifi'],al); print('     location every',sorted(set(a)),'then',sorted(set(b))); sdk>=31 and ok('and location is asked for less often',any('1m' in x for x in b) and not any('1m' in x for x in a),(a,b))
