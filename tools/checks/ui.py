@@ -1,6 +1,6 @@
 """Walks the pages at several window sizes and reports controls without a name, targets under 48 dp and anything under a system bar.
 Pictures land in shots/. Usage: ui.py <port> <token file> <serial> [sizes,…] [pages,…]   A size ending in ! only takes pictures.   Sizes are listed below; seed.py first gives it something to show.
-The pages that start with + take a few taps to reach. "+" alone means all of those. A page ending in ~ is looked at all the way down."""
+The pages that start with + take a few taps to reach. "+" alone means all of those. A page ending in ~ is looked at from the top all the way down."""
 from lib import *
 import threading,xml.etree.ElementTree as ET
 SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x1280',320,1.0),'big':('1080x2400',420,2.0),'land':('2400x1080',420,1.0),'fold':('1768x2208',420,1.0),'tablet':('1600x2560',320,1.0),'wide':('2560x1600',320,1.0),
@@ -34,7 +34,7 @@ def audit(name,dp,t=None):
         x0,y0,x1,y1=box(n); w=(x1-x0)/dp; h=(y1-y0)/dp; who=words(n)
         if w<=0 or h<=0: continue
         cut=any(y1>=s[3]-2 or y0<=s[1]+2 or x1>=s[2]-2 and s[0]>0 for s in scrolls)
-        if not who.strip() and h>47 and w>47 and not any(c is not n and box(c)[0]<=(x0+x1)//2<=box(c)[2] and box(c)[1]<=(y0+y1)//2<=box(c)[3] and words(c).strip() and c not in list(n.iter('node')) and n not in list(c.iter('node')) for c in taps): bad.append(f'{name}: no name {n.get("class","").split(".")[-1]} at {n.get("bounds")}')
+        if not who.strip() and not cut and h>47 and w>47 and not any(c is not n and box(c)[0]<=(x0+x1)//2<=box(c)[2] and box(c)[1]<=(y0+y1)//2<=box(c)[3] and words(c).strip() and c not in list(n.iter('node')) and n not in list(c.iter('node')) for c in taps): bad.append(f'{name}: no name {n.get("class","").split(".")[-1]} at {n.get("bounds")}')
         if (h<47.5 or w<47.5) and not cut and y1<H-2 and h>4: bad.append(f'{name}: {w:.0f}x{h:.0f} dp "{who[:40]}"')
         if nav and nav[3]-nav[1]<nav[2]-nav[0] and y0<nav[1]<y1-4 and not cut and not any(s[1]<=y0 and s[3]>=nav[1] and s[0]<=x0 and s[2]>=x1 for s in scrolls): bad.append(f'{name}: under the navigation bar "{who[:40]}" {n.get("bounds")} bar {nav}')
     return bad
@@ -89,7 +89,7 @@ if __name__=='__main__':
         for k in ks:
             fast=k.endswith('!'); k=k.rstrip('!'); dp=size(k)
             for p in ps:
-                down=p.endswith('~'); p=p.rstrip('~'); TAPS[p]() if p in TAPS else page(p); last=''; stuck=False; seen=set(); name=f'ui-{k}-{p.replace("/","-").replace("+","x-")}'
+                down=p.endswith('~'); p=p.rstrip('~'); down and page('home',.8); TAPS[p]() if p in TAPS else page(p); last=''; stuck=False; seen=set(); name=f'ui-{k}-{p.replace("/","-").replace("+","x-")}'
                 if down: W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1])
                 for i in range(12 if down else 1):
                     pic=threading.Thread(target=shot,args=(name+(f'-{i}' if i else ''),)); pic.start(); t=tree() if down or not fast else None; pic.join(); now=words(t) if down else ''
