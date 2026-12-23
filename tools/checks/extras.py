@@ -1,0 +1,41 @@
+"""Later additions. Names: share (an entry of its own for each flow), lock (projects behind a PIN), countdown (on screens and on a widget), text (copy as text), newest (sorting).
+Usage: extras.py <port> <token file> <serial> [names,…]. Sets a PIN for a moment, so only on an emulator."""
+from lib import *
+emulator_only()
+def bring(**k): return run('bring',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo',**k})}]])['steps'][-1].get('changed')
+def page(p,wait=2.5): sh(f'cmd statusbar collapse; am start -n {P}/{C}.ui.MainActivity --es page {p}'); time.sleep(wait)
+sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
+if on('share') and sdk>=29:
+    setv(Sa='-',Sb='-')
+    for k in 'ab': task('ts'+k,[('var.set',{'name':'S'+k,'to':'%share_text %share_to'})]); flow('fs'+k,[{**leaf('sys.share'),'id':'lshare'+k}],'ts'+k,name='Send to '+k.upper())
+    time.sleep(3); d=sh('dumpsys shortcut'); ok('each flow has an entry in the share menu',all('id=share.fs'+k in d for k in 'ab'),re.findall(r'id=share\.\w+',d)); ok('and Android knows where to send it','ShareActivity' in d and 'com.riyadm.flowrivo.SHARE' in d)
+    go=lambda text,x='': sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT {text} {x} -n {P}/{C}.ui.ShareActivity")
+    go('one','--es android.intent.extra.shortcut.ID share.fsa'); expect('the entry runs its own flow',lambda:var('Sa').startswith('one')); time.sleep(1); ok('and no other',var('Sb')=='-',var('Sb')); ok('without leaving anything in the variables','lshare' not in var('Sa'),var('Sa'))
+    go('two'); expect('the plain entry runs them all',lambda:var('Sa').startswith('two') and var('Sb').startswith('two')); off('fsa'); time.sleep(2); d=sh('dumpsys shortcut'); ok('a flow that is off leaves the menu','id=share.fsa' not in d and 'id=share.fsb' in d); off('fsb')
+if on('lock'):
+    bring(projects=[{'id':'prv','name':'Private'}],flows=[{'id':'fprv','name':'Secret flow','projectId':'prv','enabled':False,'enterTaskId':'tprv','trigger':{'id':'gprv','children':[{'kind':'trigger','id':'lprv','type':'sys.boot'}]}}],tasks=[{'id':'tprv','name':'Secret task','projectId':'prv','steps':[{'id':'sprv','type':'var.set','args':{'name':'x','to':'1'}}]}])
+    page('home'); there=lambda:any('Secret flow'==t for t in texts()); ok('an open project shows its flow',there(),texts()); sh('locksettings set-pin 1111'); 
+    try:
+        # The switch sits in the project's own dialog.
+        tap('All projects') or tap('Switch project'); time.sleep(1); tap('Edit Private'); time.sleep(1); tap('Lock this project'); ok('it can be locked',True); subprocess.run([HERE+'/../device.sh',S,'shot',f'lock-dialog-{S}','30%']); tap('Done'); ok('and stays open while you are here',there(),texts())
+        sh('input keyevent 3'); time.sleep(2); page('home'); ok('after leaving it is shut',not there(),texts())
+        page('tasks'); ok('its tasks too','Secret task' not in texts(),texts()); page('task/tprv'); ok('a link into it is stopped','Private is locked' in texts(),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'locked-{S}','30%'])
+        page('search'); typein('Secret'); ok('search keeps quiet about it',not any(t in('Secret flow','Secret task') for t in texts()),texts())
+        r=run('still',[['fl.run',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
+        page('task/tprv'); tap('Unlock'); time.sleep(3); sh('input text 1111; input keyevent 66'); time.sleep(3); ok('the PIN opens it','Secret task' in texts(),texts())
+    finally: sh('locksettings clear --old 1111'); sh('input keyevent 224; wm dismiss-keyguard')
+if on('countdown'):
+    scr=lambda n,mode: {'id':'scr'+n.lower(),'name':n,'mode':mode,'root':{'id':'r'+n,'type':'column','props':{'padding':'16'},'children':[{'id':'c'+n,'type':'countdown','name':'left','props':{'timer':'Tea','size':'40','text':'Nothing on','align':'center','width':'fill'}}]}}
+    bring(screens=[scr('Clock','DIALOG'),scr('ClockW','WIDGET')]); run('no',[['wid.timer',{'name':'Tea','m':'1'}],['wid.timer',{'name':'Tea','do':'cancel'}]]); run('show',[['scr.show',{'screen':'Clock'}]]); time.sleep(1.5); ok('without a timer it shows its own text','Nothing on' in texts(),texts())
+    secs=lambda:next((int(m[1])*60+int(m[2]) for t in texts() if (m:=re.fullmatch(r'(\d\d):(\d\d)',t))),None)
+    run('go',[['wid.timer',{'name':'Tea','m':'2'}]]); time.sleep(1); a=secs(); time.sleep(5); b=secs(); ok('it counts down',a and b and 3<=a-b<=20 and a<=120,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-{S}','30%'])
+    run('hold',[['wid.timer',{'name':'Tea','do':'pause'}]]); time.sleep(1); a=secs(); time.sleep(3); ok('and stops while paused',a and a==secs(),(a,secs())); run('hide',[['scr.hide',{'screen':'Clock'}]]); sh('input keyevent 3'); time.sleep(1)
+    r=run('wu',[['wid.update',{'widget':'ClockW','add':'true'}]]); time.sleep(3); [tap(t,1) for t in ('Add automatically','ADD AUTOMATICALLY','Add to home screen','Add to Home screen','Add') if t in texts()]; time.sleep(4); sh('input keyevent 3'); time.sleep(2)
+    if secs() is None: sh('input swipe 900 1000 100 1000 200'); time.sleep(1)
+    ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=secs(); time.sleep(6); b=secs(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
+    run('end',[['wid.timer',{'name':'Tea','s':'4','m':'0'}]]); expect('its own text is back at the end',lambda:'Nothing on' in texts(),20)
+if on('text'):
+    task('ttx',[('var.set',{'name':'Mode','to':'home'}),('note.toast',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); sh('input keyevent 3'); v=run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); print('     clipboard:',repr(var('Tclip'))[:300]); off('ftx')
+if on('newest'):
+    bring(tasks=[{'id':f'tn{i}','name':f'Aged {i}','order':50-i,'steps':[]} for i in range(3)]); page('tasks'); tap('Sort and select'); ok('newest first is offered',tap('Newest first',1),texts()); time.sleep(1); l=[t for t in texts() if t.startswith('Aged')]; ok('and sorts by age',l==['Aged 2','Aged 1','Aged 0'],l); tap('Sort and select'); tap('My own order',1)
+print('crash:',re.findall(r'Process: com.riyadm.Flowrivo',subprocess.run(A+['logcat','-d','-b','crash'],capture_output=True,text=True).stdout) or 'none')

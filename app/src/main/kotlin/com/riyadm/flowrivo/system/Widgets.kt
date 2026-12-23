@@ -29,6 +29,7 @@ import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.ui.IconArt
 import com.riyadm.flowrivo.ui.MainActivity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.drop
 import org.json.JSONObject
 import java.util.concurrent.Flow
 
@@ -61,6 +62,10 @@ class FlowWidget : GlanceAppWidget() {
             "box" -> Box(m, Alignment.Center) { n.children.forEach { Node(it, d, x) } }; "spacer" -> Spacer(m.size((p("size").toFloatOrNull() ?: 8f).dp)); "divider" -> Spacer(m.fillMaxWidth().height(1.dp).background(GlanceTheme.colors.outline))
             "icon", "iconbutton" -> Image(ImageProvider(IconArt.glyph(p("icon"), 96, -1)), p("text").ifEmpty { p("icon") }, m.size((p("size").toFloatOrNull() ?: 28f).dp), colorFilter = ColorFilter.tint(c("color") ?: GlanceTheme.colors.primary))
             "image" -> runCatching { IconArt.picture(Hub.get.app, p("image"), 600) }.getOrNull()?.let { Image(ImageProvider(it), p("text").ifEmpty { null }, m, if (p("fit") == "crop") ContentScale.Crop else ContentScale.Fit) }
+            "countdown" -> { val left = Timers.left(p("timer")); if (left?.second != true) Text(left?.let { Timers.clock(it.first) } ?: p("text").ifEmpty { "00:00" }, m, st) else androidx.glance.appwidget.AndroidRemoteViews(android.widget.RemoteViews(Hub.get.app.packageName, com.riyadm.flowrivo.R.layout.countdown).apply {
+                setChronometer(com.riyadm.flowrivo.R.id.countdown, android.os.SystemClock.elapsedRealtime() + left.first, null, true); setChronometerCountDown(com.riyadm.flowrivo.R.id.countdown, true); setTextViewTextSize(com.riyadm.flowrivo.R.id.countdown, android.util.TypedValue.COMPLEX_UNIT_SP, p("size").toFloatOrNull() ?: 14f); IconArt.color(p("color"))?.let { setTextColor(com.riyadm.flowrivo.R.id.countdown, it) }
+                setInt(com.riyadm.flowrivo.R.id.countdown, "setGravity", when (p("align")) { "center" -> android.view.Gravity.CENTER_HORIZONTAL; "end" -> android.view.Gravity.END; else -> android.view.Gravity.START })
+            }, m) }
             "button" -> Box(m.background(c("background") ?: GlanceTheme.colors.primary).cornerRadius(20.dp).padding(16.dp, 10.dp), Alignment.Center) { Text(p("text"), style = TextStyle(c("color") ?: GlanceTheme.colors.onPrimary, 14.sp, FontWeight.Medium)) }
             "progress" -> { val v = p("value").toFloatOrNull(); val mx = p("max").toFloatOrNull() ?: 100f; if (v == null) LinearProgressIndicator(m.fillMaxWidth()) else LinearProgressIndicator((v / mx).coerceIn(0f, 1f), m.fillMaxWidth()) }
             "switch", "checkbox" -> { val on = truthy(x.expand("%" + cleanName(n.props["var"].orEmpty()))); Row(m.clickable(tap(n, d, "change", "${!on}")), verticalAlignment = Alignment.CenterVertically) { Image(ImageProvider(IconArt.glyph(if (on) "check" else "close", 72, -1)), if (on) "On" else "Off", GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(if (on) GlanceTheme.colors.primary else GlanceTheme.colors.outline)); Spacer(GlanceModifier.width(8.dp)); Text(p("text"), style = st) } }
@@ -90,6 +95,13 @@ object Widgets {
                 val was = shown.put(id, now); if (was != null && was != now || was == null && now.isNotEmpty()) refresh(hub, id)
             } }
         }
+    }
+    /** Countdowns on widgets run by themselves, but not across a start, a pause or the end. */
+    fun followTimers(hub: Hub) = hub.scope.launch {
+        Timers.changed.drop(1).collect { runCatching { GlanceAppWidgetManager(hub.app).getGlanceIds(FlowWidget::class.java).forEach { id ->
+            var screen: String? = null; updateAppWidgetState(hub.app, id) { screen = it[DEF] }
+            if (hub.store.now.screens.firstOrNull { it.id == screen }?.root?.walk()?.any { it.type == "countdown" } == true) refresh(hub, id)
+        } } }
     }
     suspend fun refresh(hub: Hub, id: GlanceId) { updateAppWidgetState(hub.app, id) { it[TICK] = "${System.nanoTime()}" }; FlowWidget().update(hub.app, id) }
     suspend fun assign(c: Context, appWidgetId: Int, screen: String?) { val id = GlanceAppWidgetManager(c).getGlanceIdBy(appWidgetId); updateAppWidgetState(c, id) { if (screen == null) it.remove(DEF) else it[DEF] = screen }; FlowWidget().update(c, id) }

@@ -36,7 +36,7 @@ abstract class SlotTile(private val slot: Int) : TileService() {
         if (d?.collapse == true) Access.service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE.takeIf { Build.VERSION.SDK_INT >= 31 } ?: 1)
     }
     companion object {
-        const val SLOTS = 40
+        const val SLOTS = 50
         fun component(c: Context, slot: Int) = ComponentName(c.packageName, "com.riyadm.flowrivo.system.Tile$slot")
         fun refresh(c: Context, slot: Int) = requestListeningState(c, component(c, slot))
         fun slotOf(n: ComponentName?) = n?.className?.substringAfter("Tile")?.toIntOrNull()
@@ -100,3 +100,13 @@ class Tile37 : SlotTile(37)
 class Tile38 : SlotTile(38)
 class Tile39 : SlotTile(39)
 class Tile40 : SlotTile(40)
+class Tile41 : SlotTile(41)
+class Tile42 : SlotTile(42)
+class Tile43 : SlotTile(43)
+class Tile44 : SlotTile(44)
+class Tile45 : SlotTile(45)
+class Tile46 : SlotTile(46)
+class Tile47 : SlotTile(47)
+class Tile48 : SlotTile(48)
+class Tile49 : SlotTile(49)
+class Tile50 : SlotTile(50)

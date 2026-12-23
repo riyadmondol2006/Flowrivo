@@ -58,7 +58,7 @@ object ExportPlan {
     val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
     private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
     fun tile(slot: Int) = "$SPACE.system.Tile$slot"
-    private const val SLOTS = 40
+    private const val SLOTS = com.riyadm.flowrivo.system.SlotTile.SLOTS
 
     /** Variables that only work with a permission, though no step mentions it. */
     private val readers: List<Pair<Regex, Need>> = listOf("SSID|WIFII|LOC|LOCACC|LOCALT|LOCSPD|LOCTMS|CELLID|CELLSIG|CELLSRV" to Need.LOCATION, "MTRACK|MARTIST|MALBUM|MAPP|NTITLE" to Need.NOTIFICATION_ACCESS, "APP|APPNAME|LAPP" to Need.USAGE_ACCESS, "SMSR[A-Z]" to Need.SMS, "CO?(NUM|NAME|DATE|TIME|DUR)" to Need.CALL_LOG, "CO?NAME|SMSRN" to Need.CONTACTS, "CELLSRV" to Need.PHONE, "CALS|CALTITLE|CALDESCR|CALLOC" to Need.CALENDAR, "HEART" to Need.SENSORS, "WIN" to Need.ACCESSIBILITY, "STEPS" to Need.ACTIVITY).map { (k, v) -> Regex(k) to v }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's share menu shows an entry of its own for each flow that waits for something shared. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="com.riyadm.flowrivo.ui.ShareActivity"><data android:mimeType="*/*" /><category android:name="com.riyadm.flowrivo.SHARE" /></share-target>
+</shortcuts>

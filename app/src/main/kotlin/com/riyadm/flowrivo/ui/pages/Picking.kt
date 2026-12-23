@@ -54,7 +54,9 @@ class Moving<T>(val shown: List<T>, val state: ReorderableLazyListState, private
 /** Puts [shown] in their new order and leaves everything that isn't on show where it was. */
 fun <T> List<T>.rearranged(shown: List<String>, id: (T) -> String, order: (T) -> Int, set: (T, Int) -> T): List<T> {
     val all = sortedBy(order); val mine = shown.toSet(); val byId = associateBy(id); val next = shown.mapNotNull { byId[it] }.iterator()
-    return all.map { if (id(it) in mine && next.hasNext()) next.next() else it }.mapIndexed { i, x -> set(x, i) }
+    // The list itself stays as it is: where something stands in it tells how old it is.
+    val place = all.map { if (id(it) in mine && next.hasNext()) id(next.next()) else id(it) }.withIndex().associate { it.value to it.index }
+    return map { set(it, place.getValue(id(it))) }
 }
 
 /** Every item of a workspace has its own id, so one set of changes fits flows, tasks and screens alike. */
@@ -65,9 +67,10 @@ fun Workspace.tagged(ids: Set<String>, tag: String, on: Boolean): Workspace { fu
 fun Workspace.switched(ids: Set<String>, on: Boolean) = copy(flows = flows.map { if (it.id in ids && (!on || it.trigger.leaves().isNotEmpty())) it.copy(enabled = on, needsReview = it.needsReview && !on) else it })
 /** Copies land right below what they were made from, switched off so they don't both answer the same trigger. */
 fun Workspace.doubled(ids: Set<String>): Workspace {
-    fun <T> twice(l: List<T>, id: (T) -> String, order: (T) -> Int, set: (T, Int) -> T, copy: (T) -> T) = if (l.none { id(it) in ids }) l else l.sortedBy(order).flatMap { if (id(it) in ids) listOf(it, copy(it)) else listOf(it) }.mapIndexed { i, x -> set(x, i) }
-    return copy(flows = twice(flows, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy", enabled = false) }, tasks = twice(tasks, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy", asAction = false) }, screens = twice(screens, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy") })
+    fun <T> twice(l: List<T>, id: (T) -> String, order: (T) -> Int, set: (T, Int) -> T, copy: (T) -> T) = if (l.none { id(it) in ids }) l else l.sortedBy(order).flatMap { if (id(it) in ids) listOf(it, copy(it)) else listOf(it) }.let { all -> val place = all.withIndex().associate { (i, x) -> id(x) to i }; val old = l.map(id).toSet(); (l + all.filter { id(it) !in old }).map { set(it, place.getValue(id(it))) } }
+    return copy(flows = twice(flows, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy", enabled = false, trigger = it.trigger.renewed() as TriggerNode.Group) }, tasks = twice(tasks, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy", asAction = false) }, screens = twice(screens, { it.id }, { it.order }, { x, o -> x.copy(order = o) }) { it.copy(id = newId(), name = it.name + " copy") })
 }
+private fun TriggerNode.renewed(): TriggerNode = when (this) { is TriggerNode.Leaf -> copy(id = newId()); is TriggerNode.Group -> copy(id = newId(), children = children.map { it.renewed() }) }
 fun Workspace.tagsOf(ids: Collection<String>): List<String> { val s = ids.toSet(); return (flows.filter { it.id in s }.flatMap { it.tags } + tasks.filter { it.id in s }.flatMap { it.tags }).distinct().sortedBy { it.lowercase() } }
 
 fun shareAll(hub: Hub, ids: Set<String>, title: String) { val w = hub.store.now; Sharing.send(hub, hub.backups.export(w.flows.filter { it.id in ids }, w.tasks.filter { it.id in ids }, w.screens.filter { it.id in ids }, title)) }

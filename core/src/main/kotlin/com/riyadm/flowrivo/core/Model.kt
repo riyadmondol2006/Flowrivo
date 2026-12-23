@@ -63,6 +63,8 @@ data class Project(
     val icon: String = "folder",
     val order: Int = 0,
     val note: String = "",
+    /** Opens only with a fingerprint or the phone's PIN. */
+    val locked: Boolean = false,
 ) {
     companion object { const val DEFAULT_ID = "home" }
 }

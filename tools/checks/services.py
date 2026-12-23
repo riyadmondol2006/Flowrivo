@@ -25,8 +25,8 @@ def pref(k,v):
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('tiles'):
-    setv(Ttl='0',Tte='0'); task('ttl',[('var.set',{'name':'Ttl','to':'%Ttl,%tile'})]); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,40)]
-    r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,41)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
+    setv(Ttl='0',Tte='0'); task('ttl',[('var.set',{'name':'Ttl','to':'%Ttl,%tile'})]); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,50)]
+    r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,51)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
     for b in range(1,41,2):
@@ -37,9 +37,9 @@ if on('tiles'):
         for n in names: sh(f'cmd statusbar click-tile {n}'); time.sleep(.4)
         time.sleep(1.2); sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
     if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in (1,2)))
-    time.sleep(2); same('all 40 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,41))); same('and fire their trigger',N('Tte'),3)
+    time.sleep(2); same('all 50 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,51))); same('and fire their trigger',N('Tte'),3)
     sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
-    run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,41)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,40)]
+    run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,51)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,50)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))
     for allow in ('false','true'):

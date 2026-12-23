@@ -20,6 +20,8 @@ import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.ui.IconArt
 import com.riyadm.flowrivo.ui.MainActivity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
 
 class Notices(private val ctx: Context, private val hub: Hub) {
@@ -99,9 +101,15 @@ object Timers {
     private class T(var end: Long, var left: Long?, val task: String?, val show: Boolean, var job: Job?)
     private val all = ConcurrentHashMap<String, T>()
     fun names() = all.keys.toList()
+    /** Goes up whenever a timer starts, stops, pauses or runs out. */
+    val changed = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Milliseconds left, and whether it's counting. Nothing when there's no such timer. */
+    fun left(name: String, now: Long = System.currentTimeMillis()): Pair<Long, Boolean>? = all[name.trim()]?.let { t -> (t.left ?: (t.end - now)).coerceAtLeast(0) to (t.left == null) }
+    /** Rounds up, so a timer of one minute starts at 01:00 and shows 00:00 only when it's over. */
+    fun clock(ms: Long): String { val s = (ms + 999) / 1000; val m = s / 60 % 60; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, m, s % 60) else "%02d:%02d".format(m, s % 60) }
     private fun arm(hub: Hub, name: String, t: T) { t.job = hub.scope.launch { hub.alarms.until("timer.$name", t.end); all.remove(name, t); save(hub); hub.notices.timerGone(name); hub.signals.timers.tryEmit(name); t.task?.let { hub.runTask(it, mapOf("timer" to name), "Timer $name") } }; if (t.show) hub.notices.timer(name, t.end, null) }
     private fun sp(hub: Hub) = hub.app.getSharedPreferences("timers", Context.MODE_PRIVATE)
-    @Synchronized private fun save(hub: Hub) = sp(hub).edit().clear().apply { all.forEach { (n, t) -> putString(n, "${t.end}|${t.left ?: ""}|${t.show}|${t.task.orEmpty()}") } }.apply()
+    @Synchronized private fun save(hub: Hub) = sp(hub).edit().clear().apply { all.forEach { (n, t) -> putString(n, "${t.end}|${t.left ?: ""}|${t.show}|${t.task.orEmpty()}") } }.apply().also { changed.value++ }
     /** Timers outlive the process. One that ran out while the phone was off finishes now. */
     @Synchronized fun restore(hub: Hub) = sp(hub).all.forEach { (n, v) ->
         val p = (v as? String)?.split('|', limit = 4)?.takeIf { it.size == 4 } ?: return@forEach
@@ -158,7 +166,12 @@ object Shortcuts {
     internal fun fits(secret: String, task: String, key: String?) = java.security.MessageDigest.isEqual(keyFor(secret, task).toByteArray(), key.orEmpty().toByteArray())
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
     fun opens(hub: Hub, task: String, key: String?) = hub.app.getSharedPreferences("engine", 0).getString("shortcutSecret", null)?.let { fits(it, task, key) } == true
-    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) }) } }
+    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + sharing(hub.store.now).map { share(hub, it) }) } }
+    const val SHARE = "share."
+    /** Flows that wait for something shared. Android shows only a few, so the ones on top of your list come first. */
+    private fun sharing(w: Workspace) = if (Build.VERSION.SDK_INT < 29) emptyList() else w.flows.filter { f -> f.enabled && f.trigger.leaves().any { it.type == "sys.share" } }.sortedBy { it.order }.take(8)
+    private fun share(hub: Hub, f: FlowDef) = ShortcutInfoCompat.Builder(hub.app, SHARE + f.id).setShortLabel(f.name.ifBlank { "Flowrivo" }).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, hub.store.now.task(f.enterTaskId)?.icon ?: "flow", 192))).setCategories(setOf("com.riyadm.flowrivo.SHARE")).setLongLived(true).setRank(9).setExcludedFromSurfaces(ShortcutInfoCompat.SURFACE_LAUNCHER).setIntent(MainActivity.link(hub.app, "flow/${f.id}")).build()
+    fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
     /** The answer to an app that asked for a shortcut. */
     fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))
     fun pin(hub: Hub, t: TaskDef, label: String?, icon: String?) { if (!ShortcutManagerCompat.requestPinShortcut(hub.app, info(hub, t, label, icon), null)) throw StepFailure("Your home screen doesn't support shortcuts") }
