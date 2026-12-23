@@ -181,8 +181,9 @@ class Engine(private val hub: Hub) {
                 currentCoroutineContext().ensureActive()
                 if (SystemClock.elapsedRealtime() - began > 300_000) tries = 0
                 emit(In(leaf, null, e))
-                // Permissions can be granted later, so keep trying at a gentle pace.
-                delay((5_000L * (1 shl tries.coerceAtMost(5))).coerceAtMost(120_000)); tries++
+                // Permissions can be granted later, so keep trying at a gentle pace, and at once when somebody comes back to Flowrivo.
+                val pause = (5_000L * (1 shl tries.coerceAtMost(5))).coerceAtMost(120_000); tries++
+                if ((e as? StepFailure)?.fix == null) delay(pause) else withTimeoutOrNull(pause) { hub.signals.visits.drop(1).first(); tries = 0; delay(1000) }
                 emit(In(leaf, null, Retry()))
             }
         }
@@ -236,11 +237,11 @@ class Engine(private val hub: Hub) {
         val on = isOn(f.id); val turn = turns.join(f.id, task.id)
         hub.scope.launch { turn.take(f.inOrder, { note(f.id, "${task.name} waits for ${hub.store.now.task(it)?.name ?: "the task before it"} to finish") }) {
             byPriority(f.priority)
-            val before = if (f.restoreOnExit && on) DeviceSnapshot.take(hub.app).also { putBack.begin(f.id, it); if (!isOn(f.id)) putBack.end(f.id) } else null
+            val before = if (f.restoreOnExit && on) Switches.take(hub).also { putBack.begin(f.id, it); if (!isOn(f.id)) putBack.end(f.id) } else null
             try { hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), f.name, f.id)) } finally {
                 if (before != null) {
-                    val back = putBack.finish(f.id, before, DeviceSnapshot.take(hub.app))
-                    if (back != null) DeviceSnapshot.restore(hub.app, back) else if (isOn(f.id)) sp.edit().putString("keep.${f.id}", DeviceSnapshot.write(putBack.kept(f.id))).apply()
+                    val back = putBack.finish(f.id, before, Switches.after(hub))
+                    if (back != null) Switches.restore(hub, back)?.let { note(f.id, it) } else if (isOn(f.id)) sp.edit().putString("keep.${f.id}", DeviceSnapshot.write(putBack.kept(f.id))).apply()
                 }
             }
         } }
@@ -271,7 +272,7 @@ class Engine(private val hub: Hub) {
         if (refused && task != null) note(f.id, "Ended. ${task.name} was left out, because the flow's task didn't run")
         val turn = turns.join(f.id, task?.id.orEmpty())
         hub.scope.launch { turn.take(f.inOrder && task != null && !refused, { note(f.id, "Ended. ${task?.name} waits for ${hub.store.now.task(it)?.name ?: "the task before it"} to finish") }) {
-            putBack.end(f.id)?.let { DeviceSnapshot.restore(hub.app, it) }
+            putBack.end(f.id)?.let { Switches.restore(hub, it) }?.let { note(f.id, it) }
             if (task != null && !refused) hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), "${f.name}: ${why.lowercase()}", f.id))
         } }
         retire(f)

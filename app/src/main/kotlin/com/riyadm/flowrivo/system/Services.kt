@@ -36,6 +36,7 @@ import com.riyadm.flowrivo.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
@@ -123,11 +124,12 @@ class Access : AccessibilityService() {
     }
     /** The app in use first, then other apps, then the status bar and the like. */
     fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.sortedBy { w -> (if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 2) + if (w.isActive || w.isFocused) 0 else 1 }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
-    /** Top to bottom, one window after the other, the way a person would read it. */
-    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence {
-        // Android answers from memory until it hears of a change, and web pages only report changes to services that ask for all of them, which would cost battery all day.
-        if (Build.VERSION.SDK_INT >= 33) clearCache()
-        val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); if (web(n)) n.refresh(); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
+    /**
+     * Top to bottom, one window after the other, the way a person would read it.
+     * Android remembers what it told us before and doesn't notice that a page has scrolled since, so each look starts from nothing.
+     * Web pages only report changes to services that ask for all of them, which would cost battery all day, so they are asked again by name.
+     */
+    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val clean = Build.VERSION.SDK_INT >= 33 && clearCache(); val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); if (!clean) { if (!n.refresh()) continue } else if (web(n)) n.refresh(); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
     private fun web(n: AccessibilityNodeInfo) = n.className?.endsWith("WebView") == true
     /** Everything on screen. A web page only starts to describe itself once somebody asks, so an empty one gets a moment. */
     suspend fun settled(): List<AccessibilityNodeInfo> { for (i in 1..5) { val l = nodes().toList(); if (l.none { web(it) && it.childCount == 0 && it.isVisibleToUser }) return l; delay(200) }; return nodes().toList() }
@@ -135,7 +137,8 @@ class Access : AccessibilityService() {
     companion object {
         @Volatile var service: Access? = null; private set
         val ready = MutableStateFlow(0)
-        val keyRules = ConcurrentHashMap<String, KeyRule>()
+        /** Filed under whoever watches, so an old watcher can't take away the rule of the one that replaced it. */
+        val keyRules = ConcurrentHashMap<Any, KeyRule>()
         fun enabled(c: Context) = service != null || Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { ComponentName.unflattenFromString(it)?.let { n -> n.packageName == c.packageName && n.className == Access::class.java.name } == true }
         fun need(): Access = service ?: throw StepFailure("Turn on Flowrivo's accessibility service", Need.ACCESSIBILITY)
         fun notesAllowed(c: Context) = c.getSystemService(NotificationManager::class.java).let { if (Build.VERSION.SDK_INT >= 27) it.isNotificationListenerAccessGranted(ComponentName(c, NoteListener::class.java)) else true }
@@ -235,13 +238,22 @@ object Logs {
     data class Line(val tag: String, val text: String, val pid: String, val level: String)
     private val rx = Regex("^\\S+ \\S+\\s+(\\d+)\\s+\\d+ ([VDIWEF]) (.*?)\\s*: (.*)$")
     /** Since Android 13 having the permission isn't enough: until someone says yes on screen, all we get is our own lines. */
-    private fun shut(): Boolean {
+    private suspend fun shut(hub: Hub): Boolean = asking.withLock {
         if (Build.VERSION.SDK_INT < 33) return false
+        // Behind other apps the answer is always no, and Android remembers that no for a minute. Asking there would keep the question from ever showing up.
+        // After somebody said no it waits until Flowrivo is opened again.
+        val visit = hub.signals.visits.value; if (visit == refused || !front()) return true
+        closed().also { if (it) refused = visit }
+    }
+    private fun front() = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    private val asking = kotlinx.coroutines.sync.Mutex()
+    private var refused = -1
+    private fun closed(): Boolean {
         val uid = Process.myUid(); val mine = setOf("$uid", "u${uid / 100_000}_a${uid % 100_000 - 10_000}"); val line = Regex("^\\d\\S* \\S+\\s+(\\S+)\\s+\\d+\\s+\\d+ [VDIWEF] .*")
         return runCatching { ProcessBuilder("logcat", "-d", "-v", "threadtime", "-v", "uid", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { line.matchEntire(it)?.groupValues?.get(1) }.none { it !in mine } } }.getOrDefault(true)
     }
     fun watch(hub: Hub, tag: String?): Flow<Line> = flow {
-        val root = shut(); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
+        val root = shut(hub); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
         emitAll(read(tag, root))
     }.flowOn(Dispatchers.IO)
     private fun read(tag: String?, root: Boolean): Flow<Line> = callbackFlow {
@@ -259,6 +271,8 @@ class Keyboard : InputMethodService() {
     override fun onStartInput(i: EditorInfo?, r: Boolean) { live = this }
     override fun onFinishInputView(f: Boolean) { Hub.orNull?.signals?.keyboardOpen?.value = false }
     override fun onDestroy() { if (live === this) live = null; super.onDestroy() }
+    /** Whether a text box is waiting for text. Android keeps us connected to windows that have none, and what is typed there is lost. */
+    val ready get() = currentInputConnection != null && currentInputEditorInfo.let { it != null && it.inputType != android.text.InputType.TYPE_NULL }
     fun type(s: String) = currentInputConnection?.commitText(s, 1) ?: false
     fun key(code: Int) { currentInputConnection?.let { c ->
         // Many text boxes ignore a plain Backspace key from a keyboard and wait to be told what to delete.
@@ -271,21 +285,30 @@ class Keyboard : InputMethodService() {
 /** Google's assistant opens this for "search for good night in Flowrivo", with what was said. */
 class PhraseActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val said = runCatching { intent.getStringExtra(SearchManager.QUERY) }.getOrNull().orEmpty().take(1000); if (said.isNotBlank()) Hub.orNull?.signals?.extra?.tryEmit(mapOf("type" to "assistant", "phrase" to said)); finish() } }
 
-class Assistant : VoiceInteractionService()
+class Assistant : VoiceInteractionService() {
+    override fun onReady() { super.onReady(); live = this }
+    override fun onShutdown() { super.onShutdown(); if (live === this) live = null }
+    companion object {
+        @Volatile private var live: Assistant? = null
+        /** Looks at the screen the way the assistant gesture does. False when Android hasn't started us as the assistant. */
+        fun look(): Boolean { val a = live ?: return false; a.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_ASSIST); return true }
+    }
+}
 class AssistantSessions : VoiceInteractionSessionService() { override fun onNewSession(b: Bundle?): VoiceInteractionSession = Session(this) }
 class AssistantRecognizer : android.speech.RecognitionService() { override fun onStartListening(i: Intent?, c: Callback?) { c?.error(android.speech.SpeechRecognizer.ERROR_CLIENT) } override fun onCancel(c: Callback?) {} override fun onStopListening(c: Callback?) {} }
 private class Session(c: Context) : VoiceInteractionSession(c) {
     private val app = c
     override fun onCreate() { super.onCreate(); setUiEnabled(false) }
-    @androidx.annotation.RequiresApi(29) override fun onHandleAssist(s: AssistState) {
-        val out = ArrayList<String>(); val st = s.assistStructure
+    @androidx.annotation.RequiresApi(29) override fun onHandleAssist(s: AssistState) = tell(s.assistStructure, s.assistContent)
+    @Deprecated("") override fun onHandleAssist(d: Bundle?, st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) { if (Build.VERSION.SDK_INT < 29) tell(st, c) }
+    private fun tell(st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) {
+        val out = ArrayList<String>()
         fun walk(n: android.app.assist.AssistStructure.ViewNode) { n.text?.let { if (it.isNotBlank()) out += it.toString() }; for (i in 0 until n.childCount) walk(n.getChildAt(i)) }
         st?.let { for (i in 0 until it.windowNodeCount) walk(it.getWindowNodeAt(i).rootViewNode) }
-        val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to out.joinToString("\n"), "assist_url" to s.assistContent?.webUri?.toString().orEmpty())
+        val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to out.joinToString("\n"), "assist_url" to c?.webUri?.toString().orEmpty())
         waiting.getAndSet(null)?.complete(m) ?: Hub.orNull?.signals?.assists?.tryEmit(m)
         hide()
     }
-    @Deprecated("") override fun onHandleAssist(d: Bundle?, st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) { if (Build.VERSION.SDK_INT < 29) { val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to ""); waiting.getAndSet(null)?.complete(m) ?: Hub.orNull?.signals?.assists?.tryEmit(m); hide() } }
     companion object { val waiting get() = AssistWait.next }
 }
 object AssistWait { val next = java.util.concurrent.atomic.AtomicReference<CompletableDeferred<Map<String, String>>?>(null) }
@@ -305,25 +328,47 @@ object MediaKeys {
         byTask = on; settle(hub)
     }
     /** Flows that want the buttons for as long as they're switched on, whatever a task does meanwhile. */
-    private val holders = HashSet<String>()
+    private val holders = HashSet<Any>()
     private var byTask = false
-    fun hold(hub: Hub, id: String) = Handler(Looper.getMainLooper()).post { holders += id; settle(hub) }
-    fun letGo(id: String) = Handler(Looper.getMainLooper()).post { if (holders.remove(id)) Hub.orNull?.let { settle(it) } }
+    fun hold(hub: Hub, id: Any) = Handler(Looper.getMainLooper()).post { holders += id; settle(hub) }
+    fun letGo(id: Any) = Handler(Looper.getMainLooper()).post { if (holders.remove(id)) Hub.orNull?.let { settle(it) } }
     private fun settle(hub: Hub) {
         val want = byTask || holders.isNotEmpty(); if (want == on) return
+        val am = hub.app.getSystemService(AudioManager::class.java); am.unregisterAudioPlaybackCallback(watch)
         session?.release(); session = null
-        if (!want) return
+        if (!want) { hub.scope.launch(Dispatchers.IO) { hush() }; return }
+        players = playing(am.activePlaybackConfigurations); am.registerAudioPlaybackCallback(watch, Handler(Looper.getMainLooper()))
         session = android.media.session.MediaSession(hub.app, "Flowrivo buttons").apply {
             setPlaybackState(android.media.session.PlaybackState.Builder().setActions(0x3FF).setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 0f).build())
             setCallback(object : android.media.session.MediaSession.Callback() { override fun onMediaButtonEvent(i: Intent): Boolean { @Suppress("DEPRECATION") val e = i.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
                 val n = name(e.keyCode) ?: return false
                 hub.signals.mediaButtons.tryEmit(KeyPress(e.keyCode, n, e.action == KeyEvent.ACTION_DOWN, false)); return true } }, Handler(Looper.getMainLooper())); isActive = true
         }
-        // Android hands the buttons to whichever app last made a sound, so make one nobody can hear.
-        hub.scope.launch(Dispatchers.IO) { runCatching {
-            val n = 4410; val t = android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(44_100).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
-            try { t.write(ShortArray(n), 0, n); t.play(); delay(400) } finally { t.release() }
-        } }
+        claim(hub)
     }
+
+    /** Android hands the buttons to whoever plays something, and to the last one who did when it's quiet. So play something nobody can hear, for as long as a player is going. */
+    private fun claim(hub: Hub) { hub.scope.launch(Dispatchers.IO) { runCatching {
+        val t = silence(); val old = one.withLock { voice.also { voice = t } }; t.play(); old?.release()
+        delay(400); if (players.isEmpty() || !on) hush(t)
+    } } }
+    private suspend fun hush(only: android.media.AudioTrack? = null) = one.withLock { if (only == null || voice === only) { voice?.release(); voice = null } }
+    private fun silence(): android.media.AudioTrack {
+        val n = 44_100
+        return android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(OURS).build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(n).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
+            .apply { write(ShortArray(n), 0, n); setLoopPoints(0, n, -1) }
+    }
+    private val one = kotlinx.coroutines.sync.Mutex()
+    private var voice: android.media.AudioTrack? = null
+    /** The players going right now, without ourselves. Android doesn't say who they are, so our own silence carries a mark no music has. */
+    @Volatile private var players = emptyList<android.media.AudioPlaybackConfiguration>()
+    private const val OURS = android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
+    private fun playing(l: List<android.media.AudioPlaybackConfiguration>) = l.filter { it.audioAttributes.let { a -> a.contentType != OURS && a.usage in setOf(android.media.AudioAttributes.USAGE_MEDIA, android.media.AudioAttributes.USAGE_GAME, android.media.AudioAttributes.USAGE_UNKNOWN) } }
+    /** Two apps that both want the buttons would otherwise take them from each other without end. */
+    private val calm = LoopGuard(8, 60_000, 60_000)
+    private val watch = object : AudioManager.AudioPlaybackCallback() { override fun onPlaybackConfigChanged(l: MutableList<android.media.AudioPlaybackConfiguration>) {
+        val hub = Hub.orNull ?: return; val was = players; players = playing(l)
+        if (players.isEmpty()) { if (was.isNotEmpty()) hub.scope.launch(Dispatchers.IO) { hush() } } else if (players.any { it !in was } && calm.allows(SystemClock.elapsedRealtime())) claim(hub)
+    } }
 }

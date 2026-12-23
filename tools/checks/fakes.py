@@ -1,7 +1,7 @@
 """Stand-ins for the services actions talk to, on this computer only: a web server with every awkward habit, OpenAI, Anthropic,
 Google and Home Assistant look-alikes, a Drive, an MQTT broker and echo sockets. start() returns the log of what arrived."""
-import base64,hashlib,http.server,io,json,re,socket,socketserver,struct,threading,time,urllib.parse,zlib
-HTTP,MQTT,TCP=18300,18301,18302
+import base64,hashlib,http.server,io,json,os,re,socket,socketserver,struct,threading,time,urllib.parse,zlib
+HTTP,MQTT,TCP=(int(os.environ.get('FAKES','18300'))+i for i in range(3))
 log=[]; files={}; retained={}; subs=[]; ids=iter(range(1,10**6))
 def png(w=48,h=32,rgb=(200,30,30)):
     raw=b''.join(b'\0'+bytes(rgb)*w for _ in range(h)); c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))

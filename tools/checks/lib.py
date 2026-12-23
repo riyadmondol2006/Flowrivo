@@ -5,7 +5,13 @@ sys.argv=[sys.argv[0],'-',sys.argv[1],sys.argv[2],sys.argv[3]]+sys.argv[4:]
 exec(open(HERE+'/../device_test.py').read().split("if __name__")[0])
 S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo'
 if S.startswith('emulator-') and not (subprocess.run(['adb','-s',S,'emu','avd','name'],capture_output=True,text=True).stdout or 'flowrivo').startswith('flowrivo'): sys.exit(S+" belongs to another project")
-def sh(c): return subprocess.run(A+['shell',c],capture_output=True,text=True).stdout.strip()
+def sh(c):
+    # On a busy computer adb loses the phone for a moment, and an empty answer looks like a finding.
+    for i in range(4):
+        r=subprocess.run(A+['shell',c],capture_output=True,text=True)
+        if not re.match(r'(adb: |error: )',r.stderr): break
+        time.sleep(1)
+    return r.stdout.strip()
 def emu(*c): return subprocess.run(A+['emu',*c],capture_output=True,text=True).stdout.strip()
 def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':{k:str(v) for k,v in a.items()}} for n,(t,a) in enumerate(steps)]})
 def flow(i,trig,enter=None,exit=None,mode='ALL',**k):
@@ -38,7 +44,9 @@ def nodes():
 def at(t):
     for a in nodes():
         if a.get('text')==t or a.get('content-desc','').startswith(t): x=list(map(int,re.findall(r'\d+',a['bounds']))); return (x[0]+x[2])//2,(x[1]+x[3])//2
-sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
+sdk=int(next((v for v in (sh('getprop ro.build.version.sdk') or time.sleep(2) for _ in range(10)) if v),'') or sys.exit(S+" doesn't answer")); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
+# With the screen off, opening a page waits for ever. A check that was cut short may have left it like that.
+if S.startswith('emulator-'): sh('svc power stayon true; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard')
 def on(n): return which is None or n in which
 def pid(): return sh(f'pidof {P}')
 def back(wait=90):

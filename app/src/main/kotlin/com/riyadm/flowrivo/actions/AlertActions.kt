@@ -9,6 +9,7 @@ import android.speech.tts.Voice
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.system.*
 import com.riyadm.flowrivo.ui.IconArt
+import com.riyadm.flowrivo.ui.widgets.many
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.Locale
@@ -127,7 +128,7 @@ object AlertActions {
                 "button" -> (s.notification.actions.orEmpty().firstOrNull { Matching.accepts(str("button"), it.title?.toString()) } ?: fail("It has no button like \"${str("button")}\"")).actionIntent.send()
                 "reply" -> { val a = s.notification.actions.orEmpty().firstOrNull { !it.remoteInputs.isNullOrEmpty() } ?: fail("You can't reply to that notification"); val i = android.content.Intent(); android.app.RemoteInput.addResultsToIntent(a.remoteInputs, i, Bundle().apply { a.remoteInputs.forEach { putCharSequence(it.resultKey, str("reply")) } }); a.actionIntent.send(ctx, 0, i) }
                 else -> l.cancelNotification(n.key) } }
-            log("${m.size} notifications")
+            log(many(m.size, "notification"))
         }
         action("alert.category", "Notification category info", "How one of Flowrivo's own categories is set up", 338, keywords = "channel notification settings", note = "Android doesn't let apps look at each other's categories", form = { text("category", "Category", "General", legacy = 1); out("cat_name", "Name"); out("cat_enabled", "true when allowed"); out("cat_importance", "Importance, 0 to 5"); out("cat_sound", "Sound"); out("cat_vibrates", "Vibrates"); out("cat_lights", "Blinks the light"); out("cat_dnd", "Gets through Do Not Disturb"); out("cat_all", "Every category", true) }) {
             val nm = sys<NotificationManager>(); val l = nm.notificationChannels; setList("cat_all", l.map { it.name.toString() }); val want = str("category"); if (want.isBlank()) return@action
@@ -146,7 +147,7 @@ object AlertActions {
             val u = (220 - int("speed", 60) * 1.8).toInt().coerceAtLeast(30); req("text").lowercase().forEach { c -> if (c == ' ') delay(u * 7L) else MORSE[c]?.let { m -> m.forEach { d -> tone(num("freq"), if (d == '.') u else u * 3, int("amp", 50) / 100.0, choice("stream")); delay(u.toLong()) }; delay(u * 2L) } }
         }
         action("alert.vibrate", "Vibrate", "Buzz once", 61, keywords = "buzz haptic", form = { number("ms", "For", 200, 1, 10000, unit = "ms", legacy = 0); slider("strength", "Strength", 100, 1, 100, "%", advanced = true) }) { val v = vibrator(); if (!v.hasVibrator()) fail("This phone can't vibrate"); v.vibrate(VibrationEffect.createOneShot(int("ms").toLong().coerceIn(1, 10_000), (int("strength", 100) * 2.55).toInt().coerceIn(1, 255))) }
-        action("alert.vibrate_pattern", "Vibrate pattern", "Buzz in a rhythm", 62, form = { text("pattern", "Pattern", "0,100,100,300", true, "wait,buzz,wait,buzz in ms", legacy = 0); text("strength", "Strengths", hint = "0,120,0,255", legacy = 1, advanced = true) }) { val p = pattern(req("pattern")); if (p.isEmpty()) fail("The pattern needs numbers"); val a = pattern(str("strength")); vibrator().vibrate(if (a.size == p.size) VibrationEffect.createWaveform(p, IntArray(a.size) { a[it].toInt().coerceIn(0, 255) }, -1) else VibrationEffect.createWaveform(p, -1)) }
+        action("alert.vibrate_pattern", "Vibrate pattern", "Buzz in a rhythm", 62, form = { text("pattern", "Pattern", "0,100,100,300", true, "wait,buzz,wait,buzz in ms", legacy = 0); text("strength", "Strengths", hint = "0,120,0,255", legacy = 1, advanced = true) }) { val p = pattern(req("pattern")); if (p.isEmpty()) fail("The pattern needs numbers"); if (!vibrator().hasVibrator()) fail("This phone can't vibrate"); val a = pattern(str("strength")); vibrator().vibrate(if (a.size == p.size) VibrationEffect.createWaveform(p, IntArray(a.size) { a[it].toInt().coerceIn(0, 255) }, -1) else VibrationEffect.createWaveform(p, -1)) }
         action("alert.vibrate_stop", "Stop vibrating", "Ends a long vibration") { vibrator().cancel() }
         action("alert.torch", "Torch", "The camera light", 511, keywords = "flashlight light", form = { toggle(); slider("level", "Brightness", 100, 1, 100, "%", legacy = 1, advanced = true) }) {
             val cm = sys<android.hardware.camera2.CameraManager>(); val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: fail("This phone has no camera light")

@@ -18,6 +18,7 @@ python3 tools/checks/elements.py $T                   # every screen element in 
 python3 tools/checks/language.py $T                   # scripts, plugins, task order, callers from outside
 python3 tools/checks/promises.py $T                   # what docs/NEW_FEATURES.md promises
 python3 tools/checks/extras.py $T                     # share menu entries, locked projects, countdowns, flows as text, sorting by age, asked on import
+python3 tools/checks/gaps.py $T                       # lists inside JSON, switches put back, GPS or network, running tasks, quiet failures, screen off, tags, %launch_data, task names
 python3 tools/checks/screens2.py $T                   # the reference, changing a draft by talking, focus, links and keys on screens, row layouts, shared variables, the file for script editors
 python3 tools/checks/exported.py $T                   # Export as app, with an update over it
 python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
@@ -25,7 +26,7 @@ python3 tools/checks/profile.py $T                    # beside a copy in a work 
 python3 tools/checks/big.py $T                        # a very large project
 python3 tools/checks/seed.py $T                       # a few flows and tasks to look at, for the ones below
 python3 tools/checks/editors.py $T                    # lists, task editor, designer, flow editor and variables, used by hand
-python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars
+python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars. Pages that start with + take a few taps, "+" alone does only those
 python3 tools/checks/state.py $T                      # edits survive a turn, a theme change and the app being killed
 python3 tools/checks/panels.py $T                     # web pages, videos and typing in pages, dialogs and floating panels
 python3 tools/checks/pages.py $T test,history,tiles,backup,look   # stepping through, versions, tiles, restore, themes. "first" needs an empty app
@@ -38,7 +39,7 @@ python3 tools/device_test.py tools/cases.json ${T% *} # actions
 
 Several checkouts can share a device. Put a whole session in a script and run it with `flock -w 3000 ~/.cache/flowrivo-build/<serial>.lock <script>`.
 
-`triggers.py`, `engine.py`, `services.py`, `survive.py` and `builtins.py` place calls, send texts and use root, so they refuse to run on a real phone. Any emulator will do, whatever its port.
+`triggers.py`, `engine.py`, `services.py`, `survive.py`, `gaps.py` and `builtins.py` place calls, send texts and use root, so they refuse to run on a real phone. Any emulator will do, whatever its port.
 
 `setup` can give up when a slow emulator takes too long to open the app the first time. Run it again.
 
@@ -60,8 +61,11 @@ python3 tools/device_test.py tools/cases-all.json 18782 ~/.cache/flowrivo-build/
 ```
 
 - The device has to be awake, unlocked and online. Airplane mode left on by somebody else fails the network cases.
-- `fakes.py` stands in for web servers, MQTT, Home Assistant, AI services and Google Drive, on this computer only. It uses ports 18300 to 18302, so run one device at a time.
+- `fakes.py` stands in for web servers, MQTT, Home Assistant, AI services and Google Drive, on this computer only. It uses ports 18300 to 18302. `FAKES=18310` moves them, so two devices can run at the same time.
 - "Through a shell" talks to the device's own adbd at port 5555. If nothing listens there, run `adb -s $S tcpip 5555` first.
+  The Android 8.1 emulator never listens there itself. `adb -s emulator-5594 reverse tcp:5555 tcp:5595` leads its port back to it through this computer.
+- Run nothing beside checks that touch the screen. Everything that reads the screen with `uiautomator` switches accessibility services off for that moment, and the steps of another check then fail with "Turn on Flowrivo's accessibility service".
+- Up to Android 9, a window from an app in the background comes five seconds late after Home was pressed.
 - "Without permissions" takes every permission away and gives them back. If it's cut short, run `setup` again.
 - No case sends a text, places a call or signs in to a real account. The top of `device_test.py` explains the format.
 

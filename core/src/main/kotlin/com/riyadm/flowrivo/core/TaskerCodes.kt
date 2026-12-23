@@ -326,9 +326,11 @@ object TaskerCodes {
         "PNUM" to "Phones rarely know their own number", "SIMNUM" to "Android no longer lets apps read it", "TETHER" to "Use Network info", "WIMAX" to "WiMAX no longer exists",
     )
     /** Settings that went back by themselves when a profile ended, and that "Put settings back afterwards" covers. Tasks and scripts can hide such a step too. */
-    val putBack = setOf(303, 304, 305, 306, 307, 308, 310, 312, 313, 808, 810, 812, 822, 136, 177, 256, 259, 331, 130, 129, 131)
-    /** The ones it can't put back, because Android only lets a shell change them. */
-    val notPutBack = mapOf(425 to "Wi-Fi", 294 to "Bluetooth", 113 to "the hotspot", 114 to "USB tethering", 989 to "the dark theme", 988 to "car mode", 109 to "the wallpaper")
+    val putBack = setOf(303, 304, 305, 306, 307, 308, 310, 312, 313, 808, 810, 812, 822, 136, 177, 256, 259, 331, 988, 130, 129, 131)
+    /** The ones it can't put back, or only with help. Android lets a shell start a hotspot, but under a new name and password. Tethering shares its setting with whatever else the cable does. The wallpaper would need a copy of the picture. */
+    val notPutBack = mapOf(425 to "Wi-Fi", 294 to "Bluetooth", 113 to "the hotspot", 114 to "USB tethering", 989 to "the dark theme", 109 to "the wallpaper")
+    /** The ones it does put back once there's a shell or the right permission: Wi-Fi, Bluetooth, dark theme, Battery Saver and location. */
+    val switches = setOf(425, 294, 989, 175, 332)
     /** Set by a step in the original. We add the step only when a file reads them. */
     val madeByUs = setOf("HTTPD", "HTTPR", "HTTPL", "FOTO", "VOICE")
 }

@@ -1,4 +1,4 @@
-"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening shortcuts timer admin.
+"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening silence shortcuts timer admin.
 Usage: services.py <port> <token file> <serial> [names,…]. Run triggers.py first or build the helper with tools/checks/helper/build.sh: it plays the other app."""
 from lib import *
 emulator_only()
@@ -25,20 +25,35 @@ def pref(k,v):
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('tiles'):
-    setv(Ttl='0',Tte='0'); task('ttl',[('var.set',{'name':'Ttl','to':'%Ttl,%tile'})]); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,50)]
+    setv(Ttl='0',Tte='0'); api('/api/task/ttl','PUT',{'id':'ttl','name':'ttl','collision':'QUEUE','steps':[{'id':'a','type':'var.set','args':{'name':'Ttl','to':'%Ttl,%tile'}}]}); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,50)]
     r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,51)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
-    for b in range(1,41,2):
+    for b in range(1,51,2):
         s=(b,b+1); names=[f'{P}/{C}.system.Tile{x}' for x in s]
         # An old phone passes taps on only to tiles it's showing, while the shade is open, so there each pair gets the shade to itself.
         if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({n})'" for n in names)+'; sleep 1; cmd statusbar expand-settings; sleep 2')
         else: [sh(f'cmd statusbar add-tile {n}') for n in names]; time.sleep(1.5)
         for n in names: sh(f'cmd statusbar click-tile {n}'); time.sleep(.4)
-        time.sleep(1.2); sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
+        # A tap is passed on only once Android has started the tile's service. Taking the tile away before that loses it.
+        e=time.time()+10*PATIENCE
+        while time.time()<e and not all(str(x) in (var('Ttl') or '').split(',') for x in s): time.sleep(.3)
+        sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
     if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in (1,2)))
     time.sleep(2); same('all 50 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,51))); same('and fire their trigger',N('Tte'),3)
-    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
+    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse')
+    if sdk>=28:
+        # Android keeps three of an app's tiles awake. With more in the panel each must still take a tap at once, and show a change while somebody looks.
+        four=range(1,6); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in four]; time.sleep(3); sh('cmd statusbar expand-settings'); time.sleep(2.5); setv(Ttl='0'); seen={a['content-desc'].split(',')[0]:a for a in nodes() if a.get('content-desc','').startswith('Tile ')}
+        for x in reversed(four):
+            b=list(map(int,re.findall(r'\d+',seen.get(f'Tile {x}',{}).get('bounds','')))); b and sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1)
+        time.sleep(1); same('five in the panel, each takes a tap',sorted(var('Ttl').split(',')[1:]),[str(x) for x in four])
+        run('tiles',[['fl.tile',{'slot':str(x),'label':f'New {x}','state':'off' if x%2 else 'on'}] for x in four]); time.sleep(3); same('and changes while the panel is open',{a['content-desc'].split(',')[0]:a.get('checked') for a in nodes() if a.get('content-desc','').startswith(('Tile ','New '))},{f'New {x}':'false' if x%2 else 'true' for x in four})
+        # The commonest one of all: a tap runs a task that turns the tile's own look around.
+        api('/api/task/ttf','PUT',{'id':'ttf','name':'ttf','steps':[{'id':'a','type':'fl.tile','args':{'slot':'%tile','state':'on'}}]}); run('tiles',[['fl.tile',{'slot':'3','label':'New 3','tap':'ttf','state':'off'}]]); time.sleep(2); p=next((a for a in nodes() if a.get('content-desc','').startswith('New 3')),{}); was=p.get('checked'); b=list(map(int,re.findall(r'\d+',p.get('bounds','')))); b and sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(3)
+        same('a tile can switch its own look',(was,next((a.get('checked') for a in nodes() if a.get('content-desc','').startswith('New 3')),None)),('false','true'))
+        sh('cmd statusbar collapse'); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in four]
+    else: sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,51)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,50)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))
@@ -53,7 +68,7 @@ if on('keyboard'):
     r=run('kb',[['ui.keyboard_info'],['var.set',{'name':'Tkb','to':'%kb_open'}],['ui.type',{'text':'Hello 12'}]]); time.sleep(1); same('the keyboard is open and types for a task',(var('Tkb'),field()),('true','Hello 12')); shot=subprocess.run([HERE+'/../device.sh',S,'shot',f'kb-{S}','30%']); sh('input keyevent 4; input keyevent 3')
 if on('dream'):
     screen('Night','DREAM',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Sleep well %Tdr'}}]}); setv(Tdr='Ann'); old=sh('settings get secure screensaver_components'); sh(f'settings put secure screensaver_components {P}/{C}.system.ScreenDream; settings put secure screensaver_enabled 1'); time.sleep(1); root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'); time.sleep(4); d=sh('dumpsys dreams'); same('the screen saver runs','ScreenDream' in d and bool(re.search(r'(mCurrentDream|mCurrentDreamName|mCurrentDreamToken)=(?!null)',d)),True)
-    setv(Tdr='Bob'); time.sleep(1.5); print('     it shows',texts()[:5]); subprocess.run([HERE+'/../device.sh',S,'shot',f'dream-{S}','25%']); sh('input keyevent 224; wm dismiss-keyguard'); sh(f"settings put secure screensaver_components '{old}'")
+    setv(Tdr='Bob'); time.sleep(1.5); print('     it shows',texts()[:5]); subprocess.run([HERE+'/../device.sh',S,'shot',f'dream-{S}','25%']); n=subprocess.run(f"magick {SHOTS}/dream-{S}.png -alpha off -crop 100%x90%+0+0 +repage -resize 25% -colorspace gray -format '%[fx:maxima]' info:",shell=True,capture_output=True,text=True).stdout; same('and its text can be read',float(n or 0)>.6,True); sh('input keyevent 224; wm dismiss-keyguard'); sh(f"settings put secure screensaver_components '{old}'")
 if on('widget'):
     setv(Twd='one',Twt='0'); task('twt',bump('Twt')); screen('Homey','WIDGET',{'id':'r','type':'column','children':[{'id':'t','type':'text','name':'t','props':{'text':'Say %Twd'}},{'id':'b','type':'button','name':'b','props':{'text':'Press me'},'events':{'tap':{'taskId':'twt'}}}]}); sh('input keyevent 3'); time.sleep(1); r=run('wu',[['wid.update',{'widget':'Homey','add':'true'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(3); tap('Add automatically','ADD AUTOMATICALLY','Add to home screen','Add to Home screen','Add'); time.sleep(4); sh('input keyevent 3'); time.sleep(2)
     if not at('Say'): sh('input swipe 900 1000 100 1000 200'); time.sleep(1)
@@ -65,6 +80,12 @@ if on('controls') and sdk>=30:
 if on('screening') and sdk>=29:
     sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}'); setv(Tcs='0'); task('tcs',[('var.set',{'name':'Tcs','to':'%call_number %call_blocked'})]); flow('fcs',[leaf('call.screened')],'tcs'); r=run('scr',[['phone.screen',{'allow':'block','who':'555666*'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     emu('gsm','call','5556661'); expect('a blocked caller is turned away',lambda:var('Tcs')=='5556661 true',8); time.sleep(1); same('and never rings',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=0'); emu('gsm','cancel','5556661'); emu('gsm','call','5557771'); expect('others get through',lambda:var('Tcs')=='5557771 false',8); same('and ring',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=1'); emu('gsm','cancel','5557771'); run('scr2',[['phone.screen_clear',{}]]); off('fcs')
+if on('silence'):
+    quiet=lambda:'Muted: true' in sh("dumpsys audio | sed -n '/STREAM_RING:/,/Devices/p'"); run('sl0',[['snd.dnd',{'mode':'all'}],['snd.mode',{'mode':'sound'}],['vol.ring',{'level':'4'}],['phone.silence']]); same('without a call the ringer stays on',quiet(),False)
+    for how in ('ends','ends while Flowrivo is closed'):
+        emu('gsm','call','5557777'); expect('     it rings',lambda:'mCallState=1' in sh('dumpsys telephony.registry | grep -m1 mCallState')); time.sleep(1); r=run('sl',[['phone.silence']]); same('a ringing call goes quiet',(r.get('status'),quiet()),('DONE',True)); killed='closed' in how and pid()
+        if killed: sh(f'run-as {P} kill -9 {killed}')
+        emu('gsm','cancel','5557777'); back(40) if killed else None; expect(f'the ringer is back once it {how}',lambda:not quiet(),12)
 if on('shortcuts'):
     setv(Tsc='0'); task('tsc',bump('Tsc')); run('sc',[['wid.shortcuts',{'a':'tsc'}]]); time.sleep(1); d=root(f'dumpsys shortcut'); same('the icon offers the task','task.tsc' in d,True); import hmac; k=re.findall(r'"shortcutSecret">(\w+)',sh(f'run-as {P} cat shared_prefs/engine.xml')); door=lambda t,own: sh(f'am start -n {P}/{C}.system.RunActivity -a com.riyadm.flowrivo.SHORTCUT --es task {t} --es key {hmac.new((k or ["-"])[0].encode(),own.encode(),"sha256").hexdigest()}'); door('tsc','tsc'); expect('and runs it',lambda:N('Tsc')==1,5)
     door('tsc','tout'); time.sleep(1.5); same("another task's key doesn't fit",N('Tsc'),1)

@@ -2,6 +2,7 @@ package com.riyadm.flowrivo
 
 import com.riyadm.flowrivo.actions.AllActions
 import com.riyadm.flowrivo.actions.KeyList
+import com.riyadm.flowrivo.actions.NavKeys
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.engine.Signal
 import com.riyadm.flowrivo.engine.TriggerRegistry
@@ -135,5 +136,11 @@ class ImportParityTest {
         assertEquals(listOf(true, false), flowOf<Signal>(Signal.State(true, mapOf("v" to "5")), Signal.State(true, mapOf("v" to "1"))).extras(mapOf("_if" to "%v > 3"), see).toList().map { (it as Signal.State).on }); assertEquals(listOf(a, b), flowOf<Signal>(a, b).extras(emptyMap(), see).toList())
     }
     @Test fun keyLists() = assertEquals(listOf("write" to "a, (b)", "key" to "Control+C", "selectall" to "", "key" to "'29'"), KeyList.parse("write(a, (b)),Control+C, selectAll(),'29'"))
+    /** Android crashes over the ones named here, and on Android 8 also over sizes in A. */
+    @Test fun navigationKeys() {
+        listOf("space", "", "back,home,recent", "back[.5W], home[1WC] ,recent[70]", "key(24:content://x/y)", "key(24:)", "back,,home").forEach { assertNull(it, NavKeys.wrong(it, 27)) }
+        listOf("key(abc)", "key(24)", "key(abc:x)", "key(:x)", "back[x", "back[]", "back[70AC]", "back[xW]").forEach { assertEquals(it, NavKeys.wrong("home,$it", 27)) }
+        assertNull(NavKeys.wrong("back[70AC]", 29))
+    }
     @Test fun simplePatterns() { val m = CoreActions.simplePattern("$ name is \$name and I'm #age").find("My name is Tim and I'm 28")!!; assertEquals("Tim", m.groups["name"]!!.value); assertEquals("28", m.groups["age"]!!.value) }
 }

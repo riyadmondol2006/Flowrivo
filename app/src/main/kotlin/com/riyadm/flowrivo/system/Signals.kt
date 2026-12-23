@@ -5,9 +5,14 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.*
 import android.os.Build
+import android.telephony.PhoneStateListener
+import android.telephony.SignalStrength
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.riyadm.flowrivo.Hub
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -63,6 +68,8 @@ class Signals {
 
     private var top = WeakReference<Activity>(null)
     fun resumed(a: Activity) { top = WeakReference(a) }
+    /** Counts how often Flowrivo came to the front. What was missing may have been granted meanwhile, and Android asks its questions only there. */
+    val visits = MutableStateFlow(0)
     val activity: Activity? get() = top.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
     fun monitorStarted() { started.tryEmit(Unit) }
 }
@@ -76,6 +83,23 @@ fun Context.broadcasts(vararg actions: String, filter: IntentFilter.() -> Unit =
     ContextCompat.registerReceiver(this@broadcasts, r, IntentFilter().apply { actions.forEach(::addAction); filter() }, actions.firstNotNullOfOrNull { SENDER[it] }, null, ContextCompat.RECEIVER_EXPORTED)
     awaitClose { runCatching { unregisterReceiver(r) } }
 }
+/** Signal of the tower in use, 0 to 4, as Android reports it. Asking now and then would miss a short gap. */
+fun Context.signalLevel(): Flow<Int> = callbackFlow {
+    val tm = getSystemService(TelephonyManager::class.java); trySend(runCatching { Cells.level(this@signalLevel) }.getOrNull() ?: 0)
+    if (Build.VERSION.SDK_INT >= 31) {
+        val l = object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener { override fun onSignalStrengthsChanged(s: SignalStrength) { trySend(s.level) } }
+        tm.registerTelephonyCallback(mainExecutor, l); awaitClose { tm.unregisterTelephonyCallback(l) }
+    } else @Suppress("DEPRECATION") {
+        // Older versions keep quiet about the signal once the radio is off, and only say that it is.
+        var level = 0; var off = false
+        val l = object : PhoneStateListener() {
+            @Deprecated("") override fun onSignalStrengthsChanged(s: SignalStrength?) { level = s?.level ?: 0; trySend(if (off) 0 else level) }
+            @Deprecated("") override fun onServiceStateChanged(s: android.telephony.ServiceState?) { off = s?.state == android.telephony.ServiceState.STATE_POWER_OFF; trySend(if (off) 0 else level) }
+        }
+        tm.listen(l, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS or PhoneStateListener.LISTEN_SERVICE_STATE); awaitClose { tm.listen(l, PhoneStateListener.LISTEN_NONE) }
+    }
+}.flowOn(Dispatchers.Main).distinctUntilChanged().debounce(1500)
+
 fun Context.sticky(action: String): Intent? = ContextCompat.registerReceiver(this, null, IntentFilter(action), ContextCompat.RECEIVER_EXPORTED)
 
 /** Exact wake-ups. Survives the process being killed: a late alarm is handed to whoever asks for its key next. */

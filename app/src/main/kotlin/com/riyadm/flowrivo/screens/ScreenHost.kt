@@ -44,6 +44,10 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
     val overrides: SnapshotStateMap<String, Map<String, String>> = mutableStateMapOf()
     val locals: SnapshotStateMap<String, String> = mutableStateMapOf<String, String>().apply { putAll(vars) }
     val result = CompletableDeferred<String?>()
+    /** Done once its window is there, or it closed before it got one. */
+    internal val up = CompletableDeferred<Unit>().also { u -> result.invokeOnCompletion { u.complete(Unit) } }
+    /** Up to Android 9, a window from an app in the background only comes five seconds after Home was pressed. What a task does next needs it on screen. */
+    internal suspend fun shown() { withTimeoutOrNull(6_000) { up.await() } }
     internal var onClose: () -> Unit = {}
     internal var onMove: (String, String, String, String) -> Unit = { _, _, _, _ -> }
     /** Told when a text box or web page wants the keyboard, which a floating panel has to ask Android for. */
@@ -143,16 +147,17 @@ class ScreenHost(private val ctx: Context, private val hub: Hub) {
     private val gate = kotlinx.coroutines.sync.Mutex()
     suspend fun show(d: ScreenDef, mode: ScreenMode, vars: Map<String, String>, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean, closeMs: Long?, locked: Boolean = false, /** The opening task's variables, to work on together. */ share: MemoryVarStore? = null, fail: (String, Need?) -> Nothing): Deferred<String?> {
         // One at a time: two tasks showing the same screen together would leave a floating copy that nothing can close.
-        gate.lock(); try {
+        gate.lock(); val live = try {
         open[d.id]?.let { it.close(null); delay(60) }
         if (!Settings.canDrawOverlays(ctx) && (mode == ScreenMode.OVERLAY || !AppState.visible)) fail("Allow Flowrivo to display over other apps to show screens", Need.OVERLAY)
         val l = LiveScreen(hub, d, vars, shared = share); open[d.id] = l; l.result.invokeOnCompletion { open.remove(d.id, l) }
-        if (closeMs != null) hub.scope.launch { delay(closeMs); l.close(null) }
-        try { withContext(Dispatchers.Main) { if (mode == ScreenMode.OVERLAY || mode == ScreenMode.WIDGET) overlay(l, x, y, w, h, block, drag) else ctx.startActivity(Intent(ctx, if (mode == ScreenMode.FULLSCREEN || mode == ScreenMode.DREAM) PageActivity::class.java else ScreenActivity::class.java).putExtra("id", d.id).putExtra("mode", mode.name).putExtra("locked", locked).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } } catch (e: WindowManager.BadTokenException) { l.result.complete(null); fail("Android wouldn't show the screen. Allow Flowrivo to display over other apps", Need.OVERLAY) } catch (e: Throwable) { l.result.complete(null); throw e }
-        l.act(d.root, "open"); return l.result
+        if (closeMs != null) hub.scope.launch { l.shown(); delay(closeMs); l.close(null) }
+        try { withContext(Dispatchers.Main) { if (mode == ScreenMode.OVERLAY || mode == ScreenMode.WIDGET) overlay(l, x, y, w, h, block, drag).also { l.up.complete(Unit) } else ctx.startActivity(Intent(ctx, if (mode == ScreenMode.FULLSCREEN || mode == ScreenMode.DREAM) PageActivity::class.java else ScreenActivity::class.java).putExtra("id", d.id).putExtra("mode", mode.name).putExtra("locked", locked).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } } catch (e: WindowManager.BadTokenException) { l.result.complete(null); fail("Android wouldn't show the screen. Allow Flowrivo to display over other apps", Need.OVERLAY) } catch (e: Throwable) { l.result.complete(null); throw e }
+        l.act(d.root, "open"); l
         } finally { gate.unlock() }
+        live.shown(); return live.result
     }
-    fun view(c: Context, d: ScreenDef): View { val l = LiveScreen(hub, d, emptyMap()); val o = WindowOwner(); return FrameLayout(c).apply { o.attach(this); addView(ComposeView(c).apply { o.attach(this); setContent { FlowrivoTheme(hub.prefs, forceDark = true) { ScreenBody(l) } } }); addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) {} override fun onViewDetachedFromWindow(v: View) = o.end() }) } }
+    fun view(c: Context, d: ScreenDef): View { val l = LiveScreen(hub, d, emptyMap()); val o = WindowOwner(); return FrameLayout(c).apply { o.attach(this); addView(ComposeView(c).apply { o.attach(this); setContent { FlowrivoTheme(hub.prefs, forceDark = true) { Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } } } }); addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) {} override fun onViewDetachedFromWindow(v: View) = o.end() }) } }
 
     private fun overlay(l: LiveScreen, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean) = Panel(ctx, hub, l, block, drag).show(x, y, w, h)
 }
@@ -163,7 +168,7 @@ open class ScreenActivity : ComponentActivity() {
     /** Held on to, because by the time this window is gone the same screen may already be showing again in a new one. */
     private var mine: LiveScreen? = null
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); if (intent.getBooleanExtra("locked", false)) overLock(); enableEdgeToEdge(); val hub = Hub.get; val l = hub.screens.byKey(intent.getStringExtra("id").orEmpty()) ?: return finish(); mine = l; val mode = ScreenMode.valueOf(intent.getStringExtra("mode") ?: "DIALOG"); l.onClose = { l.act(l.def.root, "close"); finish() }
+        super.onCreate(b); if (intent.getBooleanExtra("locked", false)) overLock(); enableEdgeToEdge(); val hub = Hub.get; val l = hub.screens.byKey(intent.getStringExtra("id").orEmpty()) ?: return finish(); mine = l; l.up.complete(Unit); val mode = ScreenMode.valueOf(intent.getStringExtra("mode") ?: "DIALOG"); l.onClose = { l.act(l.def.root, "close"); finish() }
         // Before Android 9 a new window gives its first text field the focus, and the keyboard comes up over half the page. This takes it instead.
         calm(window)
         setContent { FlowrivoTheme(hub.prefs) {
@@ -172,8 +177,8 @@ open class ScreenActivity : ComponentActivity() {
                 ScreenMode.FULLSCREEN, ScreenMode.DREAM -> { val back = pageColor(l); val v = androidx.compose.ui.platform.LocalView.current
                     if (back != null) SideEffect { lightBars(window, v, back.luminance() > .5f) }
                     Surface(Modifier.fillMaxSize(), color = back ?: MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } }
-                ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
-                else -> Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } }
+                ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { com.riyadm.flowrivo.ui.widgets.Calm(); Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
+                else -> { com.riyadm.flowrivo.ui.widgets.Shade(); Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } } }
             }
         } }
     }
@@ -199,4 +204,4 @@ open class ScreenActivity : ComponentActivity() {
 }
 
 /** Before Android 9 a new window gives its first text field the focus, and the keyboard comes up with it. This lets the window itself take it. */
-private fun calm(w: android.view.Window) { if (Build.VERSION.SDK_INT < 28) (w.decorView as? android.view.ViewGroup)?.apply { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false } }
+internal fun calm(w: android.view.Window) { if (Build.VERSION.SDK_INT < 28) (w.decorView as? android.view.ViewGroup)?.apply { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false } }

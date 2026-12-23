@@ -1,5 +1,7 @@
 package com.riyadm.flowrivo.export
 
+import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.system.Pack
 import com.riyadm.flowrivo.ui.IconArt
 import com.android.apksig.ApkVerifier
 import org.junit.Assert.*
@@ -48,6 +50,16 @@ class PackagingTest {
             assertEquals(listOf("res/app_front.xml"), texts("drawable", "ic_launcher_foreground")); listOf("ic_launcher_foreground" to "drawable", "ic_launcher_background" to "drawable", "ic_status" to "drawable", "ic_launcher" to "mipmap").forEach { (n, t) -> texts(t, n).forEach { assertNotNull("$n -> $it", z[it]) } }
             assertNotNull(z["assets/app/project.json"]); assertNull(z["assets/web/index.html"]); assertEquals(0, z["resources.arsc"]!!.method)
         }
+    }
+    @Test fun shareMenuAndSpareTilesStayBehind() {
+        fun manifest(p: Pack) = Axml.read(ZipIn(template()).use { it.read("AndroidManifest.xml") }).also { m -> val u = Samples.read(p); ManifestEdit.rewrite(m, ExportPlan.spec(u, Samples.config(), u.grants.keys, Samples.template)) }.root.all().toList()
+        fun List<XmlElement>.names() = mapNotNull { it.attr(0x01010003)?.text }
+        val t = "com.riyadm.flowrivo.system.Tile"
+        assertTrue("the template has a share entry, or this proves nothing", "android.app.shortcuts" in Axml.read(ZipIn(template()).use { it.read("AndroidManifest.xml") }).root.all().toList().names())
+        val plain = manifest(Pack(tasks = listOf(TaskDef("a", "A", steps = listOf(Step(type = "alert.flash", args = mapOf("text" to "Hi"))))))); assertFalse("android.app.shortcuts" in plain.names()); assertTrue(plain.names().none { it.startsWith(t) || it.endsWith("QS_TILE_PREFERENCES") })
+        // A step that offers a tile keeps all of them. Their names in Android's list are this app's then.
+        val tiles = manifest(Pack(tasks = listOf(TaskDef("a", "A", steps = listOf(Step(type = "fl.tile_ask", args = mapOf("slot" to "2"))))))); assertEquals(com.riyadm.flowrivo.system.SlotTile.SLOTS, tiles.names().count { Regex(Regex.escape(t) + "\\d+").matches(it) })
+        val labels = tiles.mapNotNull { it.attr(0x01010001)?.text }; assertTrue("$labels", labels.none { "Flowrivo" in it } && "${Samples.NAME} 50" in labels)
     }
     @Test fun picturesDropTheThemedIcon() { val out = File(tmp, "picture.apk"); val png = Samples.png(); Packager.build(Samples.job(template(), out, SigningKey.make(), IconArtwork(png, VectorArt.fill(-1), null, null))); ZipIn(out).use { z -> val res = Arsc(z.read("resources.arsc")); val path = res.strings(res.find("mipmap", "ic_launcher")!!).map { res.strings[it] }.single(); assertEquals(listOf("background", "foreground"), Axml.read(z.read(path)).root.elements.map { it.name }.sorted()); assertArrayEquals(png, z.read("res/app_front.png")); assertEquals(0, z["res/app_front.png"]!!.method) } }
     @Test fun splitInstallsAreRefused() { val m = Axml.read(ZipIn(template()).use { it.read("AndroidManifest.xml") }); m.root.put("isSplitRequired", 0x01010591).set(true); val e = assertThrows(PackException::class.java) { ManifestEdit.rewrite(m, Samples.app()) }; assertTrue(e.message!!.contains("full APK")) }

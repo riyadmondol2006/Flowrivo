@@ -13,7 +13,7 @@ What can leave the phone
 
 What you can switch on
 - Browser access lets a computer on your network see and change everything in Flowrivo, but only with the long address shown on the phone.
-- Allow other apps lets apps on this phone run your tasks.
+- Allow other apps lets apps on this phone see the names of your tasks and run them. Tasks in a locked project stay out of that list.
 - Web request triggers answer on your network for as long as a flow uses them.
 All three are off until you turn them on.
 

@@ -70,7 +70,7 @@ class Backups(private val ctx: Context, private val hub: Hub) {
         if (bytes.size > 30_000_000) throw StepFailure("That file is too large to be a Flowrivo export")
         val text = String(bytes).trimStart('\uFEFF', ' ', '\n', '\r')
         if (isLink(text)) return decode(unpack(text))
-        if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true, r.notes) }
+        if (text.startsWith("<")) { val r = TaskerImport(hub.actions, TriggerRegistry::byCode, { com.riyadm.flowrivo.engine.Switches.covers(hub, it) }).read(text.byteInputStream()); return Incoming(Pack(title = "From Tasker", projects = r.projects, flows = r.flows, tasks = r.tasks, screens = r.screens, variables = r.variables), r.unsupported, true, r.notes) }
         if ("taskernet.com" in text.take(200)) throw StepFailure("TaskerNet pages can't be read directly. Import the project in Tasker, export it as XML and choose that file here")
         val pack = try { FlowrivoJson.decodeFromJsonElement(Pack.serializer(), Formats.upgrade(FlowrivoJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: throw IllegalArgumentException())) } catch (e: NewerFormat) { throw StepFailure("This was made by a newer version of Flowrivo. Update the app, then import it") } catch (e: Exception) { throw StepFailure("This isn't a Flowrivo or Tasker export") }
         return Incoming(pack, emptyMap(), false)

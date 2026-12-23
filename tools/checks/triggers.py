@@ -92,7 +92,16 @@ def read_all():
     root("sqlite3 /data/user_de/0/com.android.providers.telephony/databases/mmssms.db 'update sms set read=1'"); con('sms send 5550009 nothing')
 def step(kind,args={}): return run('w '+kind,[[kind,args]],t=30)
 def data_sms(port,text):
-    d=text.encode(); ud=bytes([6,5,4])+port.to_bytes(2,'big')+b'\0\0'+d; con('sms pdu '+(b'\x00\x44\x04\x81\x55\x55\x00\x04'+bytes([0x62,0x21,0x32,0x01,0x01,0x01,0x00])+bytes([len(ud)])+ud).hex())
+    """The emulator's console takes this everywhere, but newer Androids never see it. There it goes in through the phone's own process, which wants class 1, the f5."""
+    d=text.encode(); ud=bytes([6,5,4])+port.to_bytes(2,'big')+b'\0\0'+d; pdu=(b'\x00\x44\x04\x81\x55\x55\x00\xf5'+bytes([0x62,0x21,0x32,0x01,0x01,0x01,0x00])+bytes([len(ud)])+ud).hex()
+    if sdk<30: return con('sms pdu '+pdu)
+    subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/inject.dex'],capture_output=True); r=sh(f'chmod 644 /data/local/tmp/inject.dex; su 1001 sh -c "CLASSPATH=/data/local/tmp/inject.dex app_process / Inject 1 {pdu}"; rm /data/local/tmp/inject.dex'); assert 'injected' in r,'the text could not be handed over'
+# Airplane mode ends a call and stops the next one, and both happen in lanes of their own.
+RADIO=threading.Lock(); HELD=set()
+def hold(): RADIO.acquire(); HELD.add(threading.get_ident()) # until this check is over, see check()
+def talking(): return sh("dumpsys telephony.registry | grep -m1 -o 'mCallState=.'")[-1:]
+def alone(*f):
+    with RADIO: until(lambda:talking()=='0',40); [x() for x in f]; until(lambda:'(IN_SERVICE)' in sh("dumpsys telephony.registry | grep -m1 -o 'mVoiceRegState=[^,]*'"),25)
 PLUG=lambda who:f'{H}/.Helper${who}|Check|'+json.dumps({'v':{'say':'hello'},'t':{'say':'s'}})
 D='/sdcard/flowcheck'
 
@@ -111,9 +120,9 @@ C('time.alarm_done','note',lambda:order('unnote','Work'),want={'napp':re.escape(
 C('place.near','place',lambda:geo(10,20,16),want={'distance':r'\d{1,2}'},off=lambda:geo(11,21,16),wait=25,place='10,20',radius=150); C('place.moved','place',lambda:geo(12,22,16),want={'location':r'1[12]\.\d+,2[12]\.\d+','distance':r'\d+'},wait=25,metres=1000)
 C('place.cell','place',lambda:setv(Tcell='*'),off=lambda:setv(Tcell='none'),wait=20,cells='%Tcell')
 # --- power, with Android's own pretend battery ---
-C('power.plugged','power',lambda:battery(ac=0,usb=1),want={'source':'usb'},off=lambda:battery(usb=0),source='usb'); C('power.changed','power',lambda:battery(level=33),want={'level':'33'}); C('power.level','power',lambda:battery(level=15),want={'level':'15'},off=lambda:battery(level=80),from_=0,to=20)
+C('power.plugged','power',lambda:(battery(ac=0,usb=0),time.sleep(1),battery(usb=1)),want={'source':'usb'},off=lambda:battery(usb=0),source='usb'); C('power.changed','power',lambda:battery(level=33),want={'level':'33'}); C('power.level','power',lambda:battery(level=15),want={'level':'15'},off=lambda:battery(level=80),from_=0,to=20)
 C('power.temp','power',lambda:battery(temp=450),want={'temperature':'45'},off=lambda:battery(temp=250),from_=40,to=100); C('power.full','power',lambda:battery(status=5,level=100)); C('power.hot','power',lambda:cast('android.intent.action.BATTERY_CHANGED','--ei health 3 --ei level 100 --ei scale 100'))
-C('power.saver','power',lambda:sh('settings put global low_power 1'),off=lambda:sh('settings put global low_power 0'),enabled='true'); C('power.idle','power',lambda:sh('dumpsys deviceidle enable; dumpsys deviceidle force-idle'),off=lambda:sh('dumpsys deviceidle unforce; dumpsys deviceidle disable; dumpsys deviceidle enable'))
+C('power.saver','power',lambda:(battery(ac=0,usb=0),time.sleep(1),sh('settings put global low_power 1')),off=lambda:sh('settings put global low_power 0'),enabled='true'); C('power.idle','power',lambda:sh('dumpsys deviceidle enable; dumpsys deviceidle force-idle'),off=lambda:sh('dumpsys deviceidle unforce; dumpsys deviceidle disable; dumpsys deviceidle enable'))
 # --- network ---
 wifi=lambda on:sh('svc wifi '+('enable' if on else 'disable'))
 C('net.wifi_near','net',lambda:setv(Tssid='Android*'),want={'ssid':'Android.*'},off=lambda:setv(Tssid='nowhere'),wait=40,ssid='%Tssid')
@@ -131,14 +140,17 @@ C('net.mqtt','net',lambda:publish('home/a/state','on fire'),want={'mqtt_topic':'
 for i in ('net.ethernet','net.bt_connected','net.bt_event','net.bt_near'): C(i,'none',why={'net.ethernet':'no cable network'}.get(i,'needs a real Bluetooth device'))
 C('net.nfc_tag','none',why='needs a tag',problem='This phone has no NFC')
 # --- calls, screen, apps and keys share one screen, so they take turns ---
-call=lambda s,n='5551234':con(f'gsm {s} {n}')
+def call(s,n='5551234'):
+    if s!='call': return con(f'gsm {s} {n}')
+    with RADIO: con(f'gsm call {n}'); until(lambda:talking()!='0',5) # From here on airplane mode waits for it to end.
+DREAM=[] # The screen saver chosen before. Android 8.1's own choice may not even be installed.
 C('call.ringing','ui',lambda:call('call'),want={'call_number':'5551234'},number='555*'); C('call.active','ui',None,want={'call_type':'in','call_number':'5551234'},off=lambda:(call('accept'),time.sleep(3),call('cancel')),type='in',wait=5)
 C('call.started','ui',None,wait=3); C('call.ended','ui',None,wait=3); C('call.missed','ui',lambda:(call('call','5557777'),time.sleep(3),call('cancel','5557777')),want={'call_number':'5557777'})
-C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:root('am start -a android.intent.action.CALL -d tel:5550000'),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
+C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:(hold(),root('am start -a android.intent.action.CALL -d tel:5550000')),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
 C('call.screened','ui',lambda:(call('call','5558888'),time.sleep(3),call('cancel','5558888')),want={'call_number':'5558888','call_blocked':'false'},sdk=(29,99),wait=12); C('call.screened','none',label='old',problem='Needs Android 10',sdk=(0,28))
-C('display.off','ui',lambda:sh('input keyevent 223')); C('display.state','ui',None,label='off',off=lambda:sh('input keyevent 224'),is_='off'); C('display.on','ui',None); C('display.state','ui',lambda:(sh('input keyevent 223'),time.sleep(1),wake()),n=None,label='unlocked',off=lambda:sh('input keyevent 223'),is_='unlocked')
-C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else (battery(usb=1),time.sleep(1),root('service call dreams 1')),off=lambda:(wake(),time.sleep(3),wake(),home()),wait=10)
-C('display.orientation','ui',lambda:wake() or sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; cmd window user-rotation lock 1; am start -n com.android.settings/.Settings'),off=lambda:sh('settings put system user_rotation 0; cmd window user-rotation lock 0'),is_='landscape',wait=10); C('display.dark','ui',lambda:sh('cmd uimode night yes') if sdk>=29 else sh('service call uimode 4 i32 2'),off=lambda:sh('cmd uimode night no') if sdk>=29 else sh('service call uimode 4 i32 1'),wait=10)
+C('display.off','ui',lambda:sh('input keyevent 223')); C('display.state','ui',None,label='off',off=lambda:sh('input keyevent 224'),is_='off'); C('display.on','ui',lambda:(sh('input keyevent 223'),time.sleep(4),sh('input keyevent 224'))); C('display.state','ui',lambda:(sh('input keyevent 223'),time.sleep(1),wake()),n=None,label='unlocked',off=lambda:sh('input keyevent 223'),is_='unlocked')
+C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else (DREAM.append(sh('settings get secure screensaver_components')),sh(f'settings put secure screensaver_enabled 1; settings put secure screensaver_components {P}/{C_}.system.ScreenDream; sleep 1; am start -n com.android.systemui/.Somnambulator')),off=lambda:(wake(),time.sleep(3),wake(),home(),DREAM and sh(f"settings put secure screensaver_components '{DREAM.pop()}'")),wait=10)
+C('display.orientation','ui',lambda:wake() or sh('settings put system accelerometer_rotation 0; am start -W -n com.android.settings/.Settings; sleep 1; settings put system user_rotation 1; cmd window user-rotation lock 1'),off=lambda:sh('settings put system user_rotation 0; cmd window user-rotation lock 0'),is_='landscape',wait=10); C('display.dark','ui',lambda:sh('cmd uimode night yes') if sdk>=29 else sh('service call uimode 4 i32 2'),off=lambda:sh('cmd uimode night no') if sdk>=29 else sh('service call uimode 4 i32 1'),wait=10)
 C('display.unlock_failed','none',why='needs device admin, checked by hand',problem='device admin')
 page=lambda x='':sh(f"am start -W -n '{H}/.Helper$Main' {x}")
 C('app.open','ui',lambda:(home(),time.sleep(1),page()),want={'app':re.escape(H)},off=home,app=H,wait=10); C('app.changed','ui',lambda:page(),want={'app':re.escape(H),'app_name':'Flowcheck','app_before':r'.*launcher.*'},app=H,wait=10); C('app.window','ui',lambda:page('--es do dialog --es a Careful'),want={'win_title':'.*Careful.*','app':re.escape(H)},label_='',n=1); CASES[-1].args={'label':'*Careful*','kind':'dialog'}
@@ -147,7 +159,7 @@ def press(long=False):
 C('app.tapped','ui',press,want={'tap_text':'(?i)press here','app':re.escape(H)}); CASES[-1].args={'label':'*ress here/PRESS*'}; C('app.tapped','ui',lambda:press(True),label='long'); CASES[-1].args={'press':'long','app':H}
 C('hw.key','ui',lambda:key(115),want={'key_name':'volume_up','key_code':'24'},key='volume_up'); C('hw.key','ui',lambda:key(114,900),want={'key_name':'volume_down'},label='long',key='volume_down',press='long')
 media=lambda k:sh(('cmd media_session dispatch ' if sdk>=29 else 'media dispatch ')+k)
-C('hw.media_key','ui',lambda:media('next'),n=1,off=lambda:None,button='next')
+C('hw.media_key','ui',lambda:media('next'),n=1,off=lambda:None,button='next'); C('hw.media_key','ui',lambda:(order('sound'),time.sleep(2),media('next')),label='after a player started',n=1,off=lambda:None,button='next')
 C('hw.search_long','ui',lambda:sh('input keyevent 219'),want={'assist_app':'.*'},n=1,wait=10)
 C('hw.hdmi','ui',lambda:sh("settings put global overlay_display_devices 720x480/142"),off=lambda:sh("settings put global overlay_display_devices ''"))
 C('hw.dock','sys',lambda:cast('android.intent.action.DOCK_EVENT','--ei android.intent.extra.DOCK_STATE 2'),off=lambda:cast('android.intent.action.DOCK_EVENT','--ei android.intent.extra.DOCK_STATE 0'),type='car'); C('hw.pen','sys',lambda:sh('am broadcast -a com.samsung.pen.INSERT --ez penInsert false'),off=lambda:sh('am broadcast -a com.samsung.pen.INSERT --ez penInsert true'))
@@ -155,8 +167,11 @@ for i,w in (('hw.headset','nothing to plug in'),('hw.usb','the emulator reports 
 C('hw.fingerprint','none',why='needs a swipe on a rear reader')
 # --- texts and mail ---
 C('sms.received','sms',lambda:con('sms send 5551234 your code is 42'),want={'sms_from':'5551234','sms_text':'your code is 42','sms_type':'sms'},from_='555*',text='*code*'); C('sms.unread','sms',None,off=lambda:read_all(),text='*code*'); C('sms.received','sms',lambda:con('sms send 5551234 again 43'),label='if',_if='%sms_text ~ *43*'); C('sms.received','sms',None,label='if not',n=0,wait=1,_if='%sms_text ~ *99*')
-C('sms.data','sms',lambda:data_sms(60000,'raw bytes'),want={'sms_data':'raw bytes','sms_from':r'\+?5555.*'},port=60000); C('sms.sent','sms',lambda:step('phone.sms',{'to':'5554','text':'x'}),want={'sms_to':'5554'},wait=15); C('sms.failed','sms',lambda:(air(1),time.sleep(3),step('phone.sms',{'to':'5554','text':'x'}),air(0)),want={'sms_to':'5554'},wait=20)
-C('phone.signal','sms',lambda:(con('gsm signal-profile 4'),time.sleep(26),con('gsm signal-profile 0')),off=lambda:con('gsm signal-profile 4'),wait=26,from_=0,to=4)
+C('sms.data','sms',lambda:data_sms(60000,'raw bytes'),want={'sms_data':'raw bytes','sms_from':r'\+?5555.*'},port=60000); C('sms.sent','sms',lambda:step('phone.sms',{'to':'5554','text':'x'}),want={'sms_to':'5554'},wait=15)
+# In airplane mode there's no signal at all. The emulator's own signal levels only last a few seconds.
+# Android 8.1's emulator keeps its signal in airplane mode, but there a level stays as it's set.
+C('phone.signal','sms',lambda:con('gsm signal-profile 0') if sdk<28 else alone(lambda:air(1),lambda:until(lambda:count('n',next(c for c in CASES if c.id=='phone.signal')),10),lambda:air(0)),off=lambda:sdk<28 and con('gsm signal-profile 4'),wait=25,quiet=0,from_=0,to=2)
+C('sms.failed','sms',lambda:alone(lambda:air(1),lambda:time.sleep(3),lambda:step('phone.sms',{'to':'5554','text':'x'}),lambda:air(0)),want={'sms_to':'5554'},wait=20)
 C('mail.k9','sms',lambda:sh('am broadcast -a com.fsck.k9.intent.action.EMAIL_RECEIVED -d email://messages/1 --es com.fsck.k9.intent.extra.FROM ann@x.org --es com.fsck.k9.intent.extra.SUBJECT Lunch'),want={'mail_from':'ann@x.org','mail_subject':'Lunch'},subject='lunch')
 def event():
     t=int(sh('date +%s'))*1000; cal=re.findall(r'_id=(\d+)',root("content query --uri content://com.android.calendar/calendars --projection _id"))
@@ -169,10 +184,11 @@ C('sensor.near','sensor',lambda:sensor('proximity',0),off=lambda:sensor('proximi
 C('sensor.temp','sensor',lambda:sensor('temperature',30),want={'value':'30'},off=lambda:sensor('temperature',10),from_=25,to=50,sdk=(28,99)); C('sensor.humidity','sensor',lambda:sensor('humidity',70),want={'value':'70'},off=lambda:sensor('humidity',20),from_=60,to=100); C('sensor.magnet','sensor',lambda:sensor('magnetic-field',150,0,0),want={'value':'150'},off=lambda:sensor('magnetic-field',30,0,0))
 C('sensor.any','sensor',lambda:sensor('light',77),want={'sensor1':r'77(\.0)?'},n=None,type='5',ms=300); C('sensor.reading','sensor',lambda:sensor('light',55),off=lambda:sensor('light',500),want={'sensor1':r'55(\.0)?'},type='5',from_='50',to='60',ms=300)
 C('sensor.face','sensor',lambda:sensor('acceleration',0,0,-9.8),off=lambda:sensor('acceleration',0,0,9.8),is_='down'); C('sensor.pickup','sensor',lambda:sensor('acceleration',0,5.5,8),off=None); C('sensor.shake','sensor',shake); C('sensor.shake','sensor',None,label='x',axis='x'); C('sensor.gesture','sensor',lambda:[(sensor('acceleration',*v),time.sleep(.35)) for v in ((0,0,9.8),(16,0,9.8),(0,0,9.8),(0,0,9.8),(0,0,9.8))],n=None,pattern='right')
-C('sensor.compass','sensor',lambda:(sensor('acceleration',0,0,9.8),sensor('magnetic-field',0,30,-30)),want={'heading':r'\d+'},off=lambda:sensor('magnetic-field',0,-30,-30),from_=300,to=60,wait=15); C('sensor.activity','sensor',lambda:shaker(26),off=lambda:None,is_='foot',want={'activity':'walk|run'},wait=6,quiet=0)
+C('sensor.compass','sensor',lambda:(sensor('acceleration',0,0,9.8),sensor('magnetic-field',0,30,-30)),want={'heading':r'\d+'},off=lambda:sensor('magnetic-field',0,-30,-30),from_=300,to=60,wait=15); C('sensor.activity','sensor',lambda:shaker(32),off=lambda:None,is_='foot',want={'activity':'walk|run'},wait=30,quiet=0)
 def shaker(sec):
-    e=time.time()+sec; i=0
-    while time.time()<e: sensor('acceleration',0,0,9.8+(6 if i%2 else -6)); i+=1; time.sleep(.06)
+    """Walks until it's noticed. Flowrivo looks for five seconds, then rests for twenty."""
+    c=next(c for c in CASES if c.id=='sensor.activity'); n=count('n',c); e=time.time()+sec; i=0
+    while time.time()<e and (i%40 or count('n',c)==n): sensor('acceleration',0,0,9.8+(6 if i%2 else -6)); i+=1; time.sleep(.06)
     sensor('acceleration',0,0,9.8)
 for i,w,p in (('sensor.heart','no such sensor','heart rate sensor'),('sensor.steps','no such sensor','step counter'),('sensor.motion','no such sensor','significant motion')): C(i,'none',why=w,problem=p)
 for i in ('sensor.asleep','sensor.sleep_change'): C(i,'none',why='takes minutes, see engine.py')
@@ -212,6 +228,14 @@ def apk(do,*a): return subprocess.run(A+[do,*a,*(['-g'] if do=='install' else []
 def access(extra=''): sh(f"settings put secure enabled_accessibility_services {P}/{C_}.system.Access{':'+extra if extra else ''}")
 
 # --- running it all ---
+def allow_log():
+    """Since Android 13 somebody has to say yes on the screen, and is only asked while Flowrivo is open."""
+    home(); time.sleep(1); sh(f'am start -W -n {P}/{C_}.ui.MainActivity')
+    for i in range(6):
+        p=next((x for x in map(at,('Allow one-time access','Allow')) if x),None)
+        if p: sh(f'input tap {p[0]} {p[1]}'); break
+        time.sleep(1)
+    print('ok   Android asks about the log when Flowrivo is opened' if p else 'FAIL Android never asked about the log',flush=True); until(lambda:'allow this' not in str(status().get(next(c.f for c in CASES if c.id=='sys.logcat'))),10); home()
 HTTP=20000+int(S.split('-')[1])%1000
 def want(c): return which is None or c.group in which or c.id in which
 def status(): return api('/api/status').get('flows',{})
@@ -253,6 +277,7 @@ def check(c):
     try:
         n0=c.n0 if c.cause is None else count('n',c); x0=c.x0 if c.cause is None else count('x',c)
         if c.cause: c.cause()
+        elif c.id=='call.active' and which and not {'ui','call.ringing'}&set(which): call('call') # Otherwise call.ringing just before it has rung already.
         if c.n==0: time.sleep(c.wait); return say(c,count('n',c)==n0,'stays quiet' if count('n',c)==n0 else 'fired although "Only if" says no')
         if not until(lambda:count('n',c)>=n0+(c.n or 1),c.wait): f=status().get(c.f,{}); return say(c,False,f"didn't fire ({count('n',c)-n0} of {c.n or 1}). {f.get('note','')} {list(f.get('triggers',{}).values())}")
         time.sleep(c.quiet); n=count('n',c)-n0; v=dict(p.split('=',1) for p in (var(f'Tv{c.i}') or '').split('\u241f') if '=' in p); bad={k:v.get(k) for k,r in c.want.items() if not re.fullmatch(r,v.get(k,''),re.S)}
@@ -263,11 +288,15 @@ def check(c):
             elif count('x',c)>x0+(1 if c.n else 99): text+=f"ended {count('x',c)-x0} times. "
         say(c,not text,text or ' '.join(f'{k}={x[:40]}' for k,x in v.items() if k!='x').replace('\n',' '))
     except Exception as e: say(c,False,f'{type(e).__name__} {e}')
+    finally:
+        if threading.get_ident() in HELD: HELD.discard(threading.get_ident()); RADIO.release()
 if __name__=='__main__':
     todo=[c for c in CASES if want(c) and c.ok]; specs=api('/api/specs')['triggers']
     if which is None: print('not covered:',{t['id'] for t in specs}-{c.id for c in CASES} or 'none')
     print('kinds without an ending check:',[t['id'] for t in specs if t['kind']=='STATE' and any(c.id==t['id'] for c in todo) and not any(c.off or c.why for c in todo if c.id==t['id'])])
     t0=time.time(); setup()
+    # What the setup chose for the phone goes back too: our keyboard and assistant change what other steps do.
+    atexit.register(lambda:sh(f'k=$(ime list -s | grep -v {P} | head -1); [ -n "$k" ] && ime set $k; '+(f'cmd role remove-role-holder android.app.role.ASSISTANT {P}; cmd role remove-role-holder android.app.role.CALL_SCREENING {P}' if sdk>=29 else 'settings delete secure voice_interaction_service; settings delete secure assistant')))
     atexit.register(lambda:(sh('dumpsys battery reset; dumpsys deviceidle unforce; settings put global low_power 0; svc wifi enable; svc data enable; settings put global overlay_display_devices ""; cmd uimode night no; wm dismiss-keyguard; locksettings set-disabled true'),access(),work(0),unevent(),air(0) if sh('settings get global airplane_mode_on')=='1' else None))
     api('/api/variables','PUT',{**{f'T{k}{c.i}':'0' for c in CASES for k in 'nx'},'Tdays':str(int(sh('date +%u'))%7+1),'Tcell':'none','Tssid':'nowhere','Tmb':'900000','Tnfc':'on','Tuser':'77','Tq':'1','Tset':'old','Tother':'0'})
     task('tlong',[('flow.wait',{'s':'3'})]); flow('tother',[leaf('var.is',{'name':'Tother','op':'EQ','value':'1'})]); run('screen',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':'scrcheckpanel','name':'Checkpanel','mode':'DIALOG','root':{'id':'r','type':'column','children':[{'id':'e','type':'text','name':'e','props':{'text':'hi'}}]}}]})}]])
@@ -280,6 +309,7 @@ if __name__=='__main__':
         if c.group=='none': say(c,not c.problem or c.problem in p,(f'says "{p}"' if p else '')+(f' ({c.why})' if c.why else ''),None if c.problem else 'n/a ')
         elif p: print('     problem',c.name,p)
         if c.n0 and c.group not in('time','own'): print('     fired while starting',c.name,c.n0)
+    if sdk>=33 and any(c.id=='sys.logcat' for c in todo): allow_log()
     def work_(g):
         for c in [c for c in todo if c.group==g]: check(c)
     late=[threading.Thread(target=check,args=(c,)) for c in todo if c.group=='time']

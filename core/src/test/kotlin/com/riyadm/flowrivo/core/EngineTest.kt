@@ -226,11 +226,25 @@ class ImportTest {
         <Action sr="act2"><code>38</code></Action><Action sr="act3"><code>99999</code><Str sr="arg0">keep me</Str></Action></Task>
       <Variable sr="v1"><n>%Home</n><v>here</v></Variable></TaskerData>"""
     @Test fun reads() {
-        val r = TaskerImport(MapRegistry(CoreActions.all)) { _, _ -> null }.read(xml.byteInputStream())
+        val r = TaskerImport(MapRegistry(CoreActions.all), { _, _ -> null }).read(xml.byteInputStream())
         val t = r.tasks.single(); assertEquals("Greet", t.name); assertEquals(Collision.STOP_OLD, t.collision); assertEquals("var.set", t.steps[0].type); assertEquals("x", t.steps[0].args["name"]); assertEquals("true", t.steps[0].args["maths"]); assertEquals(ErrorMode.CONTINUE, t.steps[0].onError.mode)
         val c = t.steps[1].cond as Cond.Group; assertEquals(GroupMode.ANY, c.mode); assertEquals(GroupMode.ALL, (c.items[0] as Cond.Group).mode)
         val f = r.flows.single(); assertFalse(f.enabled); assertTrue(f.needsReview); assertEquals(t.id, f.enterTaskId); val l = f.trigger.leaves(); assertEquals("08:05", l[0].args["from"]); assertEquals("1,7", l[1].args["days"])
         assertEquals(mapOf("Action 99999" to 1), r.unsupported); assertEquals("keep me", t.steps[3].args["arg0"]); assertEquals("here", r.variables["Home"]); assertEquals("Work", r.projects.single().name)
+    }
+    /** What a file says about places, about showing a task while it runs, and about putting switches back, which depends on this phone. */
+    @Test fun readsChoicesMadeElsewhere() {
+        fun loc(extra: String) = """<Loc sr="con0"><lat>51.5</lat><long>-0.12</long><rad>150</rad>$extra</Loc>"""
+        fun file(extra: String, code: Int, task: String = "") = """<TaskerData sr=""><Profile sr="prof2"><id>2</id><mid0>3</mid0><nme>Near</nme>${loc(extra)}</Profile><Task sr="task3"><id>3</id><nme>Go</nme>$task<Action sr="act0"><code>$code</code><Int sr="arg0" val="0"/></Action></Task></TaskerData>"""
+        fun read(x: String, can: Boolean = false) = TaskerImport(MapRegistry(CoreActions.all), { _, _ -> null }, { can }).read(x.byteInputStream())
+        fun source(extra: String) = read(file(extra, 37)).flows.single().trigger.leaves().single().args["source"]
+        assertNull(source("")); assertEquals("network", source("<gps>false</gps>")); assertEquals("gps", source("<net>false</net><gps>true</gps>")); assertNull(source("<net>false</net><gps>false</gps>"))
+        assertTrue(read(file("", 37)).tasks.single().showRunning); assertFalse(read(file("", 37, "<showinnot>false</showinnot>")).tasks.single().showRunning); assertFalse(TaskDef(name = "New").showRunning)
+        val without = read(file("", 425)); assertFalse(without.flows.single().restoreOnExit); assertTrue(without.notes.any { "put Wi-Fi back" in it })
+        val with = read(file("", 425), true); assertTrue(with.flows.single().restoreOnExit); assertTrue(with.notes.none { "back when it ended" in it })
+        val car = read(file("", 988)); assertTrue("car mode needs no shell", car.flows.single().restoreOnExit); assertTrue(car.notes.none { "back when it ended" in it })
+        // No shell can put a hotspot back the way it was, so that one still gets its note.
+        val spot = read(file("", 113), true); assertFalse(spot.flows.single().restoreOnExit); assertTrue(spot.notes.any { "the hotspot" in it })
     }
     @Test fun workspaceRoundTrips() { val w = Workspace(flows = listOf(FlowDef(name = "a", trigger = TriggerNode.Group(children = listOf(TriggerNode.Leaf(type = "x", args = mapOf("k" to "v")))))), tasks = listOf(TaskDef(name = "t", steps = listOf(Step(type = "var.set", cond = Cond.Test("%a", Op.SET)))))); val s = FlowrivoJson.encodeToString(Workspace.serializer(), w); assertEquals(w, FlowrivoJson.decodeFromString(Workspace.serializer(), s)) }
     @Test fun renameLeavesLongerNamesAlone() = assertEquals("%b %abc %b(1) %b2", Refactor.rename("%a %abc %a(1) %a2", "a", "b"))

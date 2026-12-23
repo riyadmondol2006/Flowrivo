@@ -24,6 +24,9 @@ Chosen from public feature requests, reviews and competing apps, researched in D
 | **MQTT, Home Assistant, BLE and iBeacon** built in | Smart homes without plugins | Several requests, 10 to 19 votes |
 | **Your own AI provider and key**, with a draft you review first and change by talking | Choice of provider | [18 votes](https://tasker.helprace.com/i2004-add-option-use-openai-api-key) |
 | **Fingerprint swipe trigger, and app lock** | Two separate requests | 71 and 33 votes |
+| **Lists inside JSON** that every list step can change, not only add to and take from | One value no longer has to be taken apart into lists and put together again | |
+| **One wake-up for every check** with the screen off, at the same round moment | Battery use is what people blame automation apps for | |
+| **Don't tell me again** on the notification of a failed task | A task that may fail shouldn't cost you the warnings of all the others | |
 | **A reference inside the app**, made from the same lists the app works with, one tap away in every form | A manual that's out of date is worse than none | |
 | **Script functions for a computer's editor**: one file that completes and checks every function and action | Typing long scripts on a phone is no fun | |
 | **Your own rows in a list**, laid out from ordinary elements | A list of plain words isn't enough for a good screen | |

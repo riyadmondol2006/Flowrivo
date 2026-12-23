@@ -79,9 +79,9 @@ object TimeTriggers {
 
 object PlaceTriggers {
     val all = triggers(TriggerCategory.PLACE) {
-        state("place.near", "At a place", "Within a distance of somewhere on the map", needs = setOf(Need.LOCATION, Need.BACKGROUND_LOCATION), keywords = "gps geofence home work arrive leave", form = { text("place", "Place", required = true, type = FieldType.PLACE); number("radius", "Within", 150, 30, unit = "m"); out("distance", "Distance, metres") }) {
+        state("place.near", "At a place", "Within a distance of somewhere on the map", needs = setOf(Need.LOCATION, Need.BACKGROUND_LOCATION), keywords = "gps geofence home work arrive leave", form = { text("place", "Place", required = true, type = FieldType.PLACE); number("radius", "Within", 150, 30, unit = "m"); choice("source", "Find it with", "any" to "Whatever works best", "gps" to "GPS", "network" to "Networks nearby", advanced = true); out("distance", "Distance, metres") }) {
             val at = Places.parse(str("place")) ?: fail("Choose a place on the map"); Places.need(ctx); must(Need.BACKGROUND_LOCATION, ALWAYS); val r = (int("radius") ?: 150).toFloat(); var inside: Boolean? = null
-            Places.updates(ctx, hub.prefs.locationSec.coerceAtLeast(15) * 1000L).mapNotNull { l ->
+            Places.updates(ctx, hub.prefs.locationSec.coerceAtLeast(15) * 1000L, source = str("source")).mapNotNull { l ->
                 val d = Places.metres(at, l.latitude to l.longitude)
                 // Ignore vague fixes, and need a little extra distance to leave, so the edge doesn't flicker.
                 if (l.accuracy > maxOf(r * 1.5f, 200f)) null else (if (inside == true) d < r * 1.15f + l.accuracy / 2 else d < r).also { inside = it }.let { on(it, mapOf("distance" to d.toInt().toString())) }
@@ -89,7 +89,7 @@ object PlaceTriggers {
         }
         state("place.cell", "Near a mobile tower", "A battery-friendly way to know roughly where you are", 7, needs = setOf(Need.LOCATION), keywords = "cell tower", form = { text("cells", "Towers", required = true, hint = "LTE:1234, NR:*", legacy = 0); text("ignore", "Ignore", legacy = 1, advanced = true) }) {
             Places.need(ctx)
-            poll(hub.prefs.cellCheckSec.coerceAtLeast(20) * 1000L) { val c = Cells.current(ctx).filterNot { x -> str("ignore").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim(), x) } }; on(c.any { x -> str("cells").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim().substringBefore(" "), x) } }, mapOf("cell" to c.joinToString(","))) }
+            paced("cell", hub.prefs.cellCheckSec.coerceAtLeast(20)) { val c = Cells.current(ctx).filterNot { x -> str("ignore").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim(), x) } }; on(c.any { x -> str("cells").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim().substringBefore(" "), x) } }, mapOf("cell" to c.joinToString(","))) }
         }
         event("place.moved", "Moved", "You've travelled a set distance", needs = setOf(Need.LOCATION, Need.BACKGROUND_LOCATION), keywords = "distance travel", form = { number("metres", "Distance", 500, 50, unit = "m"); out("location", "Where you are") }) {
             Places.need(ctx); must(Need.BACKGROUND_LOCATION, ALWAYS); var from: Pair<Double, Double>? = null
@@ -160,22 +160,24 @@ object NetTriggers {
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun TriggerScope.nearby(): Flow<Signal> = channelFlow {
-        val gone = (int("lost") ?: 60) * 1000L; val least = int("rssi") ?: -90; val want = str("uuid").replace("-", "").lowercase(); val pause = hub.prefs.btScanSec.coerceAtLeast(30) * 1000L
-        var seen = 0L; var vars = emptyMap<String, String>()
-        fun spot(d: BluetoothDevice, name: String, rssi: Int) {
+        val gone = (int("lost") ?: 60) * 1000L; val least = int("rssi") ?: -90; val want = str("uuid").replace("-", "").lowercase(); val pm = ctx.getSystemService(PowerManager::class.java)
+        // How the device was last noticed decides what its silence means: low energy ones call out all the time, classic ones answer once per look.
+        var seen = 0L; var called = false; var looks = 0; var look = 0; var deaf = 0L; var vars = emptyMap<String, String>()
+        fun spot(d: BluetoothDevice, name: String, rssi: Int, le: Boolean) {
             if (rssi < least || !accepts("name", name) || !accepts("address", d.address) || !bool("unpaired") && d.bondState != BluetoothDevice.BOND_BONDED) return
-            seen = android.os.SystemClock.elapsedRealtime(); vars = mapOf("bt_name" to name, "bt_address" to d.address, "bt_rssi" to "$rssi"); trySend(on(true, vars))
+            seen = android.os.SystemClock.elapsedRealtime(); called = le; look = looks; vars = mapOf("bt_name" to name, "bt_address" to d.address, "bt_rssi" to "$rssi"); trySend(on(true, vars))
         }
         send(on(false))
         val sc = ctx.bt()?.bluetoothLeScanner; val cb = object : ScanCallback() { override fun onScanResult(t: Int, r: ScanResult) {
             val hex = if (want.isEmpty()) "" else r.scanRecord?.bytes?.joinToString("") { "%02x".format(it) }.orEmpty()
-            if (want.isEmpty() || want in hex || r.scanRecord?.serviceUuids.orEmpty().any { want in it.toString().replace("-", "") }) spot(r.device, r.scanRecord?.deviceName.orEmpty(), r.rssi)
+            if (want.isEmpty() || want in hex || r.scanRecord?.serviceUuids.orEmpty().any { want in it.toString().replace("-", "") }) spot(r.device, r.scanRecord?.deviceName.orEmpty(), r.rssi, true)
         } }
-        if (bool("le")) sc?.startScan(null, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER).build(), cb)
+        // With the screen off, Android only passes on what a filter asks for by address. Without one it goes quiet, which says nothing about the device.
+        val one = str("address").trim().uppercase().takeIf(BluetoothAdapter::checkBluetoothAddress)?.let { listOf(android.bluetooth.le.ScanFilter.Builder().setDeviceAddress(it).build()) }
+        if (bool("le")) sc?.startScan(one, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER).build(), cb)
         // Classic devices only answer when asked, and asking takes the radio for twelve seconds, so it happens now and then.
-        if (bool("classic") && want.isEmpty()) { launch { ctx.broadcasts(BluetoothDevice.ACTION_FOUND).collect { i -> i.device()?.let { spot(it, i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: it.name.orEmpty(), i.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt()) } } }; launch { while (true) { ctx.bt()?.startDiscovery(); delay(pause) } } }
-        val patience = if (bool("le")) gone else maxOf(gone, pause * 2)
-        try { while (true) { delay(5000); if (seen > 0 && android.os.SystemClock.elapsedRealtime() - seen > patience) { seen = 0; send(on(false, vars)) } } } finally { runCatching { sc?.stopScan(cb) }; if (bool("classic")) runCatching { ctx.bt()?.cancelDiscovery() } }
+        if (bool("classic") && want.isEmpty()) { launch { ctx.broadcasts(BluetoothDevice.ACTION_FOUND).collect { i -> i.device()?.let { spot(it, i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: it.name.orEmpty(), i.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt(), false) } } }; launch { while (true) { looks++; ctx.bt()?.startDiscovery(); rest("bt", hub.prefs.btScanSec.coerceAtLeast(30)) } } }
+        try { while (true) { delay(5000); val now = android.os.SystemClock.elapsedRealtime(); if (one == null && !pm.isInteractive) deaf = now; if (seen > 0 && now - (if (called) maxOf(seen, deaf) else seen) > gone && (called || looks - look >= 2)) { seen = 0; send(on(false, vars)) } } } finally { runCatching { sc?.stopScan(cb) }; if (bool("classic")) runCatching { ctx.bt()?.cancelDiscovery() } }
     }
 
     val all = triggers(TriggerCategory.NET) {
@@ -193,7 +195,7 @@ object NetTriggers {
         state("net.wifi_near", "Wi-Fi in range", "A network is nearby, connected or not", 170, needs = setOf(Need.LOCATION), keywords = "scan", note = "Android limits background scans, so this can lag by several minutes", form = { text("ssid", "Network name", legacy = 0, type = FieldType.WIFI); text("mac", "Router address", legacy = 1, advanced = true); text("caps", "Security includes", legacy = 2, advanced = true, hint = "*WPA3*"); slider("level", "Signal at least", 0, 0, 9, legacy = 3); number("channel", "Channel", null, legacy = 4, advanced = true) }) {
             Places.need(ctx); val wm = ctx.getSystemService(WifiManager::class.java)
             @Suppress("DEPRECATION", "MissingPermission")
-            merge(flow { while (true) { wm.startScan(); emit(Unit); delay(hub.prefs.wifiScanSec.coerceAtLeast(30) * 1000L) } }, ctx.broadcasts(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION).map { }).map {
+            merge(flow { while (true) { wm.startScan(); emit(Unit); rest("wifi", hub.prefs.wifiScanSec.coerceAtLeast(30)) } }, ctx.broadcasts(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION).map { }).map {
                 val m = wm.scanResults.filter { r -> accepts("ssid", r.SSID) && accepts("mac", r.BSSID) && accepts("caps", r.capabilities) && WifiManager.calculateSignalLevel(r.level, 10) >= (int("level") ?: 0) && (int("channel")?.let { c -> wifiChannel(r.frequency) == c } ?: true) }
                 on(m.isNotEmpty(), mapOf("ssid" to m.firstOrNull()?.SSID.orEmpty()))
             }.distinctUntilChanged()

@@ -64,8 +64,8 @@ fun ItemRow(index: Int, count: Int, title: String, sub: String = "", icon: Image
 }
 
 @Composable
-fun SwitchRow(index: Int, count: Int, title: String, sub: String = "", icon: ImageVector? = null, on: Boolean, change: (Boolean) -> Unit) { val src = remember { MutableInteractionSource() }
-    BlockBox(index, count, MaterialTheme.colorScheme.surfaceContainer, Modifier.toggleable(on, src, LocalIndication.current, role = Role.Switch, onValueChange = change), src, Modifier) { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Words(title, sub); Switch(on, null) }
+fun SwitchRow(index: Int, count: Int, title: String, sub: String = "", icon: ImageVector? = null, on: Boolean, color: Color = MaterialTheme.colorScheme.surfaceContainer, change: (Boolean) -> Unit) { val src = remember { MutableInteractionSource() }
+    BlockBox(index, count, color, Modifier.toggleable(on, src, LocalIndication.current, role = Role.Switch, onValueChange = change), src, Modifier) { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Words(title, sub); Switch(on, null) }
 }
 
 /** One of several answers. */
@@ -96,20 +96,28 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() ->
     val bar by animateColorAsState(if (sb.state.overlappedFraction > .01f) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background, label = "bar")
     Scaffold(Modifier.fillMaxSize().nestedScroll(sb.nestedScrollConnection), topBar = { Box(Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }.fillMaxWidth().background(bar), Alignment.TopCenter) { TopAppBar({ if (showTitle) Column { Text(title, Modifier.semantics { heading() }, style = if (top) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = if (top || subtitle.isNotBlank() || LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis, autoSize = if (LocalDensity.current.fontScale > 1.15f) androidx.compose.foundation.text.TextAutoSize.StepBased(12.sp, if (top) 26.sp else 20.sp) else null); if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, Modifier.widthIn(max = if (top) Dp.Unspecified else 760.dp), navigationIcon = { if (back != null && !pane) IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }, actions = actions, windowInsets = safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal), colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent), scrollBehavior = sb) } }, bottomBar = bottom, floatingActionButton = fab, snackbarHost = { snack?.let { SnackbarHost(it) } }, contentWindowInsets = safe, content = content)
 }
+/** For names of variables, whose % stands in front in every language. */
+@Composable fun LeftToRight(content: @Composable () -> Unit) = CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr, content = content)
 /** Keeps long lines readable on tablets and unfolded phones, and everything clear of the keyboard. */
 @Composable fun Wide(p: PaddingValues, max: Dp = 720.dp, content: @Composable () -> Unit) { val d = LocalLayoutDirection.current; val sides = PaddingValues(p.calculateStartPadding(d), p.calculateTopPadding(), p.calculateEndPadding(d), 0.dp)
     Box(Modifier.fillMaxSize().padding(sides).consumeWindowInsets(sides).imePadding(), Alignment.TopCenter) { Box(Modifier.widthIn(max = max).fillMaxSize()) { CompositionLocalProvider(LocalBottom provides p.calculateBottomPadding(), content = content) } }
 }
 
+/** For the top of a dialog or sheet. Before Android 9 a new window gives its first text box the focus, and the keyboard covers half of it. */
+@Composable fun Calm() { if (android.os.Build.VERSION.SDK_INT < 28) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { com.riyadm.flowrivo.screens.calm(it) }; v } } }
+
 /** A full-screen form on phones, a large centred sheet where there's room to keep the page behind in view. */
 @Composable fun FullDialog(close: () -> Unit, body: @Composable () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    val w = LocalWindowInfo.current.containerDpSize; val roomy = w.width >= 600.dp && w.height >= 600.dp
+    Calm(); val w = LocalWindowInfo.current.containerDpSize; val roomy = w.width >= 600.dp && w.height >= 600.dp
     val v = androidx.compose.ui.platform.LocalView.current; val light = MaterialTheme.colorScheme.background.luminance() > .5f && !roomy; SideEffect { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { com.riyadm.flowrivo.ui.lightBars(it, v, light) } }
     CompositionLocalProvider(LocalPane provides false, LocalBottom provides 0.dp) {
         if (roomy) Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.Center) { Surface(Modifier.widthIn(max = 640.dp).heightIn(max = 880.dp).fillMaxSize(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.background, content = body) }
         else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = body)
     }
 }
+
+/** Darkens whatever is behind a dialog that has no page of its own under it. Android only does that by itself inside the app. */
+@Composable fun Shade() { var on by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { on = true }; val a by androidx.compose.animation.core.animateFloatAsState(if (on) .4f else 0f, label = "shade"); Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = a))) }
 
 /** A list with the chosen item beside it, when the window is wide enough for both. */
 @Composable fun Panes(detail: (@Composable () -> Unit)?, list: @Composable () -> Unit) {
@@ -123,7 +131,7 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() ->
 @Composable fun twoPanes() = LocalWindowInfo.current.containerDpSize.width >= 840.dp
 
 @Composable
-fun Empty(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 56.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+fun Empty(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = /* Little height, such as a phone on its side, leaves none to spare. */ if (LocalWindowInfo.current.containerDpSize.height < 480.dp) 20.dp else 56.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
     Icon(icon, null, Modifier.size(36.dp), MaterialTheme.colorScheme.primary); Spacer(Modifier.height(2.dp)); Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Text(text, Modifier.widthIn(max = 360.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center); Spacer(Modifier.height(6.dp)); action()
 }
 
