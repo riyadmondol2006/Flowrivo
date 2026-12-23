@@ -79,6 +79,7 @@ if on('mix'):
     page('task/tnight',2); hold('Do Not Disturb'); page('task/tday',2); expect('another task opens without the first one\'s ticks',lambda: not says('1 selected') and says('Back to normal'),4); page('flow/fnight',1.5); page('flow/fcar',1.5); page('home',1); expect('and no name was changed',lambda: {'Wind down','Back to normal'}<={t['name'] for t in W()['tasks']} and {'Quiet nights','In the car'}<={f['name'] for f in W()['flows']},3)
 if on('settings') or on('quick'):
     def to(k):
+        if 'mInputShown=true' in sh('dumpsys input_method'): sh('input keyevent 4'); time.sleep(.8) # A swipe that starts on the keyboard moves nothing.
         for _ in range(14):
             b=find(k)
             if b and b[3]<2250: return True
