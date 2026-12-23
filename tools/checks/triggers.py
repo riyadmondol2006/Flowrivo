@@ -86,6 +86,10 @@ def publish(topic,text):
     for c,subs in BROKER:
         if subs: d=len(topic).to_bytes(2,'big')+topic.encode()+text.encode(); c.sendall(bytes([0x30,len(d)])+d)
 def curl(path,*a): return subprocess.run(['curl','-s','-m','12',*a,f'localhost:{HTTP}{path}'],capture_output=True,text=True).stdout
+def read_all():
+    """Marks every text as read. Before Android 10 only the texting app may, so there it goes straight into the database, and another text makes the phone look."""
+    if sdk>=29: return root("content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'")
+    root("sqlite3 /data/user_de/0/com.android.providers.telephony/databases/mmssms.db 'update sms set read=1'"); con('sms send 5550009 nothing')
 def step(kind,args={}): return run('w '+kind,[[kind,args]],t=30)
 def data_sms(port,text):
     d=text.encode(); ud=bytes([6,5,4])+port.to_bytes(2,'big')+b'\0\0'+d; con('sms pdu '+(b'\x00\x44\x04\x81\x55\x55\x00\x04'+bytes([0x62,0x21,0x32,0x01,0x01,0x01,0x00])+bytes([len(ud)])+ud).hex())
@@ -109,7 +113,7 @@ C('place.cell','place',lambda:setv(Tcell='*'),off=lambda:setv(Tcell='none'),wait
 # --- power, with Android's own pretend battery ---
 C('power.plugged','power',lambda:battery(ac=0,usb=1),want={'source':'usb'},off=lambda:battery(usb=0),source='usb'); C('power.changed','power',lambda:battery(level=33),want={'level':'33'}); C('power.level','power',lambda:battery(level=15),want={'level':'15'},off=lambda:battery(level=80),from_=0,to=20)
 C('power.temp','power',lambda:battery(temp=450),want={'temperature':'45'},off=lambda:battery(temp=250),from_=40,to=100); C('power.full','power',lambda:battery(status=5,level=100)); C('power.hot','power',lambda:cast('android.intent.action.BATTERY_CHANGED','--ei health 3 --ei level 100 --ei scale 100'))
-C('power.saver','power',lambda:sh('settings put global low_power 1'),off=lambda:sh('settings put global low_power 0'),enabled='true'); C('power.idle','power',lambda:sh('dumpsys deviceidle force-idle'),off=lambda:sh('dumpsys deviceidle unforce; dumpsys deviceidle disable; dumpsys deviceidle enable'))
+C('power.saver','power',lambda:sh('settings put global low_power 1'),off=lambda:sh('settings put global low_power 0'),enabled='true'); C('power.idle','power',lambda:sh('dumpsys deviceidle enable; dumpsys deviceidle force-idle'),off=lambda:sh('dumpsys deviceidle unforce; dumpsys deviceidle disable; dumpsys deviceidle enable'))
 # --- network ---
 wifi=lambda on:sh('svc wifi '+('enable' if on else 'disable'))
 C('net.wifi_near','net',lambda:setv(Tssid='Android*'),want={'ssid':'Android.*'},off=lambda:setv(Tssid='nowhere'),wait=40,ssid='%Tssid')
@@ -133,7 +137,7 @@ C('call.started','ui',None,wait=3); C('call.ended','ui',None,wait=3); C('call.mi
 C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:root('am start -a android.intent.action.CALL -d tel:5550000'),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
 C('call.screened','ui',lambda:(call('call','5558888'),time.sleep(3),call('cancel','5558888')),want={'call_number':'5558888','call_blocked':'false'},sdk=(29,99),wait=12); C('call.screened','none',label='old',problem='Needs Android 10',sdk=(0,28))
 C('display.off','ui',lambda:sh('input keyevent 223')); C('display.state','ui',None,label='off',off=lambda:sh('input keyevent 224'),is_='off'); C('display.on','ui',None); C('display.state','ui',lambda:(sh('input keyevent 223'),time.sleep(1),wake()),n=None,label='unlocked',off=lambda:sh('input keyevent 223'),is_='unlocked')
-C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'),off=lambda:(wake(),time.sleep(3),wake(),home()),wait=10)
+C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else (battery(usb=1),time.sleep(1),root('service call dreams 1')),off=lambda:(wake(),time.sleep(3),wake(),home()),wait=10)
 C('display.orientation','ui',lambda:sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; cmd window user-rotation lock 1; am start -n com.android.settings/.Settings'),off=lambda:sh('settings put system user_rotation 0; cmd window user-rotation lock 0'),is_='landscape',wait=10); C('display.dark','ui',lambda:sh('cmd uimode night yes') if sdk>=29 else sh('service call uimode 4 i32 2'),off=lambda:sh('cmd uimode night no') if sdk>=29 else sh('service call uimode 4 i32 1'),wait=10)
 C('display.unlock_failed','none',why='needs device admin, checked by hand',problem='device admin')
 page=lambda x='':sh(f"am start -W -n '{H}/.Helper$Main' {x}")
@@ -150,16 +154,16 @@ C('hw.dock','sys',lambda:cast('android.intent.action.DOCK_EVENT','--ei android.i
 for i,w in (('hw.headset','nothing to plug in'),('hw.usb','the emulator reports no USB'),('hw.keyboard','the emulator always or never has one'),('hw.pen_menu','Samsung only'),('hw.volume_long','a system hook, needs a held key while asleep')): C(i,'none',why=w)
 C('hw.fingerprint','none',why='needs a swipe on a rear reader')
 # --- texts and mail ---
-C('sms.received','sms',lambda:con('sms send 5551234 your code is 42'),want={'sms_from':'5551234','sms_text':'your code is 42','sms_type':'sms'},from_='555*',text='*code*'); C('sms.unread','sms',None,off=lambda:root("content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'"),text='*code*'); C('sms.received','sms',lambda:con('sms send 5551234 again 43'),label='if',_if='%sms_text ~ *43*'); C('sms.received','sms',None,label='if not',n=0,wait=1,_if='%sms_text ~ *99*')
+C('sms.received','sms',lambda:con('sms send 5551234 your code is 42'),want={'sms_from':'5551234','sms_text':'your code is 42','sms_type':'sms'},from_='555*',text='*code*'); C('sms.unread','sms',None,off=lambda:read_all(),text='*code*'); C('sms.received','sms',lambda:con('sms send 5551234 again 43'),label='if',_if='%sms_text ~ *43*'); C('sms.received','sms',None,label='if not',n=0,wait=1,_if='%sms_text ~ *99*')
 C('sms.data','sms',lambda:data_sms(60000,'raw bytes'),want={'sms_data':'raw bytes','sms_from':r'\+?5555.*'},port=60000); C('sms.sent','sms',lambda:step('phone.sms',{'to':'5554','text':'x'}),want={'sms_to':'5554'},wait=15); C('sms.failed','sms',lambda:(air(1),time.sleep(3),step('phone.sms',{'to':'5554','text':'x'}),air(0)),want={'sms_to':'5554'},wait=20)
-C('phone.signal','sms',lambda:con('gsm signal-profile 1'),off=lambda:con('gsm signal-profile 4'),wait=26,from_=0,to=4)
+C('phone.signal','sms',lambda:(con('gsm signal-profile 4'),time.sleep(26),con('gsm signal-profile 1')),off=lambda:con('gsm signal-profile 4'),wait=26,from_=0,to=4)
 C('mail.k9','sms',lambda:sh('am broadcast -a com.fsck.k9.intent.action.EMAIL_RECEIVED -d email://messages/1 --es com.fsck.k9.intent.extra.FROM ann@x.org --es com.fsck.k9.intent.extra.SUBJECT Lunch'),want={'mail_from':'ann@x.org','mail_subject':'Lunch'},subject='lunch')
 def event():
     t=int(sh('date +%s'))*1000; cal=re.findall(r'_id=(\d+)',root("content query --uri content://com.android.calendar/calendars --projection _id"))
     if not cal: root("content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=check&account_type=LOCAL' --bind account_name:s:check --bind account_type:s:LOCAL --bind name:s:check --bind calendar_displayName:s:check --bind calendar_access_level:i:700 --bind ownerAccount:s:check --bind visible:i:1 --bind sync_events:i:1"); cal=re.findall(r'_id=(\d+)',root("content query --uri content://com.android.calendar/calendars --projection _id"))
     root(f"content insert --uri content://com.android.calendar/events --bind calendar_id:i:{cal[0]} --bind title:s:Standup --bind eventLocation:s:Attic --bind dtstart:l:{t-60000} --bind dtend:l:{t+3600000} --bind eventTimezone:s:UTC")
 unevent=lambda:root("content delete --uri content://com.android.calendar/events --where \"title='Standup'\"")
-C('cal.event','sms',event,want={'cal_title':'Standup','cal_location':'Attic','cal_start':r'\d{10}'},off=unevent,wait=12,title='stand*'); C('cal.changed','sms',lambda:(time.sleep(4),event()),want={'cal_change':'added','cal_title':'Standup','cal_location':'Attic'},off=None,wait=10)
+C('cal.event','sms',event,want={'cal_title':'Standup','cal_location':'Attic','cal_start':r'\d{10}'},off=unevent,wait=12,title='stand*'); C('cal.changed','sms',lambda:(time.sleep(4),event()),deleted='false',want={'cal_change':'added','cal_title':'Standup','cal_location':'Attic'},off=None,wait=10)
 # --- sensors ---
 C('sensor.near','sensor',lambda:sensor('proximity',0),off=lambda:sensor('proximity',10)); C('sensor.light','sensor',lambda:sensor('light',5),want={'value':'5'},off=lambda:sensor('light',900),from_=0,to=10); C('sensor.pressure','sensor',lambda:sensor('pressure',990),want={'value':'990'},off=lambda:sensor('pressure',1030),from_=980,to=1000)
 C('sensor.temp','sensor',lambda:sensor('temperature',30),want={'value':'30'},off=lambda:sensor('temperature',10),from_=25,to=50,sdk=(28,99)); C('sensor.humidity','sensor',lambda:sensor('humidity',70),want={'value':'70'},off=lambda:sensor('humidity',20),from_=60,to=100); C('sensor.magnet','sensor',lambda:sensor('magnetic-field',150,0,0),want={'value':'150'},off=lambda:sensor('magnetic-field',30,0,0))
@@ -197,12 +201,12 @@ C('media.track','note',lambda:(order('play','Song one','Band'),time.sleep(1.5),o
 # --- variables and Flowrivo itself ---
 C('var.is','own',lambda:setv(Tq='5'),off=lambda:setv(Tq='1'),name_='',op='GT',value='3'); CASES[-1].args={'name':'Tq','op':'GT','value':'3'}; C('var.changed','own',lambda:setv(Tset='new'),want={'value':'new','old':'old'}); CASES[-1].args={'name':'Tset'}; C('var.cleared','own',lambda:setv(Tset=None),want={'old':'new'}); CASES[-1].args={'name':'Tset'}
 C('fl.command','own',lambda:step('fl.command',{'command':'lights=:=attic=:=30'}),want={'command':'lights=:=attic=:=30','prefix':'lights','room':'attic','level':'30'},command='lights*',vars='room,level'); C('fl.extra','own',lambda:order('send','TRIGGER','side'),want={'extra_id':'side'},id_='side')
-C('fl.tile','own',lambda:(sh(f'cmd statusbar add-tile {P}/{C_}.system.Tile1'),time.sleep(3),sh(f'cmd statusbar click-tile {P}/{C_}.system.Tile1')),slot=1); C('fl.assistant','own',lambda:sh(f"am start -a com.google.android.gms.actions.SEARCH_ACTION --es query 'good night' -p {P}"),want={'phrase':'good night'},text='*night*'); C('fl.screen','own',lambda:step('scr.event',{'screen':'Checkpanel','element':'e','event':'ping','value':'3'}),want={'event':'ping'},event='ping')
+C('fl.tile','ui',lambda:(sh(f'cmd statusbar add-tile {P}/{C_}.system.Tile1'),time.sleep(3),sh('cmd statusbar expand-settings; sleep 2') if sdk<28 else None,sh(f'cmd statusbar click-tile {P}/{C_}.system.Tile1; sleep 1; cmd statusbar collapse')),slot=1); C('fl.assistant','own',lambda:sh(f"am start -a com.google.android.gms.actions.SEARCH_ACTION --es query 'good night' -p {P}"),want={'phrase':'good night'},text='*night*'); C('fl.screen','ui',lambda:(step('scr.show',{'screen':'Checkpanel','mode':'overlay'}),time.sleep(1),step('scr.event',{'screen':'Checkpanel','element':'e','event':'ping','value':'3'}),step('scr.hide',{'screen':'Checkpanel'})),want={'event':'ping'},event='ping')
 C('fl.secondary','ui',lambda:sh(f'am start -n {P}/{C_}.Go'),wait=6); C('fl.timer','own',lambda:step('wid.timer',{'name':'Egg','m':0,'s':2}),want={'timer':'Egg'}); CASES[-1].args={'name':'Egg'}
 C('fl.flow_active','own',lambda:setv(Tother='1'),off=lambda:setv(Tother='0'),flow='tother'); C('fl.task_running','own',lambda:threading.Thread(target=api,args=('/api/run/tlong','POST',{})).start(),off=lambda:None,task='tlong')
 C('plugin.state','own',lambda:order('state','16','rain'),want={'plugvar':'rain','say':'hello'},off=lambda:order('state','17','dry'),plugin=PLUG('Edit')); C('plugin.event','own',lambda:order('state','16','ding',who='event'),want={'plugvar':'ding'},plugin=PLUG('EditEvent'))
 C('app.start','none',why='see survive.py'); C('fl.token','none',why='would lock this script out')
-C('app.installed','last',lambda:apk('install'),want={'app':re.escape(H),'app_name':'Flowcheck'}); C('app.updated','last',lambda:apk('install','-r'),want={'app':re.escape(H)}); C('app.removed','last',lambda:apk('uninstall'),want={'app':re.escape(H)})
+C('app.installed','last',lambda:(apk('uninstall'),time.sleep(3),apk('install')),want={'app':re.escape(H),'app_name':'Flowcheck'}); C('app.updated','last',lambda:apk('install','-r'),want={'app':re.escape(H)}); C('app.removed','last',lambda:apk('uninstall'),want={'app':re.escape(H)})
 APK=HERE+'/../../app/build/flowcheck.apk'
 def apk(do,*a): return subprocess.run(A+[do,*a,*(['-g'] if do=='install' else []),APK if do=='install' else H],capture_output=True,text=True).stdout
 def access(extra=''): sh(f"settings put secure enabled_accessibility_services {P}/{C_}.system.Access{':'+extra if extra else ''}")
@@ -224,13 +228,13 @@ def setup():
     if sdk>=29: sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}; cmd role add-role-holder android.app.role.ASSISTANT {P}')
     else: sh(f'settings put secure voice_interaction_service {P}/{C_}.system.Assistant; settings put secure assistant {P}/{C_}.system.Assistant')
     # The last few settings can only be changed by hand. Written and killed in one go, or the app would save its old ones over them.
-    expect('app is up',pid,20); time.sleep(3); step('net.sync',{'set':'off'}); p0=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
+    expect('app is up',pid,20); time.sleep(3); step('net.sync',{'set':'off'}); sh('service call uimode 4 i32 1') if sdk<29 else None; p0=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
     for k,v,t in (('mqttHost','localhost','string'),('mqttPort','18883','int'),('allowExternal','true','boolean'),('locationSec','15','int'),('cellCheckSec','20','int'),('wifiScanSec','30','int')):
         x=re.sub(rf'\s*<\w+ name="{k}".*?(/>|</string>)','',x); x=x.replace('</map>',(f'<string name="{k}">{v}</string>' if t=='string' else f'<{t} name="{k}" value="{v}" />')+'</map>')
     subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p0}'"],input=x.encode()); time.sleep(1); sh(f'am start -W -n {P}/{C_}.ui.MainActivity'); time.sleep(2); home(); sh(f'ime enable {P}/{C_}.system.Keyboard; ime set {P}/{C_}.system.Keyboard')
     expect('app is back',lambda:api('/api/status').get('engine'),20)
     sensor('acceleration',0,0,9.8); sensor('proximity',10); sensor('light',900); sensor('pressure',1030); sensor('temperature',10); sensor('humidity',20); sensor('magnetic-field',0,-30,-30); con('gsm signal-profile 4'); battery(ac=0,usb=0,wireless=0,level=50,temp=250,status=3); geo(1,1,1)
-    root("content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'"); root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"); unevent()
+    read_all(); root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"); unevent()
     sh('settings put global low_power 0; svc wifi enable; svc data disable; settings put system user_rotation 0; settings put system accelerometer_rotation 0'); bt(0) if sdk>=28 else None
 def make(c):
     keys=list(c.want) or ['x']

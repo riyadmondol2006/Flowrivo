@@ -90,7 +90,11 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
             if (e.action == MotionEvent.ACTION_DOWN) from(e) else if (e.action == MotionEvent.ACTION_MOVE) { lp.x = ox + (e.rawX - sx).toInt(); lp.y = oy + (e.rawY - sy).toInt(); keepClose(); backTo = null; update() }
             return true
         }
-        override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e); if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) back(); return true }
+        override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e); if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) {
+            // Up to Android 12 an open keyboard takes Back for itself, so it's closed by now. Android 8 hands the first field the focus again
+            // each time it's taken away, and a blocking panel that waited for that to end would never close.
+            if (block && typing) stopTyping().also { typing = false }; back()
+        }; return true }
         override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on && typing) postDelayed({ findFocus()?.let { ctx.getSystemService(InputMethodManager::class.java).showSoftInput(it, 0) } }, 60) }
         override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); post { keepClose(); lp.x = lp.x.coerceIn(0, (m.widthPixels - width).coerceAtLeast(0)); lp.y = lp.y.coerceIn(0, (m.heightPixels - height).coerceAtLeast(0)); update() } }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); if (Build.VERSION.SDK_INT >= 33) { val b = OnBackInvokedCallback { back() }; cb = b; findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, b) } }

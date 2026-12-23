@@ -30,10 +30,11 @@ if on('tiles'):
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
     for b in range(1,41,2):
         s=(b,b+1); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in s]; time.sleep(1.5)
+        if sdk<28: sh('cmd statusbar expand-settings; sleep 1.5')  # an old phone passes taps on only while the shade is open
         for x in s: sh(f'cmd statusbar click-tile {P}/{C}.system.Tile{x}')
         time.sleep(1.2); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in s if x>2]
     time.sleep(2); same('all 40 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,41))); same('and fire their trigger',N('Tte'),3)
-    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
+    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,41)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,40)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))
