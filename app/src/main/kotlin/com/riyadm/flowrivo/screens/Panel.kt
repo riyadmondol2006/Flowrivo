@@ -82,6 +82,8 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
 
     @SuppressLint("ClickableViewAccessibility") private inner class Root : FrameLayout(ctx) {
         private var sx = 0f; private var sy = 0f; private var ox = 0; private var oy = 0; private var moving = false; private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop; private var cb: Any? = null
+        // Before Android 9 a window gives its first text field the focus, and with it the keyboard, before anyone has touched it. This takes it instead.
+        init { if (Build.VERSION.SDK_INT < 28) { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false } }
         private fun from(e: MotionEvent) { sx = e.rawX; sy = e.rawY; ox = lp.x; oy = lp.y; moving = false }
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean { if (!drag) return false; if (e.action == MotionEvent.ACTION_DOWN) from(e) else if (e.action == MotionEvent.ACTION_MOVE && hypot(e.rawX - sx, e.rawY - sy) > slop * 1.5f) moving = true; return moving }
         override fun onTouchEvent(e: MotionEvent): Boolean {
