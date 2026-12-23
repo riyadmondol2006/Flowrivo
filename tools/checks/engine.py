@@ -39,10 +39,10 @@ if on('shared'):
     off('fsh0'); setv(Ts='99'); time.sleep(1.5); same('one switched off, the rest go on',[N(f'Tsh{k}') for k in range(6)],[5]+[6]*5); drop(*[f'fsh{k}' for k in range(6)])
 if on('priority'):
     setv(Tp='0',Tord='')
-    for p in (2,50,9,5,30): task(f'pr{p}',[('var.set',{'name':'Tord','to':'%Tord'+f'{p},'})]); flow(f'fp{p}',[ev('Tp')],f'pr{p}',priority=p)
+    for p in (2,50,9,5,30): task(f'pr{p}',[('var.set',{'name':'Tord','to':f'%Tord,{p}'})]); flow(f'fp{p}',[ev('Tp')],f'pr{p}',priority=p)
     time.sleep(2.5); res=[]
     for i in range(4): setv(Tord='.'); setv(Tp=str(i+1)); time.sleep(1); res.append(var('Tord'))
-    same('higher priority starts first',res,['.50,30,9,5,2,']*4); drop(*[f'fp{p}' for p in (2,50,9,5,30)])
+    same('higher priority starts first',res,['.,50,30,9,5,2']*4); drop(*[f'fp{p}' for p in (2,50,9,5,30)])
 if on('limits'):
     setv(Tl='0',Tc='0',Tm='0',Tmo='0',Tls='0'); task('cl',bump('Tc')); task('ml',bump('Tm')); task('mlo',bump('Tmo')); flow('fcool',[ev('Tl')],'cl',cooldownSec=4); flow('fmax',[eq('Tls')],'ml','mlo',maxRuns=2); time.sleep(2.5)
     for i in range(5): setv(Tl=str(i+1)); time.sleep(.25)
@@ -53,7 +53,7 @@ if on('limits'):
 if on('restore'):
     sh(f'cmd notification allow_dnd {P}'); ST={0:'call',1:'system',2:'ring',3:'media',4:'alarm',5:'notification'}
     SET=['screen_brightness','screen_brightness_mode','screen_off_timeout','accelerometer_rotation','user_rotation']
-    def look(): r=run('look',[['var.set',{'name':'x','to':'%VOLC %VOLS %VOLR %VOLM %VOLA %VOLN %RINGER %INTERRUPT'}]]); return r['steps'][-1]['changed']['x'].split()+[sh(f'settings get system {k}') for k in SET]
+    def look(): run('look',[['var.set',{'name':'Tlook','to':'%VOLC %VOLS %VOLR %VOLM %VOLA %VOLN %RINGER %INTERRUPT'}]]); return var('Tlook').split()+[sh(f'settings get system {k}') for k in SET]
     def put(ring,media,mode,dnd,br,auto,out,rot,ur): run('put',[['snd.dnd',{'mode':'all'}],['snd.mode',{'mode':'sound'}],['vol.ring',{'level':ring}],['vol.media',{'level':media}],['vol.alarm',{'level':media}],['vol.call',{'level':ring}],['snd.mode',{'mode':mode}],['snd.dnd',{'mode':dnd}]]); sh(f'settings put system screen_brightness_mode {auto}; settings put system screen_brightness {br}; settings put system screen_off_timeout {out}; settings put system accelerometer_rotation {rot}; settings put system user_rotation {ur}')
     A_=(3,4,'sound','all',90,0,60000,0,0); B_=(6,9,'vibrate','all',200,0,120000,1,0); C__=(2,7,'silent','priority',30,1,30000,0,0)
     names=[]

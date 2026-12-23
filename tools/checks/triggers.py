@@ -36,10 +36,12 @@ def cast(action,extra=''): root(f"am broadcast -a {action} -p {P} {extra}")
 def battery(**k): sh(';'.join(f'dumpsys battery set {a} {b}' for a,b in k.items()))
 def tap(t):
     p=at(t); assert p,f'no {t} on screen'; sh(f'input tap {p[0]} {p[1]}')
-def key(n,ms=0): con(f'event send EV_KEY:{n}:1'); con('event send EV_SYN:0:0'); time.sleep(ms/1000); con(f'event send EV_KEY:{n}:0'); con('event send EV_SYN:0:0')
+def key(code,ms=60):
+    """Presses a key on the emulator's own keyboard. "input keyevent" doesn't pass by accessibility services."""
+    d=re.findall(r'add device \d+: (\S+)(?:(?!add device).)*?KEY_VOLUMEUP',root('getevent -pl'),re.S)[0]; [root(f'sendevent {d} 1 {code} {v}; su 0 sendevent {d} 0 0 0') or time.sleep(ms/1000*v) for v in (1,0)]
 def sensor(n,*v): con(f'sensor set {n} '+':'.join(str(x) for x in v))
 def home(): sh('input keyevent 3')
-def wake(): sh('input keyevent 224; wm dismiss-keyguard')
+def wake(): sh('input keyevent 224; wm dismiss-keyguard; sleep 1; wm dismiss-keyguard')
 def geo(lat,lon,times=6):
     for i in range(times): con(f'geo fix {lon} {lat}'); time.sleep(1)
 def soon(sec=8):
@@ -117,7 +119,7 @@ def air(on):
     else: root(f"settings put global airplane_mode_on {on}"); root(f"am broadcast -a android.intent.action.AIRPLANE_MODE --ez state {'true' if on else 'false'}")
 C('net.airplane','net',lambda:air(1),off=lambda:air(0),wait=12); C('net.mobile','net',lambda:sh('svc data enable'),off=lambda:sh('svc data disable'),wait=30,active='any'); C('net.online','net',lambda:sh('svc data enable; svc wifi enable'),off=lambda:sh('svc data disable; svc wifi disable'),wait=60)
 C('net.vpn','net',lambda:step('net.firewall',{'apps':H,'mode':'block'}),off=lambda:step('net.firewall',{'mode':'allow_all'}),wait=15)
-C('net.autosync','net',lambda:(step('net.sync',{'set':'off'}),time.sleep(1),step('net.sync',{'set':'on'})),off=lambda:step('net.sync',{'set':'off'}),wait=36); C('net.data_usage','net',lambda:setv(Tmb='0'),off=lambda:setv(Tmb='900000'),want={'used_mb':r'\d+'},network='wifi',since='month',mb='%Tmb')
+C('net.autosync','net',lambda:step('net.sync',{'set':'on'}),off=lambda:step('net.sync',{'set':'off'}),wait=36); C('net.data_usage','net',lambda:setv(Tmb='0'),off=lambda:setv(Tmb='900000'),want={'used_mb':r'\d+'},network='wifi',since='month',mb='%Tmb')
 bt=lambda on:sh(('cmd bluetooth_manager ' if sdk>=33 else 'svc bluetooth ')+('enable' if on else 'disable'))
 C('net.bluetooth','net',lambda:bt(1),off=lambda:bt(0),wait=15,sdk=(28,99),status='on'); C('net.nfc','net',lambda:setv(Tnfc='off'),off=lambda:setv(Tnfc='on'),label='off',status='%Tnfc')
 C('net.http','net',lambda:curl('/lights/on?room=kitchen','-d','body text','-H','Content-Type: text/plain'),want={'http_method':'POST','http_path':'/lights/on','http_query':'room=kitchen','http_body':'body text','room':'kitchen','http_id':r'\w+','http_headers':r'(?s).*'},port='18231',path='/lights/*',quick='fine')
@@ -131,7 +133,7 @@ C('call.started','ui',None,wait=3); C('call.ended','ui',None,wait=3); C('call.mi
 C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:root('am start -a android.intent.action.CALL -d tel:5550000'),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
 C('call.screened','ui',lambda:(call('call','5558888'),time.sleep(3),call('cancel','5558888')),want={'call_number':'5558888','call_blocked':'false'},sdk=(29,99),wait=12); C('call.screened','none',label='old',problem='Needs Android 10',sdk=(0,28))
 C('display.off','ui',lambda:sh('input keyevent 223')); C('display.state','ui',None,label='off',off=lambda:sh('input keyevent 224'),is_='off'); C('display.on','ui',None); C('display.state','ui',lambda:(sh('input keyevent 223'),time.sleep(1),wake()),n=None,label='unlocked',off=lambda:sh('input keyevent 223'),is_='unlocked')
-C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'),off=lambda:wake(),wait=10)
+C('display.unlocked','ui',lambda:(sh('input keyevent 224'),time.sleep(1),wake())); C('display.dreaming','ui',lambda:root('cmd dreams start-dreaming') if sdk>=31 else sh('am start -n com.android.systemui/.Somnambulator'),off=lambda:(wake(),time.sleep(3),wake(),home()),wait=10)
 C('display.orientation','ui',lambda:sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; am start -n com.android.settings/.Settings'),off=lambda:sh('settings put system user_rotation 0'),is_='landscape',wait=10); C('display.dark','ui',lambda:sh('cmd uimode night yes') if sdk>=29 else sh('service call uimode 4 i32 2'),off=lambda:sh('cmd uimode night no') if sdk>=29 else sh('service call uimode 4 i32 1'),wait=10)
 C('display.unlock_failed','none',why='needs device admin, checked by hand',problem='device admin')
 page=lambda x='':sh(f"am start -W -n '{H}/.Helper$Main' {x}")
@@ -139,7 +141,7 @@ C('app.open','ui',lambda:(home(),time.sleep(1),page()),want={'app':re.escape(H)}
 def press(long=False):
     page(); time.sleep(.7); p=at('Press here') or at('PRESS HERE') or sh('input keyevent 4') or time.sleep(1) or at('Press here') or at('PRESS HERE'); assert p,'no button'; sh(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} {900 if long else 40}')
 C('app.tapped','ui',press,want={'tap_text':'(?i)press here','app':re.escape(H)}); CASES[-1].args={'label':'*ress here/PRESS*'}; C('app.tapped','ui',lambda:press(True),label='long'); CASES[-1].args={'press':'long','app':H}
-C('hw.key','ui',lambda:key('KEY_VOLUMEUP',60),want={'key_name':'volume_up','key_code':'24'},key='volume_up'); C('hw.key','ui',lambda:key('KEY_VOLUMEDOWN',900),want={'key_name':'volume_down'},label='long',key='volume_down',press='long')
+C('hw.key','ui',lambda:key(115),want={'key_name':'volume_up','key_code':'24'},key='volume_up'); C('hw.key','ui',lambda:key(114,900),want={'key_name':'volume_down'},label='long',key='volume_down',press='long')
 media=lambda k:sh(('cmd media_session dispatch ' if sdk>=29 else 'media dispatch ')+k)
 C('hw.media_key','ui',lambda:media('next'),n=1,off=lambda:None,button='next')
 C('hw.search_long','ui',lambda:sh('input keyevent 219'),want={'assist_app':'.*'},n=1,wait=10)
@@ -222,7 +224,7 @@ def setup():
     if sdk>=29: sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}; cmd role add-role-holder android.app.role.ASSISTANT {P}')
     else: sh(f'settings put secure voice_interaction_service {P}/{C_}.system.Assistant; settings put secure assistant {P}/{C_}.system.Assistant')
     # The last few settings can only be changed by hand. Written and killed in one go, or the app would save its old ones over them.
-    p0=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
+    expect('app is up',pid,20); time.sleep(3); step('net.sync',{'set':'off'}); p0=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml')
     for k,v,t in (('mqttHost','localhost','string'),('mqttPort','18883','int'),('allowExternal','true','boolean'),('locationSec','15','int'),('cellCheckSec','20','int'),('wifiScanSec','30','int')):
         x=re.sub(rf'\s*<\w+ name="{k}".*?(/>|</string>)','',x); x=x.replace('</map>',(f'<string name="{k}">{v}</string>' if t=='string' else f'<{t} name="{k}" value="{v}" />')+'</map>')
     subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p0}'"],input=x.encode()); time.sleep(1); sh(f'am start -W -n {P}/{C_}.ui.MainActivity'); time.sleep(2); home(); sh(f'ime enable {P}/{C_}.system.Keyboard; ime set {P}/{C_}.system.Keyboard')
@@ -270,6 +272,7 @@ if __name__=='__main__':
     print(f'{len(todo)} flows ready in {time.time()-t0:.0f} s',flush=True); time.sleep(4); st=status()
     for c in todo:
         c.n0=count('n',c); c.x0=count('x',c); p=' '.join(x['problem'] for x in st.get(c.f,{}).get('triggers',{}).values())
+        if c.group=='none' and c.problem and c.problem not in p: until(lambda:c.problem in str(status().get(c.f)),12); p=' '.join(x['problem'] for x in status().get(c.f,{}).get('triggers',{}).values())
         if c.group=='none': say(c,not c.problem or c.problem in p,(f'says "{p}"' if p else '')+(f' ({c.why})' if c.why else ''),None if c.problem else 'n/a ')
         elif p: print('     problem',c.name,p)
         if c.n0 and c.group not in('time','own'): print('     fired while starting',c.name,c.n0)

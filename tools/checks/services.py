@@ -19,8 +19,8 @@ def resign():
     subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/resign.dex'],capture_output=True); sh(f"chmod 644 /data/local/tmp/resign.dex; run-as {P} sh -c 'cp /data/local/tmp/resign.dex code_cache/r.dex; chmod 444 code_cache/r.dex; CLASSPATH=code_cache/r.dex app_process / Resign'; rm /data/local/tmp/resign.dex")
 def pref(k,v):
     """Some settings may only be changed by hand. Written and killed in one go, or the app would save its old ones over them."""
-    
-p=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p}'"],input=x.encode()); time.sleep(1); sh(f'am start -W -n {P}/{C}.ui.MainActivity'); expect(f'     {k} is {v}',lambda:api('/api/status').get('engine'),20); time.sleep(2)
+    p=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p}'"],input=x.encode()); time.sleep(1)
+    sh(f'am start -W -n {P}/{C}.ui.MainActivity'); expect(f'     {k} is {v}',lambda:api('/api/status').get('engine'),20); time.sleep(2)
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('tiles'):
