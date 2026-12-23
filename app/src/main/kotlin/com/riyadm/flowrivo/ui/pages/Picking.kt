@@ -51,6 +51,8 @@ class Moving<T>(val shown: List<T>, val state: ReorderableLazyListState, private
     val now = held; val shown = if (now == null) l else { val m = l.associateBy(id); now.mapNotNull { m[it] } }
     return Moving(shown, state, now ?: ids, { held?.let { if (it != ids) save(it) else { held = null } } }) { save(it) }
 }
+/** A list holds on to the row at its top. After sorting another way that row can be the last one, and what was asked for would be out of sight. */
+@Composable fun FromTheTop(list: LazyListState, sort: String) { var was by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(sort) }; SideEffect { if (was != sort) { was = sort; list.requestScrollToItem(0) } } }
 /** Puts [shown] in their new order and leaves everything that isn't on show where it was. */
 fun <T> List<T>.rearranged(shown: List<String>, id: (T) -> String, order: (T) -> Int, set: (T, Int) -> T): List<T> {
     val all = sortedBy(order); val mine = shown.toSet(); val byId = associateBy(id); val next = shown.mapNotNull { byId[it] }.iterator()

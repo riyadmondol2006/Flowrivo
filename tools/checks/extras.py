@@ -27,7 +27,8 @@ if on('lock'):
     try:
         # The switch sits in the project's own dialog.
         tap('Switch project',1); tap('Edit Private',1); time.sleep(1); ok('it can be locked',tap('Lock this project',3),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'lock-dialog-{S}','30%']); tap('Done'); ok('and stays open while you are here',there(),texts())
-        sh('input keyevent 3'); time.sleep(2); page('home'); ok('after leaving it is shut',not there(),texts())
+        # Android tells a page that it was left only once the next app has settled. Coming back before that isn't leaving.
+        sh('input keyevent 3'); expect('     the page has stopped',lambda:'mStopped=true' in sh(f'dumpsys activity {P}') and 'mStopped=false' not in sh(f'dumpsys activity {P}'),20); page('home'); ok('after leaving it is shut',not there(),texts())
         page('tasks'); ok('its tasks too','Secret task' not in texts(),texts()); page('task/tprv'); ok('a link into it is stopped','Private is locked' in texts(),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'locked-{S}','30%'])
         page('search'); typein('Secret'); ok('search keeps quiet about it',not any(t in('Secret flow','Secret task') for t in texts()),texts())
         r=run('still',[['flow.run_task',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
@@ -46,7 +47,7 @@ if on('countdown'):
     ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=secs(); time.sleep(6); b=secs(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
     run('end',[['wid.timer',{'name':'Tea','s':'4','m':'0'}]]); expect('its own text is back at the end',lambda:'Nothing on' in texts(),20)
 if on('text'):
-    task('ttx',[('var.set',{'name':'Mode','to':'home'}),('note.toast',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); v=var('Tclip') or ''; ok('with its name, its trigger and its steps',all(x in v for x in ('Greet me','Charging','Hello')),repr(v)[:300]); sh('input keyevent 3'); off('ftx')
+    task('ttx',[('var.set',{'name':'Mode','to':'home'}),('alert.flash',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); v=var('Tclip') or ''; ok('with its name, its trigger and its steps',all(x in v for x in ('Greet me','charging','Hello')),repr(v)[:300]); sh('input keyevent 3'); off('ftx')
 if on('newest'):
     bring(tasks=[{'id':f'tn{i}','name':f'Aged {i}','order':50-i,'steps':[]} for i in range(3)]); page('tasks'); tap('Sort and select'); ok('newest first is offered',tap('Newest first',1),texts()); time.sleep(1); l=[t for t in texts() if t.startswith('Aged')]; ok('and sorts by age',l==['Aged 2','Aged 1','Aged 0'],l or texts()); tap('Sort and select'); tap('My own order',1)
 if on('asks'):
