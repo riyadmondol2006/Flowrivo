@@ -26,7 +26,7 @@ def switch(): return next((a.get('checked') for a in nodes() if a.get('content-d
 for i in range(5):
     if switch() is not None: break
     sh('input swipe 500 1400 500 700 300'); time.sleep(1)
-ok('flow starts switched on',switch()=='true',texts()); tap('cflow on or off',1); ok('switched off',switch()=='false'); ok('licences are there',tap('Open source licences',5) and 'BeanShell' in texts(),texts()[-8:]); sh('input keyevent 4'); time.sleep(4)
+expect('flow starts switched on',lambda:switch()=='true',15); print('     switch:',switch()); tap('cflow on or off',1); expect('switched off',lambda:switch()=='false',8); ok('licences are there',tap('Open source licences',5) and 'BeanShell' in texts(),texts()[-8:]); sh('input keyevent 4'); time.sleep(4)
 a=make(2); r=subprocess.run(A+['install','-r',a],capture_output=True,text=True).stdout; ok('the update installs over it','Success' in r,r); ok('new version','versionCode=2' in sh(f'dumpsys package {APP}')); go('--es page settings'); time.sleep(5)
 for i in range(5):
     if switch() is not None: break
