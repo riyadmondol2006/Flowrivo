@@ -6,14 +6,18 @@ def put(path,data):
     f=f'{O}/put'; open(f,'wb').write(data if isinstance(data,bytes) else data.encode()); subprocess.run(A+['push',f,'/data/local/tmp/put'],capture_output=True); sh(f'chmod 644 /data/local/tmp/put; run-as {P} sh -c "mkdir -p files/exports; cat /data/local/tmp/put > {path}"'); os.remove(f)
 def png(w,rgb): r=b''.join(b'\0'+bytes(rgb)*w for _ in range(w)); c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',z.crc32(t+d)); return b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,w,8,2,0,0,0))+c(b'IDAT',z.compress(r))+c(b'IEND',b'')
 sh(f'pm uninstall {APP}'); setv(CheckCity='Dhaka',CheckMode='a')
-task('chello',[('alert.flash',{'text':'Hello from %CheckCity'})]); task('cwork',[('var.set',{'name':'CheckRan','to':'yes'})]); flow('cflow',[leaf('var.is',{'name':'CheckMode','op':'EQ','value':'b'})],'cwork')
-scr={'id':'cpanel','name':'Panel','mode':'FULLSCREEN','root':{'id':'r','type':'column','children':[{'id':'a','type':'text','props':{'text':'Panel for %CheckCity'}},{'id':'b','type':'button','props':{'text':'Say hello'},'events':{'tap':{'taskId':'chello'}}}]}}
-open(f'{O}/s.json','w').write(json.dumps({'app':'Flowrivo','screens':[scr]})); subprocess.run(A+['push',f'{O}/s.json','/sdcard/Download/s.json'],capture_output=True); run('bring in panel',[['fl.import',{'from':'file','file':'Download/s.json'}]])
+# A project of its own, since an install can come back with flows from a backup or another check.
+step=lambda t,a:[{'id':'s'+t.replace('.',''),'type':t,'args':a}]
+scr={'id':'cpanel','name':'Panel','projectId':'kcheck','mode':'FULLSCREEN','root':{'id':'r','type':'column','children':[{'id':'a','type':'text','props':{'text':'Panel for %CheckCity'}},{'id':'b','type':'button','props':{'text':'Say hello'},'events':{'tap':{'taskId':'chello'}}}]}}
+all={'app':'Flowrivo','format':1,'projects':[{'id':'kcheck','name':'Check project','icon':'folder','order':9}],'screens':[scr],'tasks':[{'id':'chello','name':'chello','projectId':'kcheck','steps':step('alert.flash',{'text':'Hello from %CheckCity'})},{'id':'cwork','name':'cwork','projectId':'kcheck','steps':step('var.set',{'name':'CheckRan','to':'yes'})}],
+ 'flows':[{'id':'cflow','name':'cflow','projectId':'kcheck','trigger':{'kind':'group','id':'gc','children':[leaf('var.is',{'name':'CheckMode','op':'EQ','value':'b'})]},'enterTaskId':'cwork'}]}
+open(f'{O}/s.json','w').write(json.dumps(all)); subprocess.run(A+['push',f'{O}/s.json','/sdcard/Download/s.json'],capture_output=True); r=run('bring in the project',[['fl.import',{'from':'file','file':'Download/s.json'}]]); w=api('/api/workspace')
+PR=next((x['id'] for x in w['projects'] if x['name']=='Check project'),None); SC=next((x['id'] for x in w['screens'] if x['name']=='Panel' and x.get('projectId')==PR),None); ok('the project is in',PR and SC,(r.get('message'),PR,SC))
 put('files/exports/icon-check.png',png(256,(200,30,60)))
-def setup(n): put('files/export-setups.json',json.dumps({'project.home':{'name':'Check app','id':APP,'versionCode':n,'versionName':f'{n}.0','icon':f'/data/user/0/{P}/files/exports/icon-check.png','color':'#224466','start':'screen:cpanel','values':True,'flows':'on','notice':'Check is running'}}))
+def setup(n): put('files/export-setups.json',json.dumps({f'project.{PR}':{'name':'Check app','id':APP,'versionCode':n,'versionName':f'{n}.0','icon':f'/data/user/0/{P}/files/exports/icon-check.png','color':'#224466','start':f'screen:{SC}','values':True,'flows':'on','notice':'Check is running'}}))
 def make(n):
     time.sleep(1.5)  # a change is saved within half a second, and a forced stop doesn't wait for it
-    sh(f'am force-stop {P}; run-as {P} sh -c "rm -f files/exports/*.apk"'); setup(n); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page export/project.home'); time.sleep(5)
+    sh(f'am force-stop {P}; run-as {P} sh -c "rm -f files/exports/*.apk"'); setup(n); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page export/project.{PR}'); time.sleep(5)
     if not tap('Make the app',12) and not tap(f'Make version {n}',4): print('     page:',texts()[:60])
     return made(f'{O}/check-{n}.apk')
 a=make(1); v=subprocess.run([T+'/apksigner','verify','--verbose','--min-sdk-version','27',a],capture_output=True,text=True).stdout; ok('signed',v.startswith('Verifies'),v); b=subprocess.run([T+'/aapt2','dump','badging',a],capture_output=True,text=True).stdout; ok('name and version',f"name='{APP}' versionCode='1' versionName='1.0'" in b and "application-label:'Check app'" in b,b)
