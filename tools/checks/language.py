@@ -14,8 +14,9 @@ if on('js'):
     r=run('mistakes are explained',[['code.js',{'code':'var x = ;'}]]); m=r.get('message',''); ok('a script that can\'t be read fails',r['status']=='FAILED' and 'yntax' in m,m[:160])
     task('tconf',[('code.js',{'code':"setGlobal('TConf', confirm('Go on?') ? 'yes' : 'no'); setGlobal('TAsk', prompt('Name?','Bo'))",'timeout':'40'})]); setv(TConf='-',TAsk='-'); api('/api/run/tconf','POST',{},2); time.sleep(4); p=at('OK')
     if p: sh(f'input tap {p[0]} {p[1]}')
-    expect('confirm shows a dialog',lambda:var('TConf')=='yes'); time.sleep(3); p=at('OK') or at('Done')
+    expect('confirm shows a dialog',lambda:var('TConf')=='yes'); time.sleep(3); subprocess.run(f'adb -s {S} exec-out screencap -p > {SHOTS}/prompt.png',shell=True); p=at('OK')
     if p: sh(f'input tap {p[0]} {p[1]}')
+    print('     prompt:',p,texts()[:8])
     expect('prompt gives the text back',lambda:var('TAsk')=='Bo'); sh('input keyevent 3')
 if on('java'):
     r=run('java helpers',[['var.set',{'name':'who','to':'Ann'}],['code.java',{'code':'import java.util.*; ArrayList l = new ArrayList(); l.add("a,b"); l.add("c"); tasker.setVariable("out", l); tasker.setJavaVariable("kept", l); tasker.setVariable("hi", "Hi " + tasker.getVariable("%who") + who); Map m = new HashMap(); m.put("n", 1); return tasker.toJson(m) + tasker.runShellTasker("echo ok").getOutput().get(0);'}],['code.java',{'code':'return kept.size() + " " + tasker.getJavaVariable("kept").get(0);','var':'second'}],['var.set',{'name':'zz_all','to':'%java;%hi;%out(#);%second'}]]); ok('java code finds its helpers',got(r,'%zz_all')=='{"n":1}ok;Hi AnnAnn;2;2 a,b',f"{got(r,'%zz_all')!r} {r.get('message','')}"[:300])
@@ -50,7 +51,7 @@ if on('order'):
     sh(f'run-as {P} kill -9 {pid()}'); time.sleep(2); sh(f'am start -n {P}/{C}.ui.MainActivity'); back(); expect('tidies up once Flowrivo starts',lambda:var('TTidy')=='1',25); off('ftidy')
 if on('outside'):
     task('tcli',[('flow.wait',{'s':'1'}),('flow.return',{'value':'%par1 and %num from %caller1'})]); cli=lambda x:sh(f'am broadcast -n {P}/{C}.system.ExternalReceiver -a {C}.RUN_TASK {x}').split('\n')[-1]
-    r=cli('--es task tcli'); ok('refused until it\'s allowed','result=2' in r and 'Allow other apps' in r,r); run('allow',[['fl.setting',{'name':'allowExternal','value':'true'}]])
+    r=cli('--es task tcli'); ok('refused until it\'s allowed','result=2' in r and 'Allow other apps' in r,r); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page settings'); time.sleep(3); tap('Allow other apps',12)  # tasks may not change this one
     r=cli('--es task tcli --es par1 hi --ei num 5'); ok('a computer gets the answer','result=1' in r and 'hi and 5 from external' in r,r); r=cli('--es task nope'); ok('and the reason when it can\'t','result=2' in r and 'no task called' in r,r)
     task('tslow',[('flow.wait',{'s':'20'})]); r=cli('--es task tslow'); ok('long tasks carry on by themselves','result=3' in r,r)
     sh(f"am start -a android.intent.action.CREATE_SHORTCUT -n {P}/{C}.system.PickTaskActivity"); time.sleep(3); t=[a.get('text') for a in nodes()]; ok('launchers can offer tasks','Choose a task' in t and 'tcli' in t,str(t)[:200]); sh('input keyevent 4')

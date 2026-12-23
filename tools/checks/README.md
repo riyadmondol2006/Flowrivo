@@ -19,3 +19,12 @@ python3 tools/device_test.py tools/cases.json ${T% *} # actions
 ```
 
 Several checkouts can share a device. Put a whole session in a script and run it with `flock -w 3000 ~/.cache/flowrivo-build/<serial>.lock <script>`.
+
+`setup` can give up when a slow emulator takes too long to open the app the first time. Run it again.
+
+On Android 8.1, look at these by hand, since the checks only see that nothing broke:
+
+- Only signature scheme 2 counts there, so `exported.py` and `key.py` matter most
+- `key.py` saves the key in the form 8.1 can open. A key made by a newer keytool may be refused, with an explanation
+- Its web view is old. `language.py js,web` shows whether scripts still run in it
+- `profile.py` stops at once when the system image has no work profiles
