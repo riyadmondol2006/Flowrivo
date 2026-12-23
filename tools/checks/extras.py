@@ -44,7 +44,9 @@ if on('countdown'):
     # It may already hang on a page of the home screen from an earlier round.
     for way in ('900 1000 100','900 1000 100','100 1000 900','100 1000 900','100 1000 900'):
         if secs() is None: sh(f'input swipe {way} 1000 200'); time.sleep(1.2)
-    ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=secs(); time.sleep(6); b=secs(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
+    # The page changes every second, which uiautomator can't stand. Flowrivo reads it without waiting for calm.
+    def seen(): run('see',[['ui.read',{'match':'0*:*'}],['var.set',{'name':'Tsec','to':'%scr_text()'}]]); m=re.search(r'\b(0[0-2]):(\d\d)\b',var('Tsec') or ''); return int(m[1])*60+int(m[2]) if m else None
+    ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=seen(); time.sleep(6); b=seen(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
     run('end',[['wid.timer',{'name':'Tea','s':'4','m':'0'}]]); expect('its own text is back at the end',lambda:'Nothing on' in texts(),20)
 if on('text'):
     task('ttx',[('var.set',{'name':'Mode','to':'home'}),('alert.flash',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); v=var('Tclip') or ''; ok('with its name, its trigger and its steps',all(x in v for x in ('Greet me','charging','Hello')),repr(v)[:300]); sh('input keyevent 3'); off('ftx')
