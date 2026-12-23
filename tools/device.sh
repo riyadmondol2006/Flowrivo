@@ -6,11 +6,15 @@
 SELF="$(realpath "$0")"; A="adb -s $1"; cd "$(dirname "$0")/.."; R="${FLOWRIVO_CACHE:-$HOME/.cache/flowrivo-build}"; mkdir -p "$R/shots"; P=com.riyadm.Flowrivo; shift
 case $1 in
  boot) for i in $(seq 70); do [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo booted && exit; sleep 2; done; echo "not booted";;
- install) $A install -r -g app/build/outputs/apk/debug/app-debug.apk 2>&1 | tail -1;;
- setup) $A uninstall $P >/dev/null 2>&1; $A install -g app/build/outputs/apk/debug/app-debug.apk 2>&1 | tail -1
+ install) $A install -r -g "${APK:-app/build/outputs/apk/debug/app-debug.apk}" 2>&1 | tail -1;;
+ setup) $A uninstall $P >/dev/null 2>&1; $A install -g "${APK:-app/build/outputs/apk/debug/app-debug.apk}" 2>&1 | tail -1
   for o in SYSTEM_ALERT_WINDOW WRITE_SETTINGS GET_USAGE_STATS MANAGE_EXTERNAL_STORAGE; do $A shell appops set $P $o allow 2>/dev/null; done
   $A shell "cmd notification allow_dnd $P; cmd notification allow_listener $P/com.riyadm.flowrivo.system.NoteListener; dumpsys deviceidle whitelist +$P; pm grant $P android.permission.WRITE_SECURE_SETTINGS; settings put secure enabled_accessibility_services $P/com.riyadm.flowrivo.system.Access; settings put secure accessibility_enabled 1; logcat -b crash -c" >/dev/null 2>&1
-  "$SELF" ${A##* } start; sleep 5; for i in 1 2 3; do "$SELF" ${A##* } tap "Get started" | grep tapped && break; sleep 2; done; "$SELF" ${A##* } start remote; sleep 2; "$SELF" ${A##* } tap "Allow on my Wi-Fi"; sleep 2
+  # A busy computer makes everything on the emulator look stuck. SLOW=1 lifts Android's time limits for Flowrivo, until "am clear-debug-app". Without it, slowness shows up as it would for a person.
+  [ -n "$SLOW" ] && $A shell am set-debug-app --persistent $P || $A shell am clear-debug-app; $A shell settings delete global hide_error_dialogs >/dev/null; "$SELF" ${A##* } tap Wait | grep tapped
+  "$SELF" ${A##* } start; sleep 5
+  # However slowly the pages come up: press on until browser access is on.
+  for i in $(seq 25); do "$SELF" ${A##* } tap "Allow on my Wi-Fi" | grep tapped && break; "$SELF" ${A##* } tap "Get started" | grep tapped || "$SELF" ${A##* } tap Wait | grep tapped || "$SELF" ${A##* } start remote >/dev/null; sleep 2; done; sleep 3
   "$SELF" ${A##* } texts | grep -oE '#[0-9a-f]{48}' | tr -d '#' > $R/token-${A##* }; $A forward tcp:${2:-18765} tcp:8765 >/dev/null; [ -s $R/token-${A##* } ] && echo "ready: port ${2:-18765}, token $R/token-${A##* }" || { echo "setup failed"; exit 1; };;
  start) $A shell am start -W -n $P/com.riyadm.flowrivo.ui.MainActivity ${2:+--es page $2} 2>&1 | grep -E 'Status|TotalTime|Error';;
  shot) $A exec-out screencap -p > $R/shots/$2.png; magick $R/shots/$2.png -resize ${3:-40%} $R/shots/$2.jpg;;

@@ -268,15 +268,15 @@ object TaskerCodes {
     val states: Map<Int, OldItem.() -> Unit> = buildMap {
         put(7) { to("place.cell"); fun ids(s: String): String { return lines(s).map { it.removeSuffix("<").trim().substringBefore('/').trim() }.joinToString(",") }; set("cells", ids(s(0))); set("ignore", ids(s(1))); note("Learn the towers again if this never turns on. Tower names are written a little differently") }
         put(103) { to("sensor.light"); s(0); s(1); set("from", 0); set("to", if ((n(1) ?: 100) >= 100) 100_000 else (n(1) ?: 0) * 10); note("The light range was a percentage of what the old phone had seen (${s(0)} to ${s(1)}). Set it in lux") }
-        put(105) { to("hw.media_key"); pick("button", 0, "play", "previous", "next", "rewind", "forward", "pause") }
+        put(105) { to("hw.media_key"); pick("button", 0, "play", "previous", "next", "rewind", "forward", "pause"); copy("grab" to 2) }
         put(165) { to("var.is"); copy("name" to 0, "value" to 2); pick("op", 1, *COND_OPS) }
-        put(190) { to("sensor.reading"); copy("type" to 1, "ms" to 2); s(3); if (on(4)) note("The original turned the readings into degrees. These are raw") }
+        put(190) { to("sensor.reading"); copy("type" to 1, "ms" to 2); copy("angles" to 4); s(3) }
     }
 
     val events: Map<Int, OldItem.() -> Unit> = buildMap {
         put(216) { to("hw.search_long") }
         put(201) { to("hw.search_long"); copy("app" to 0, "url" to 1, "text" to 2) }
-        put(462) { to("app.tapped"); copy("label" to 0); s(1); pick("press", 2, "any", "short", "long") }
+        put(462) { to("app.tapped"); copy("label" to 0); s(1); pick("press", 2, "any", "short", "long"); pick("state", 3, "any", "off", "on") }
         put(599) { to("sys.intent"); copy("action" to 0, "scheme" to 3, "mime" to 4); set("cat1", INTENT_CATS.getOrNull(n(1) ?: 0)); set("cat2", INTENT_CATS.getOrNull(n(2) ?: 0)) }
         put(2087) { to("hw.fingerprint"); copy("left" to 1, "right" to 2, "up" to 3, "down" to 4) }
         put(2089) { to("net.http"); copy("port" to 1, "path" to 3, "quick" to 4, "timeout" to 5); set("method", s(2).trim().uppercase().let { m -> if (m in setOf("GET", "POST", "HEAD", "PUT", "PATCH", "DELETE")) m else { if (m.isNotEmpty()) note("The method was \"$m\". This accepts any"); "any" } }); set("wifi", on(6)) }

@@ -71,7 +71,7 @@ class Engine(private val hub: Hub) {
         val safe = SafeMode.active(hub)
         val want = if (safe) emptyMap() else hub.store.now.flows.filter { it.enabled && it.trigger.leaves().isNotEmpty() }.associateBy { it.id }
         (watchers.keys - want.keys).forEach { id ->
-            watchers.remove(id)?.let { (f, j) -> j.cancel(); if (isOn(id)) leave(hub.store.now.flow(id) ?: f, "Flow turned off") }
+            watchers.remove(id)?.let { (f, j) -> j.cancel(); hub.notices.unask(id); if (isOn(id)) leave(hub.store.now.flow(id) ?: f, "Flow turned off") }
             _status.update { it - id }
         }
         // A flow can also be switched off while nothing is watching. Its ending is still owed, and it must start fresh next time.
@@ -229,6 +229,7 @@ class Engine(private val hub: Hub) {
         update(f.id) { it.copy(lastRunAt = now, runs = n, note = "Ran ${task.name}", noteAt = now) }
         val on = isOn(f.id)
         hub.scope.launch {
+            turn(f.priority)
             val before = if (f.restoreOnExit && on) DeviceSnapshot.take(hub.app).also { putBack.begin(f.id, it); if (!isOn(f.id)) putBack.end(f.id) } else null
             try { hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), f.name, f.id)) } finally {
                 if (before != null) {
@@ -240,6 +241,16 @@ class Engine(private val hub: Hub) {
         // While it's active its ending is still to come, so [leave] switches it off then.
         if (!on) retire(f)
     }
+    /** Flows set off by the same moment start in order of priority. It costs a moment, so only once somebody has set one. */
+    private suspend fun turn(priority: Int) {
+        if (hub.store.now.flows.none { it.enabled && it.priority != priority }) return
+        val mine = priority to CompletableDeferred<Unit>()
+        synchronized(queue) { queue += mine }
+        delay(40)
+        synchronized(queue) { queue.poll() }?.second?.complete(Unit)
+        mine.second.await()
+    }
+    private val queue = java.util.PriorityQueue<Pair<Int, CompletableDeferred<Unit>>>(compareByDescending<Pair<Int, CompletableDeferred<Unit>>> { it.first })
     private fun retire(f: FlowDef) { if (f.maxRuns > 0 && sp.getInt("runs.${f.id}", 0) >= f.maxRuns) hub.store.edit(null) { w -> w.copy(flows = w.flows.map { if (it.id == f.id) it.copy(enabled = false) else it }) } }
     private val putBack = PutBack()
 
@@ -261,7 +272,7 @@ class Engine(private val hub: Hub) {
     private companion object {
         const val SETTLE_MS = 1500L
         /** Triggers that wait for a time of day. The others either poll or watch the clock themselves. */
-        val CLOCK = setOf("time.at", "time.between", "time.every", "time.day", "time.sun")
+        val CLOCK = setOf("time.at", "time.between", "time.every", "time.day", "time.sun", "time.before_alarm")
     }
 }
 
@@ -278,7 +289,9 @@ object DeviceSnapshot {
     }
     fun restore(ctx: Context, values: Map<String, Int>) {
         val am = ctx.getSystemService(android.media.AudioManager::class.java)
-        values.forEach { (k, v) -> runCatching { when {
+        // Ringing can only be made louder once the phone may ring, and turning it down to nothing switches the phone to vibrate.
+        val order = if (values["ringer"] == android.media.AudioManager.RINGER_MODE_NORMAL) listOf("ringer", "vol") else listOf("vol", "ringer")
+        values.entries.sortedBy { (k, _) -> if (k == "dnd") 9 else order.indexOfFirst { k.startsWith(it) } }.forEach { (k, v) -> runCatching { when {
             k.startsWith("vol") -> am.setStreamVolume(k.drop(3).toInt(), v, 0)
             k == "ringer" -> am.ringerMode = v
             k == "dnd" -> ctx.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(v)

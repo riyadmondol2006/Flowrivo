@@ -37,3 +37,6 @@ def at(t):
 sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
 def on(n): return which is None or n in which
 def pid(): return sh(f'pidof {P}')
+def emulator_only():
+    """These checks place calls, send texts and use root, none of which belongs on somebody's phone."""
+    if not S.startswith('emulator-') : sys.exit(f'{S} is a real phone. This check only runs on an emulator')

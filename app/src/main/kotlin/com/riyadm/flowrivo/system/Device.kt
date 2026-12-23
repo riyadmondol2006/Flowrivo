@@ -116,7 +116,8 @@ object Places {
     fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false): Flow<Location> = callbackFlow {
         need(ctx)
         val l = object : LocationListener { override fun onLocationChanged(x: Location) { trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
-        last(ctx)?.let { trySend(it) }
+        // Yesterday's place says nothing about now.
+        last(ctx)?.takeIf { System.currentTimeMillis() - it.time < 900_000 }?.let { trySend(it) }
         lm(ctx).requestLocationUpdates(provider(ctx, precise), everyMs, metres, l, Looper.getMainLooper())
         awaitClose { lm(ctx).removeUpdates(l) }
     }
@@ -124,7 +125,36 @@ object Places {
     fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>): Float = FloatArray(1).also { Location.distanceBetween(a.first, a.second, b.first, b.second, it) }[0]
 }
 
+/** Texts and picture messages, as the phone's messaging app stores them. */
+object Texts {
+    class Got(val from: String, val text: String, val sub: Int, val mms: Boolean)
+    private val INBOX = android.net.Uri.parse("content://mms/inbox")
+    private fun part(ctx: Context, u: String, col: String, where: String) = ctx.contentResolver.query(android.net.Uri.parse(u), arrayOf(col), where, null, null)?.use { c -> generateSequence { if (c.moveToNext()) c.getString(0).orEmpty() else null }.toList() }.orEmpty()
+    /** Only messages that have arrived in full. Before that there's just a notice that one is waiting. */
+    private fun read(ctx: Context, where: String): List<Pair<Long, Got>> = ctx.contentResolver.query(INBOX, arrayOf("_id", "sub_id"), "m_type=132 AND $where", null, "_id ASC")?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) to c.getInt(1) else null }.toList() }.orEmpty().map { (id, sub) ->
+        id to Got(part(ctx, "content://mms/$id/addr", "address", "type=137").firstOrNull().orEmpty(), part(ctx, "content://mms/part", "text", "mid=$id AND ct='text/plain'").joinToString("\n"), sub, true)
+    }
+    fun unreadPictures(ctx: Context): List<Got> = runCatching { read(ctx, "read=0").map { it.second } }.getOrDefault(emptyList())
+    fun pictures(ctx: Context): Flow<Got> = flow {
+        val base = ctx.contentResolver.query(INBOX, arrayOf("_id"), null, null, "_id DESC")?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: 0
+        val told = HashSet<Long>()
+        val o = callbackFlow<Unit> { val w = object : android.database.ContentObserver(android.os.Handler(Looper.getMainLooper())) { override fun onChange(self: Boolean) { trySend(Unit) } }; ctx.contentResolver.registerContentObserver(android.net.Uri.parse("content://mms-sms"), true, w); trySend(Unit); awaitClose { ctx.contentResolver.unregisterContentObserver(w) } }
+        // The sender and the parts are written just after the message itself.
+        o.conflate().collect { delay(1000); read(ctx, "_id>$base").forEach { (id, m) -> if (told.add(id)) emit(m) } }
+    }.flowOn(kotlinx.coroutines.Dispatchers.IO)
+    /** The ways a person might name the SIM card that got a message: its place, its operator and its own name. */
+    @SuppressLint("MissingPermission")
+    fun sims(ctx: Context, sub: Int): List<String> = if (sub < 0 || !ctx.has(Manifest.permission.READ_PHONE_STATE)) emptyList() else runCatching { ctx.getSystemService(SubscriptionManager::class.java).getActiveSubscriptionInfo(sub)?.let { listOf("${it.simSlotIndex + 1}", it.carrierName?.toString().orEmpty(), it.displayName?.toString().orEmpty()) } }.getOrNull().orEmpty()
+}
+
 object Cells {
+    /** Signal of the tower in use, 0 to 4, or null when there's none. */
+    @SuppressLint("MissingPermission")
+    fun level(ctx: Context): Int? {
+        if (Build.VERSION.SDK_INT >= 28) return ctx.getSystemService(TelephonyManager::class.java).signalStrength?.level
+        if (!ctx.has(Manifest.permission.ACCESS_COARSE_LOCATION)) throw StepFailure("Before Android 9, the signal can only be read with permission to use your location", Need.LOCATION)
+        return ctx.getSystemService(TelephonyManager::class.java).allCellInfo.orEmpty().firstOrNull { it.isRegistered }?.let { i -> when (i) { is CellInfoLte -> i.cellSignalStrength.level; is CellInfoGsm -> i.cellSignalStrength.level; is CellInfoWcdma -> i.cellSignalStrength.level; is CellInfoCdma -> i.cellSignalStrength.level; else -> null } }
+    }
     @SuppressLint("MissingPermission")
     fun current(ctx: Context): List<String> {
         if (!ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) return emptyList()

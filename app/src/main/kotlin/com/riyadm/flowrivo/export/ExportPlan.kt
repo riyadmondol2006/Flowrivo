@@ -56,7 +56,7 @@ object ExportPlan {
 
     /** Doors that let other apps in, or let the person edit. None of them exist in an exported app. */
     val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
-    private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity")
+    private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
     fun tile(slot: Int) = "$SPACE.system.Tile$slot"
     private const val SLOTS = 40
 
@@ -96,8 +96,8 @@ object ExportPlan {
         // Offering a tile switches all forty on or off in one go, so they all have to exist.
         val all = "fl.tile_ask" in u.ids || p.tasks.any { t -> t.steps.any { it.enabled && it.type == "fl.tile" && '%' in it.args["slot"].orEmpty() } }
         val keep = on.flatMapTo(HashSet()) { it.parts }
-        if (p.screens.any { it.mode == ScreenMode.WIDGET } || "wid.update" in u.ids) keep += widget; if (p.screens.any { it.mode == ScreenMode.DREAM }) keep += dream; if ("home.control" in u.ids || "sys.controls" in u.ids) keep += controls; if ("net.nfc_tag" in u.ids) keep += nfc; if ("fl.secondary" in u.ids) keep += second
-        val optional = grants.flatMapTo(HashSet()) { it.parts } + widget + dream + controls + nfc + second + (if (all) emptyList() else (1..SLOTS).filter { it !in used }.map(::tile))
+        if (p.screens.any { it.mode == ScreenMode.WIDGET } || "wid.update" in u.ids) keep += widget; if (p.screens.any { it.mode == ScreenMode.DREAM }) keep += dream; if ("home.control" in u.ids || "sys.controls" in u.ids) keep += controls; if ("net.nfc_tag" in u.ids) keep += nfc; if ("fl.secondary" in u.ids) keep += second; if ("fl.assistant" in u.ids) keep += phrase
+        val optional = grants.flatMapTo(HashSet()) { it.parts } + widget + dream + controls + nfc + second + phrase + (if (all) emptyList() else (1..SLOTS).filter { it !in used }.map(::tile))
         val scripted = u.ids.any { it.startsWith("code.") }
         return AppSpec(c.id, c.name, c.versionCode, c.versionName, always + unknown(template) + on.flatMap { it.permissions } + quiet.filter { (_, r) -> scripted || u.ids.any(r::matches) }.keys - never, optional - keep + closed,
             used.associate { s -> tile(s) to (p.tiles.firstOrNull { it.slot == s }?.label?.ifBlank { null } ?: if (used.size == 1) c.name else "${c.name} $s") }, if ("fl.secondary" in u.ids) setOf("$SPACE.Go") else emptySet(),

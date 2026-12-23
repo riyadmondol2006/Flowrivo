@@ -20,19 +20,24 @@ import com.riyadm.flowrivo.system.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import java.time.*
 import java.time.temporal.ChronoUnit
 
 internal fun clock(s: String): LocalTime? = s.trim().replace('.', ':').split(':').let { p -> runCatching { LocalTime.of(p[0].trim().toInt(), p.getOrNull(1)?.trim()?.toInt() ?: 0) }.getOrNull() }
 internal fun ints(s: String) = s.split(',', ' ').mapNotNull { it.trim().toIntOrNull() }.toSet()
 private fun ZonedDateTime.ms() = toInstant().toEpochMilli()
+private fun Long.clock(): LocalTime = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+
+internal const val NOTES = "Flowrivo can't read notifications yet"
+internal const val ALWAYS = "Allow location all the time. Flowrivo can't see where you are while it's in the background"
 
 object TimeTriggers {
     val all = triggers(TriggerCategory.TIME) {
         event("time.at", "Time", "At a set time, on the days you choose", needs = setOf(Need.EXACT_ALARMS), keywords = "clock alarm schedule daily", form = { text("at", "Time", "08:00", true, type = FieldType.TIME, hint = "Several: 08:00, 13:30"); text("days", "Days", "", type = FieldType.DAYS) }) {
             val times = str("at").split(',').mapNotNull(::clock); if (times.isEmpty()) fail("\"${str("at")}\" isn't a time")
             val days = ints(str("days"))
-            flow { while (true) { val next = times.minOf { Dates.next(it, days, ZonedDateTime.now()) }; hub.alarms.until("at.${leaf.id}", next.ms()); emit(hit("time" to next.toLocalTime())); delay(1500) } }
+            flow { while (true) { val next = times.minOf { Dates.next(it, days, ZonedDateTime.now()) }; emit(hit("time" to hub.alarms.until("at.${leaf.id}", next.ms()).clock())); delay(1500) } }
         }
         state("time.between", "Between times", "True from one time until another, across midnight too", needs = setOf(Need.EXACT_ALARMS), keywords = "range hours night", form = { text("from", "From", "22:00", true, type = FieldType.TIME); text("to", "To", "07:00", true, type = FieldType.TIME) }) {
             val a = clock(str("from")) ?: fail("\"${str("from")}\" isn't a time"); val b = clock(str("to")) ?: fail("\"${str("to")}\" isn't a time")
@@ -41,7 +46,7 @@ object TimeTriggers {
         event("time.every", "Repeat every", "Again and again, at a steady pace", needs = setOf(Need.EXACT_ALARMS), keywords = "interval minutes hours", form = { number("every", "Every", 15, 1, required = true); choice("unit", "Unit", "minutes" to "Minutes", "hours" to "Hours"); text("from", "Only from", "", type = FieldType.TIME, advanced = true); text("to", "Only until", "", type = FieldType.TIME, advanced = true) }) {
             val step = (int("every") ?: 15).coerceAtLeast(1) * if (str("unit") == "hours") 60L else 1L; val a = clock(str("from")); val b = clock(str("to"))
             // Counted from midnight, so every 15 minutes means :00, :15, :30 and :45.
-            flow { while (true) { val n = ZonedDateTime.now(); val mid = n.toLocalDate().atStartOfDay(n.zone); val next = mid.plusMinutes((ChronoUnit.MINUTES.between(mid, n) / step + 1) * step); hub.alarms.until("every.${leaf.id}", next.ms()); val t = next.toLocalTime(); if (a == null || b == null || (if (a <= b) t in a..b else t >= a || t <= b)) emit(hit("time" to t)); delay(1200) } }
+            flow { while (true) { val n = ZonedDateTime.now(); val mid = n.toLocalDate().atStartOfDay(n.zone); val next = mid.plusMinutes((ChronoUnit.MINUTES.between(mid, n) / step + 1) * step); val t = hub.alarms.until("every.${leaf.id}", next.ms()).clock(); if (a == null || b == null || (if (a <= b) t in a..b else t >= a || t <= b)) emit(hit("time" to t)); delay(1200) } }
         }
         state("time.day", "Day", "On certain weekdays, dates or months", keywords = "weekday weekend month date", form = { text("days", "Days", "1,2,3,4,5", type = FieldType.DAYS); text("dates", "Dates", hint = "1,15,last", advanced = true); text("months", "Months", hint = "1 to 12", advanced = true) }) {
             val d = ints(str("days")); val m = ints(str("months")); val dates = str("dates").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
@@ -50,7 +55,7 @@ object TimeTriggers {
         event("time.sun", "Sunrise or sunset", "Follows the sun where you are", needs = setOf(Need.EXACT_ALARMS, Need.LOCATION), keywords = "dawn dusk golden hour", form = { choice("event", "At", "sunrise" to "Sunrise", "sunset" to "Sunset", "dawn" to "First light", "dusk" to "Last light"); number("offset", "Minutes after", 0, -720, 720, hint = "Use a minus for before"); text("place", "Place", type = FieldType.PLACE, advanced = true, hint = "Your last location if empty") }) {
             flow { while (true) { val p = Places.parse(str("place")) ?: Places.last(ctx)?.let { it.latitude to it.longitude } ?: fail("Your location isn't known yet. Choose a place instead", Need.LOCATION); val n = ZonedDateTime.now()
                 val next = (0L..366L).firstNotNullOfOrNull { d -> Sun.at(p.first, p.second, n.toLocalDate().plusDays(d), str("event"), n.zone)?.plusMinutes((int("offset") ?: 0).toLong())?.takeIf { it.isAfter(n) } } ?: fail("The sun doesn't do that here this year")
-                hub.alarms.until("sun.${leaf.id}", next.ms()); emit(hit("time" to next.toLocalTime().truncatedTo(ChronoUnit.MINUTES))); delay(1500) } }
+                emit(hit("time" to hub.alarms.until("sun.${leaf.id}", next.ms()).clock())); delay(1500) } }
         }
         event("time.tick", "Tick", "Every few seconds while Flowrivo runs", 2095, keywords = "seconds interval", note = "Uses battery. Prefer Repeat every when a minute is precise enough", form = { number("ms", "Every, milliseconds", 5000, 1000, legacy = 1) }) { flow { val ms = (int("ms") ?: 5000).coerceAtLeast(1000).toLong(); while (true) { delay(ms); emit(hit()) } } }
         event("time.date_changed", "New day", "At midnight, or when the date changes", 300) { ctx.broadcasts(Intent.ACTION_DATE_CHANGED).map { hit() } }
@@ -59,8 +64,8 @@ object TimeTriggers {
         event("time.alarm_changed", "Next alarm changed", "An alarm was set, moved or removed", 2084, form = { text("app", "Set by app", legacy = 1, type = FieldType.APP, advanced = true); out("alarm_clock", "Time"); out("alarm_time", "Next alarm, seconds since 1970"); out("alarm_app", "App that set it") }) {
             ctx.broadcasts(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).map { val a = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock; hit("alarm_time" to a?.triggerTime?.div(1000), "alarm_clock" to a?.let { Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()).toLocalTime() }, "alarm_app" to a?.showIntent?.creatorPackage) }.filter { Apps.matches(ctx, str("app"), it.vars["alarm_app"].orEmpty()) }
         }
-        event("time.alarm_ringing", "Alarm rings", "An alarm clock starts ringing", 305, needs = setOf(Need.NOTIFICATION_ACCESS), form = { app(required = false); text("label", "Label", legacy = 0, hint = "*Work*") }) { hub.signals.notes.filter { it.kind == NoteEvent.Kind.POSTED && it.category == "alarm" && it.isNew && (accepts("label", it.title) || accepts("label", it.text)) && Apps.matches(ctx, str("app"), it.pkg) }.map { Signal.Event(it.vars()) } }
-        event("time.alarm_done", "Alarm stopped", "A ringing alarm was dismissed", 306, needs = setOf(Need.NOTIFICATION_ACCESS), form = { app(required = false) }) { hub.signals.notes.filter { it.kind == NoteEvent.Kind.REMOVED && it.category == "alarm" && Apps.matches(ctx, str("app"), it.pkg) }.map { Signal.Event(it.vars()) } }
+        event("time.alarm_ringing", "Alarm rings", "An alarm clock starts ringing", 305, needs = setOf(Need.NOTIFICATION_ACCESS), form = { app(required = false); text("label", "Label", legacy = 0, hint = "*Work*") }) { must(Need.NOTIFICATION_ACCESS, NOTES); hub.signals.notes.filter { it.kind == NoteEvent.Kind.POSTED && it.category == "alarm" && it.isNew && (accepts("label", it.title) || accepts("label", it.text)) && Apps.matches(ctx, str("app"), it.pkg) }.map { Signal.Event(it.vars()) } }
+        event("time.alarm_done", "Alarm stopped", "A ringing alarm was dismissed", 306, needs = setOf(Need.NOTIFICATION_ACCESS), form = { app(required = false) }) { must(Need.NOTIFICATION_ACCESS, NOTES); hub.signals.notes.filter { it.kind == NoteEvent.Kind.REMOVED && it.category == "alarm" && Apps.matches(ctx, str("app"), it.pkg) }.map { Signal.Event(it.vars()) } }
         state("time.before_alarm", "Before my alarm", "True for a while before the next alarm rings", keywords = "wake up morning lights", form = { number("minutes", "Minutes before", 30, 1, required = true) }) {
             merge(flowOf(Unit), ctx.broadcasts(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).map { }).flatMapLatest { flow {
                 val at = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime; val lead = (int("minutes") ?: 30) * 60_000L
@@ -75,7 +80,7 @@ object TimeTriggers {
 object PlaceTriggers {
     val all = triggers(TriggerCategory.PLACE) {
         state("place.near", "At a place", "Within a distance of somewhere on the map", needs = setOf(Need.LOCATION, Need.BACKGROUND_LOCATION), keywords = "gps geofence home work arrive leave", form = { text("place", "Place", required = true, type = FieldType.PLACE); number("radius", "Within", 150, 30, unit = "m"); out("distance", "Distance, metres") }) {
-            val at = Places.parse(str("place")) ?: fail("Choose a place on the map"); val r = (int("radius") ?: 150).toFloat(); var inside: Boolean? = null
+            val at = Places.parse(str("place")) ?: fail("Choose a place on the map"); Places.need(ctx); must(Need.BACKGROUND_LOCATION, ALWAYS); val r = (int("radius") ?: 150).toFloat(); var inside: Boolean? = null
             Places.updates(ctx, hub.prefs.locationSec.coerceAtLeast(15) * 1000L).mapNotNull { l ->
                 val d = Places.metres(at, l.latitude to l.longitude)
                 // Ignore vague fixes, and need a little extra distance to leave, so the edge doesn't flicker.
@@ -87,8 +92,8 @@ object PlaceTriggers {
             poll(hub.prefs.cellCheckSec.coerceAtLeast(20) * 1000L) { val c = Cells.current(ctx).filterNot { x -> str("ignore").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim(), x) } }; on(c.any { x -> str("cells").split(',', '/').any { it.isNotBlank() && Matching.matches(it.trim().substringBefore(" "), x) } }, mapOf("cell" to c.joinToString(","))) }
         }
         event("place.moved", "Moved", "You've travelled a set distance", needs = setOf(Need.LOCATION, Need.BACKGROUND_LOCATION), keywords = "distance travel", form = { number("metres", "Distance", 500, 50, unit = "m"); out("location", "Where you are") }) {
-            var from: Pair<Double, Double>? = null
-            Places.updates(ctx, hub.prefs.locationSec * 1000L).mapNotNull { l -> val p = l.latitude to l.longitude; val a = from; if (a == null) { from = p; null } else Places.metres(a, p).let { d -> if (d >= (int("metres") ?: 500)) { from = p; hit("location" to "${p.first},${p.second}", "distance" to d.toInt()) } else null } }
+            Places.need(ctx); must(Need.BACKGROUND_LOCATION, ALWAYS); var from: Pair<Double, Double>? = null
+            Places.updates(ctx, hub.prefs.locationSec.coerceAtLeast(15) * 1000L).mapNotNull { l -> val p = l.latitude to l.longitude; val a = from; if (a == null) { from = p; null } else Places.metres(a, p).let { d -> if (d >= (int("metres") ?: 500)) { from = p; hit("location" to "${p.first},${p.second}", "distance" to d.toInt()) } else null } }
         }
     }
 }
@@ -153,6 +158,26 @@ object NetTriggers {
         } } finally { proxies.forEach { it() } }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun TriggerScope.nearby(): Flow<Signal> = channelFlow {
+        val gone = (int("lost") ?: 60) * 1000L; val least = int("rssi") ?: -90; val want = str("uuid").replace("-", "").lowercase(); val pause = hub.prefs.btScanSec.coerceAtLeast(30) * 1000L
+        var seen = 0L; var vars = emptyMap<String, String>()
+        fun spot(d: BluetoothDevice, name: String, rssi: Int) {
+            if (rssi < least || !accepts("name", name) || !accepts("address", d.address) || !bool("unpaired") && d.bondState != BluetoothDevice.BOND_BONDED) return
+            seen = android.os.SystemClock.elapsedRealtime(); vars = mapOf("bt_name" to name, "bt_address" to d.address, "bt_rssi" to "$rssi"); trySend(on(true, vars))
+        }
+        send(on(false))
+        val sc = ctx.bt()?.bluetoothLeScanner; val cb = object : ScanCallback() { override fun onScanResult(t: Int, r: ScanResult) {
+            val hex = if (want.isEmpty()) "" else r.scanRecord?.bytes?.joinToString("") { "%02x".format(it) }.orEmpty()
+            if (want.isEmpty() || want in hex || r.scanRecord?.serviceUuids.orEmpty().any { want in it.toString().replace("-", "") }) spot(r.device, r.scanRecord?.deviceName.orEmpty(), r.rssi)
+        } }
+        if (bool("le")) sc?.startScan(null, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER).build(), cb)
+        // Classic devices only answer when asked, and asking takes the radio for twelve seconds, so it happens now and then.
+        if (bool("classic") && want.isEmpty()) { launch { ctx.broadcasts(BluetoothDevice.ACTION_FOUND).collect { i -> i.device()?.let { spot(it, i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: it.name.orEmpty(), i.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt()) } } }; launch { while (true) { ctx.bt()?.startDiscovery(); delay(pause) } } }
+        val patience = if (bool("le")) gone else maxOf(gone, pause * 2)
+        try { while (true) { delay(5000); if (seen > 0 && android.os.SystemClock.elapsedRealtime() - seen > patience) { seen = 0; send(on(false, vars)) } } } finally { runCatching { sc?.stopScan(cb) }; if (bool("classic")) runCatching { ctx.bt()?.cancelDiscovery() } }
+    }
+
     val all = triggers(TriggerCategory.NET) {
         state("net.wifi", "Wi-Fi connected", "On any network, or a particular one", 160, needs = setOf(Need.LOCATION), keywords = "ssid home wireless", form = { text("ssid", "Network name", hint = "Any if empty. Home/Office matches both", legacy = 0, type = FieldType.WIFI); text("mac", "Router address (BSSID)", legacy = 1, advanced = true); text("ip", "IP address", legacy = 2, advanced = true, hint = "192.168.1.*"); choice("active", "Used for internet", "any" to "Either", "no" to "No", "yes" to "Yes", legacy = 3, advanced = true); out("ssid", "Network name"); out("bssid", "Router address"); out("ip", "IP address") }) {
             if (str("ssid").isNotBlank() && !Places.allowed(ctx)) fail("Android needs location permission to tell apps the Wi-Fi name", Need.LOCATION)
@@ -196,16 +221,10 @@ object NetTriggers {
         event("net.bt_event", "Bluetooth device comes or goes", "Each time a device connects or disconnects", 2080, needs = setOf(Need.BLUETOOTH), form = { text("name", "Device", legacy = 1, type = FieldType.BLUETOOTH); text("address", "Address", legacy = 2, advanced = true); choice("what", "When it", "any" to "Connects or disconnects", "on" to "Connects", "off" to "Disconnects"); out("bt_name", "Device name"); out("bt_address", "Device address"); out("bt_connected", "true when connected") }) {
             needBt(); ctx.broadcasts(BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED).mapNotNull { i -> val d = i.device() ?: return@mapNotNull null; val up = i.action == BluetoothDevice.ACTION_ACL_CONNECTED; if ((accepts("name", d.label()) || accepts("name", d.address)) && accepts("address", d.address) && (str("what") == "any" || (str("what") == "on") == up)) hit("bt_name" to d.label(), "bt_address" to d.address, "bt_connected" to up) else null }
         }
-        state("net.bt_near", "Bluetooth device nearby", "Spots tags, beacons and devices without connecting", 4, needs = setOf(Need.BLUETOOTH, Need.LOCATION), keywords = "ble beacon ibeacon tag scan", form = { text("name", "Name", legacy = 0); text("address", "Address", legacy = 1); text("uuid", "Service or iBeacon UUID", advanced = true); number("rssi", "Signal stronger than", -90, -120, 0, unit = "dBm", advanced = true); number("lost", "Gone after", 60, 10, unit = "s", advanced = true); out("bt_name", "Name"); out("bt_address", "Address"); out("bt_rssi", "Signal") }) {
+        state("net.bt_near", "Bluetooth device nearby", "Spots tags, beacons and devices without connecting", 4, needs = setOf(Need.BLUETOOTH, Need.LOCATION), keywords = "ble beacon ibeacon tag scan", form = { text("name", "Name", legacy = 0); text("address", "Address", legacy = 1); switch("classic", "Look for classic Bluetooth too", legacy = 3, advanced = true); switch("le", "Look for low-energy devices", true, legacy = 4, advanced = true); switch("unpaired", "Include devices you haven't paired", true, legacy = 5, advanced = true); text("uuid", "Service or iBeacon UUID", advanced = true); number("rssi", "Signal stronger than", -90, -120, 0, unit = "dBm", advanced = true); number("lost", "Gone after", 60, 10, unit = "s", advanced = true); out("bt_name", "Name"); out("bt_address", "Address"); out("bt_rssi", "Signal") }) {
             if (Build.VERSION.SDK_INT >= 31 && !ctx.has(Manifest.permission.BLUETOOTH_SCAN)) fail("Flowrivo can't scan for devices yet", Need.BLUETOOTH)
-            channelFlow<Signal> {
-                val sc = ctx.bt()?.bluetoothLeScanner ?: fail("Bluetooth is off"); var seen = 0L; var vars = emptyMap<String, String>()
-                val want = str("uuid").replace("-", "").lowercase()
-                @Suppress("MissingPermission") val cb = object : ScanCallback() { override fun onScanResult(t: Int, r: ScanResult) { val n = r.scanRecord?.deviceName.orEmpty(); val hex = r.scanRecord?.bytes?.joinToString("") { "%02x".format(it) }.orEmpty()
-                    if (r.rssi >= (int("rssi") ?: -90) && accepts("name", n) && accepts("address", r.device.address) && (want.isEmpty() || want in hex || r.scanRecord?.serviceUuids.orEmpty().any { it.toString().replace("-", "").contains(want) })) { val first = System.currentTimeMillis() - seen > (int("lost") ?: 60) * 1000L; seen = System.currentTimeMillis(); vars = mapOf("bt_name" to n, "bt_address" to r.device.address, "bt_rssi" to "${r.rssi}"); if (first) trySend(on(true, vars)) } } }
-                send(on(false)); @Suppress("MissingPermission") sc.startScan(null, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER).build(), cb)
-                try { while (true) { delay(5000); if (seen > 0 && System.currentTimeMillis() - seen > (int("lost") ?: 60) * 1000L) send(on(false, vars)) } } finally { runCatching { @Suppress("MissingPermission") sc.stopScan(cb) } }
-            }.distinctUntilChangedBy { (it as Signal.State).on }
+            if (!bool("le") && !bool("classic")) fail("Choose what to look for")
+            merge(flowOf(Unit), ctx.broadcasts(BluetoothAdapter.ACTION_STATE_CHANGED).filter { it.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) in setOf(BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_OFF) }.map { }).flatMapLatest { if (ctx.bt()?.isEnabled == true) nearby() else if (ctx.bt() == null) fail("This phone has no Bluetooth") else flowOf(on(false)) }.distinctUntilChangedBy { (it as Signal.State).on }
         }
         state("net.nfc", "NFC", "NFC is on", 195, form = { choice("status", "Is", "off" to "Off", "on" to "On", default = "on", legacy = 0) }) { merge(flowOf(Unit), ctx.broadcasts(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED).map { }).map { (NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true) == (str("status") == "on") }.states() }
         event("net.nfc_tag", "NFC tag", "You tap a tag with the phone", 2076, keywords = "tap sticker", form = { text("id", "Tag id", legacy = 0, type = FieldType.NFC); text("content", "Content", legacy = 1); out("nfc_id", "Tag id"); out("nfc_payload", "Tag content") }) { if (NfcAdapter.getDefaultAdapter(ctx) == null) fail("This phone has no NFC"); hub.signals.nfc.filter { accepts("id", it["nfc_id"]) && accepts("content", it["nfc_payload"]) }.map { Signal.Event(it) } }
