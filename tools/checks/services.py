@@ -29,7 +29,7 @@ if on('tiles'):
     r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,51)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
-    for b in range(1,41,2):
+    for b in range(1,51,2):
         s=(b,b+1); names=[f'{P}/{C}.system.Tile{x}' for x in s]
         # An old phone passes taps on only to tiles it's showing, while the shade is open, so there each pair gets the shade to itself.
         if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({n})'" for n in names)+'; sleep 1; cmd statusbar expand-settings; sleep 2')
