@@ -7,13 +7,18 @@ def make():
     if not tap('Make the app',12) and not tap('Make version',2,False): print('     page:',texts()[:40])
     f=made(f'{TMP}/key.apk'); m=re.search(r'SHA-256 digest: (\w+)',cmd(T+'/apksigner','verify','--print-certs','--min-sdk-version','27',f)); os.remove(f); return m and m.group(1)
 def signer(p12): return cmd('sh','-c',f"openssl pkcs12 -legacy -in {p12} -passin pass:{W} -nokeys | openssl x509 -outform der | sha256sum").split()[0]
+def window():
+    """Android's file window. On a phone that has just started it takes its time."""
+    for _ in range(15):
+        if 'Show roots' in texts(): return
+        time.sleep(1)
 def choose(name):
-    tap('Use another key',12); time.sleep(2)
+    tap('Use another key',12); window()
     if not tap(name,2): tap('Show roots',1); tap('Downloads',1); tap(name,5)
     time.sleep(1.5); return typein(W) and tap('Open',1)
 sh('logcat -b crash -c'); sh(f'rm -f {D}/flowrivo-signing-key*.p12 {D}/check-other.p12'); task('kmini',[('alert.flash',{'text':'Hi'})])
 first=make(); ok('an app gets a signer',first); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page export/home'); time.sleep(3)
-ok('asks for a password',tap('Save a copy',12) and typein(W)); tap('Save',1); time.sleep(4)
+ok('asks for a password',tap('Save a copy',12) and typein(W)); tap('Save',1); window()
 if 'Files in Downloads' not in texts(): tap('Show roots',1); tap('Downloads',1) # Android opens the folder that was used last.
 tap('SAVE',1) or tap('Save',1); time.sleep(2)
 mine=f'{TMP}/mine.p12'; other=f'{TMP}/other.p12'; cmd(*A,'pull',f'{D}/flowrivo-signing-key.p12',mine); ok('the saved copy holds the same key and opens elsewhere',os.path.exists(mine) and signer(mine)==first,('copies:',sh("find /sdcard -name 'flowrivo-signing-key*'"),texts()[-12:]))
