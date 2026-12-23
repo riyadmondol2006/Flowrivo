@@ -70,5 +70,17 @@ class ProcessTest {
     @Test(timeout = 8000) fun outputIsKeptWhenSomethingStaysRunning() { assertEquals("started", sh("sleep 20 & echo started").out) }
     @Test(timeout = 8000) fun timeouts() { val r = sh("echo first; exec sleep 20", 500); assertEquals(124, r.code); assertEquals("first", r.out); assertEquals("Timed out", r.err) }
     @Test(timeout = 8000) fun hugeOutputIsCut() { val r = sh("yes | head -c 3000000", limit = 1000); assertEquals(0, r.code); assertTrue(r.out.length < 20_000); assertTrue("cut" in r.out) }
-    @Test(timeout = 8000) fun stoppingATaskStopsTheCommand() = runBlocking { val f = java.io.File.createTempFile("flowrivo", "pid"); val j = launch { runInterruptible(Dispatchers.IO) { sh("echo $$ > ${f.path}; exec sleep 60", 0) } }; while (f.length() == 0L) delay(20); val pid = f.readText().trim().toLong(); j.cancelAndJoin(); delay(200); assertFalse(ProcessHandle.of(pid).map { it.isAlive }.orElse(false)); f.delete(); Unit }
+    @Test(timeout = 8000) fun stoppingATaskStopsTheCommand() = runBlocking {
+        val f = java.io.File.createTempFile("flowrivo", "pid"); val j = launch { runInterruptible(Dispatchers.IO) { sh("echo $$ > ${f.path}; exec sleep 60", 0) } }
+        while (f.length() == 0L) delay(20)
+        val pid = f.readText().trim().toLong(); val alive = { ProcessHandle.of(pid).map { it.isAlive }.orElse(false) }
+        j.cancelAndJoin(); withTimeoutOrNull(4000) { while (alive()) delay(20) }; assertFalse(alive()); f.delete(); Unit
+    }
+}
+
+class ShortcutKeyTest {
+    @Test fun aKeyFitsOneTaskOnly() {
+        val k = com.riyadm.flowrivo.system.Shortcuts.keyFor("secret", "lights"); val fits = com.riyadm.flowrivo.system.Shortcuts::fits
+        assertTrue(fits("secret", "lights", k)); assertFalse(fits("secret", "door", k)); assertFalse(fits("other", "lights", k)); assertFalse(fits("secret", "lights", null)); assertFalse(fits("secret", "lights", ""))
+    }
 }

@@ -148,9 +148,16 @@ object Flash {
 }
 
 object Shortcuts {
-    private fun info(hub: Hub, t: TaskDef, label: String?, icon: String?) = ShortcutInfoCompat.Builder(hub.app, "task.${t.id}").setShortLabel(label ?: t.name).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, icon ?: t.icon, 192))).setIntent(Intent(hub.app, RunActivity::class.java).setAction("com.riyadm.flowrivo.SHORTCUT").putExtra("task", t.id).putExtra("key", key(hub))).build()
-    /** Shortcut intents carry a private key, so other apps can't run tasks through the same door. */
-    fun key(hub: Hub): String = hub.app.getSharedPreferences("engine", 0).let { sp -> sp.getString("shortcutKey", null) ?: newId().also { sp.edit().putString("shortcutKey", it).apply() } }
+    private fun info(hub: Hub, t: TaskDef, label: String?, icon: String?) = ShortcutInfoCompat.Builder(hub.app, "task.${t.id}").setShortLabel(label ?: t.name).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, icon ?: t.icon, 192))).setIntent(Intent(hub.app, RunActivity::class.java).setAction("com.riyadm.flowrivo.SHORTCUT").putExtra("task", t.id).putExtra("key", key(hub, t.id))).build()
+    /** A shortcut carries a key that fits its own task only. The launcher that asked for it gets to see that key, so it must not open any other. */
+    fun key(hub: Hub, task: String): String = hub.app.getSharedPreferences("engine", 0).let { sp ->
+        val secret = sp.getString("shortcutSecret", null) ?: ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }.hex().also { sp.edit().putString("shortcutSecret", it).apply() }
+        keyFor(secret, task)
+    }
+    internal fun keyFor(secret: String, task: String): String = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(secret.toByteArray(), "HmacSHA256")) }.doFinal(task.toByteArray()).hex()
+    internal fun fits(secret: String, task: String, key: String?) = java.security.MessageDigest.isEqual(keyFor(secret, task).toByteArray(), key.orEmpty().toByteArray())
+    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+    fun opens(hub: Hub, task: String, key: String?) = hub.app.getSharedPreferences("engine", 0).getString("shortcutSecret", null)?.let { fits(it, task, key) } == true
     fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) }) } }
     /** The answer to an app that asked for a shortcut. */
     fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))
@@ -158,7 +165,7 @@ object Shortcuts {
 }
 
 /** Runs a task from a home screen icon without showing anything. */
-class RunActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val hub = Hub.get; val t = intent.getStringExtra("task"); if (t != null && intent.getStringExtra("key") == Shortcuts.key(hub)) hub.runTask(t, source = "Shortcut"); finish(); if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) } }
+class RunActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val hub = Hub.get; val t = runCatching { intent.getStringExtra("task")?.let { hub.store.now.task(it) } }.getOrNull(); if (t != null && Shortcuts.opens(hub, t.id, intent.getStringExtra("key"))) hub.runTask(t.id, source = "Shortcut"); finish(); if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) } }
 
 class RecordService : Service() {
     override fun onBind(i: Intent?) = null
