@@ -42,7 +42,7 @@ if on('crash'):
     sh('settings put global hide_error_dialogs 1'); import atexit; atexit.register(lambda:sh('settings delete global hide_error_dialogs'))
     for i in range(3):
         a=pid(); sh(f'am crash {P}'); time.sleep(4); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
-    s=api('/api/status'); same('three crashes in a row stop every flow',len(s.get('flows',{0})),0); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)
+    expect('three crashes in a row stop every flow',lambda:api('/api/status')['flows']=={},15); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires in safe mode',counts()['Vev'],base['Vev'])
     sh(f'am start -n {P}/{C}.ui.MainActivity --es page health'); time.sleep(3); t=[a.get('text') for a in nodes() if a.get('text')]; p=next((at(x) for x in t if x.lower() in ('resume flows','turn flows back on','leave safe mode','resume','start again','turn back on') ),None); print('     health page:',t[:14]) if not p else sh(f'input tap {p[0]} {p[1]}'); engine(); alive('out of safe mode')
 if on('boot'):
@@ -52,6 +52,6 @@ if on('boot'):
         subprocess.run(['timeout','200',*A,'wait-for-device']); e=time.time()+200
         while time.time()<e and sh('getprop sys.boot_completed')!='1': time.sleep(2)
         subprocess.run(A+['forward',f'tcp:{PORT}','tcp:8765'],capture_output=True); sh('wm dismiss-keyguard')
-    boot('true'); expect('     process is up',lambda:pid(),90); engine(60); alive('restarted',Vst=1,Vbt=1)
+    boot('true'); expect('     process is up',lambda:pid(),90); engine(60); expect('"Phone starts" fires, however late Android says so',lambda:counts()['Vbt']==base['Vbt']+1,150); alive('restarted',Vst=1,Vbt=1)
     boot('false'); time.sleep(45); r=api('/api/status',t=5); same('left alone when "Start when the phone starts" is off',r.get('engine',False),False); sh(f'am start -n {P}/{C}.ui.MainActivity'); engine(40); alive('opened by hand',Vst=1); run('b',[['fl.setting',{'name':'startOnBoot','value':'true'}]])
 [off(i) for i in ('fvs','fve','fvstart','fvboot','fvk')]

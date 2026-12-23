@@ -13,7 +13,8 @@ def tap(*names):
         p=at(t)
         if p: sh(f'input tap {p[0]} {p[1]}'); return True
     print('     nothing called',names,'among',texts()[:25]); return False
-def screen(i,mode,root_): return run('imp',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':i,'name':i,'mode':mode,'root':root_}]})}]])
+# Through a variable: text typed into the step has its own variables filled in first, so %Name on the screen would be gone.
+def screen(i,mode,root_): return run('imp',[['fl.import',{'from':'text','text':'%pack'}]],inp={'pack':json.dumps({'app':'Flowrivo','screens':[{'id':i,'name':i,'mode':mode,'root':root_}]})})
 def resign():
     """Android won't uninstall an app that's a device admin, which would leave the next session stuck."""
     subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/resign.dex'],capture_output=True); sh(f"chmod 644 /data/local/tmp/resign.dex; run-as {P} sh -c 'cp /data/local/tmp/resign.dex code_cache/r.dex; chmod 444 code_cache/r.dex; CLASSPATH=code_cache/r.dex app_process / Resign'; rm /data/local/tmp/resign.dex")
