@@ -72,7 +72,7 @@ def made(to):
     raise SystemExit('FAIL no app was made. On the page: '+str(texts()[:40]))
 def locate():
     """Other checks may have switched location off."""
-    sh('cmd location set-location-enabled true' if sdk>=30 else 'settings put secure location_mode 3; settings put secure location_providers_allowed +gps; settings put secure location_providers_allowed +network')
+    sh('cmd location set-location-enabled true' if sdk>=30 else 'settings delete secure location_mode; settings put secure location_providers_allowed +gps; settings put secure location_providers_allowed +network')
 def emulator_only():
     """These checks place calls, send texts and use root, none of which belongs on somebody's phone."""
     if not S.startswith('emulator-') : sys.exit(f'{S} is a real phone. This check only runs on an emulator')
