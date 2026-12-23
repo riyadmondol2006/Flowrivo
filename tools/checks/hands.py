@@ -26,12 +26,13 @@ if on('pick'):
         for _ in range(4): # The list of folders is sometimes read half filled. Moving it a little makes Android describe it afresh.
             if find('aa-folder') or tap('Download',1.5): break
             sh('input swipe 500 1500 500 1300 200'); time.sleep(1)
-        tap('aa-folder',1.5); (tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)); (tap('ALLOW',1.5) or tap('Allow',1.5))
-    field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and (tap('Chrome',1.2,nth=0 if not find('Chrome',nth=1) else 1), tap('Done',1.5) if find('Choose apps') else None),lambda v: 'chrome' in v)
+        tap('aa-folder',1.5); tap('SELECT',1.5) if sdk<28 else ((tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)),(tap('ALLOW',1.5) or tap('Allow',1.5)))
+    APP='Chrome' if 'com.android.chrome' in sh('pm list packages') else 'Calendar'
+    field('APP',None,lambda: tap('Search apps',.6) and typ(APP) is None and (tap(APP,1.2,nth=0 if not find(APP,nth=1) else 1), tap('Done',1.5) if find('Choose apps') else None),lambda v: APP.lower() in v)
     field('ICON',None,lambda: tap('moon',1.5) or tap('star',1.5),lambda v: v in ('moon','star')); field('COLOR','Pick a colour',lambda: tap('Purple') and tap('OK',1.2),lambda v: v.upper()=='#8E24AA')
     field('TIME','Pick a time',lambda: tap('Type it') and tap('OK',1.2),lambda v: re.match(r'\d\d:\d\d',v)) if first('TIME')[0] else None
     field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder'));
-    field('CONTACT','Choose a contact',lambda: tap('Ada Tester',2),lambda v: '555' in v.replace('-','')); field('PLACE','Pick on a map',lambda: (time.sleep(2),sh('input tap 540 1300'),time.sleep(1.5),shot('hd-map'),tap('Done',1.5)),lambda v: ',' in v) if first('PLACE')[0] else None
+    field('CONTACT','Choose a contact',lambda: tap('Ada Tester' if find('Ada Tester') else 'Zoe Tester',2),lambda v: '555' in v.replace('-','')); field('PLACE','Pick on a map',lambda: (time.sleep(2),sh('input tap 540 1300'),time.sleep(1.5),shot('hd-map'),tap('Done',1.5)),lambda v: ',' in v) if first('PLACE')[0] else None
     trig('hw','net.wifi'); tap(title('net.wifi',True),1.5); shot('hd-wifi'); u=[t for t in texts() if t.startswith('Use "')]; tap(u[0]) if u else print('note: no Wi-Fi name to offer here'); tap('Done',1); print('     wifi',targs('hw'))
     trig('hb','net.bt_connected'); tap(title('net.bt_connected',True),1.5); shot('hd-bluetooth'); tap('Back')
     trig('hm','place.near'); tap(title('place.near',True),1.5); tap('Pick on a map',3); sh('input tap 540 1200'); time.sleep(1.5); shot('hd-place'); tap('Done',1.5); tap('Done',1.5); expect('a place for a trigger',lambda: ',' in targs('hm').get('place',''),4)

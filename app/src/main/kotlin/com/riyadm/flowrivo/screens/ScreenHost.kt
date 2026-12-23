@@ -177,7 +177,7 @@ open class ScreenActivity : ComponentActivity() {
                 ScreenMode.FULLSCREEN, ScreenMode.DREAM -> { val back = pageColor(l); val v = androidx.compose.ui.platform.LocalView.current
                     if (back != null) SideEffect { lightBars(window, v, back.luminance() > .5f) }
                     Surface(Modifier.fillMaxSize(), color = back ?: MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } }
-                ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
+                ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { com.riyadm.flowrivo.ui.widgets.Calm(); Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
                 else -> { com.riyadm.flowrivo.ui.widgets.Shade(); Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } } }
             }
         } }
@@ -204,4 +204,4 @@ open class ScreenActivity : ComponentActivity() {
 }
 
 /** Before Android 9 a new window gives its first text field the focus, and the keyboard comes up with it. This lets the window itself take it. */
-private fun calm(w: android.view.Window) { if (Build.VERSION.SDK_INT < 28) (w.decorView as? android.view.ViewGroup)?.apply { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false } }
+internal fun calm(w: android.view.Window) { if (Build.VERSION.SDK_INT < 28) (w.decorView as? android.view.ViewGroup)?.apply { isFocusable = true; isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; defaultFocusHighlightEnabled = false } }
