@@ -12,7 +12,13 @@ def hide(s): run('hide',[['scr.hide',{'screen':s}]],t=20); time.sleep(.6)
 def colours(n,crop=''):
     """How many different colours a part of a picture has, and the most common one. A wallpaper has thousands."""
     o=subprocess.run(f"adb -s {S} exec-out screencap -p | magick - {crop} +repage -resize 25% -depth 8 -format %c histogram:info:- | sort -rn | head -3; true",shell=True,capture_output=True,text=True).stdout; return re.findall(r'#[0-9A-F]{6}',o)
-def frames(): return [list(map(int,m)) for m in re.findall(r'ty=(?:APPLICATION_OVERLAY|2038).*?(?:mFrame|frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',sh(f'dumpsys window windows | grep -A40 -E "Window #[0-9]+ Window.*{P}"').replace('\n',' '))]
+def frames():
+    """Where our floating windows are."""
+    r=[]
+    for w in re.split(r'\n\s*Window #\d+ ',sh('dumpsys window windows')):
+        m=re.search(r'(?:mFrame| frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',w)
+        if w.startswith('Window{') and P+'}' in w.split('\n')[0] and re.search(r'ty=(APPLICATION_OVERLAY|2038)',w) and m: r.append(list(map(int,m.groups())))
+    return r
 ime=lambda: 'true' in sh("dumpsys input_method | grep -o -m1 'mInputShown=[a-z]*'")
 if __name__=='__main__':
     assert run('imp',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':L})}]]).get('status')=='DONE'
@@ -25,10 +31,10 @@ if __name__=='__main__':
             if m=='fullscreen': c=colours(k,f'-crop {W}x{H//4}+0+{H//2}'); expect(f'{k} page is solid, {c}',lambda: len(c)<=2,1)
             shot(f'pn-{k}-{m}'); hide(s)
     if on('form'):
-        show('tform','overlay',y='85%'); time.sleep(1.5); f=(frames() or [[0,0,0,0]])[-1]; print('panel at',f); x=(f[0]+f[2])//2; shot('pn-form1')
-        sh(f'input tap {x} {f[1]+int(91*dp)}'); expect('keyboard opens',ime,5); time.sleep(.8); g=(frames() or [f])[-1]; print('moved to',g); sh('input text hello'); time.sleep(.6); shot('pn-form2')
+        show('tform','overlay',y='85%'); time.sleep(1.5); f=(frames() or [[0,0,0,0]])[0]; print('panel at',f); x=(f[0]+f[2])//2; shot('pn-form1')
+        sh(f'input tap {x} {f[1]+int(91*dp)}'); expect('keyboard opens',ime,5); time.sleep(.8); g=(frames() or [f])[0]; print('moved to',g); sh('input text hello'); time.sleep(.6); shot('pn-form2')
         y=g[1]+int(91*dp); sh(f'input swipe {g[0]+int(50*dp)} {y} {g[0]+int(50*dp)} {y} 900'); time.sleep(1); shot('pn-form3')
-        sh('input keyevent 4'); expect('back closes the keyboard, not the panel',lambda: not ime() and len(frames())>0,4); time.sleep(.5); f=(frames() or [f])[-1]
+        sh('input keyevent 4'); expect('back closes the keyboard, not the panel',lambda: not ime() and len(frames())>0,4); time.sleep(.5); f=(frames() or [f])[0]
         sh(f'input tap {x} {f[1]+int(163*dp)}'); time.sleep(1.2); shot('pn-form4'); hide('tform')
     if on('back'):
         show('tform','overlay',block='true'); time.sleep(1); sh('input keyevent 4'); expect('back closes a blocking panel',lambda: not frames(),4); hide('tform')

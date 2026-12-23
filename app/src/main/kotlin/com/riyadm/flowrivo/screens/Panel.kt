@@ -11,10 +11,20 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
+import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
@@ -46,7 +56,7 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
         lp.width = size(w, m.widthPixels); lp.height = size(h, m.heightPixels); owner.attach(root)
         root.addView(ComposeView(ctx).apply { owner.attach(this); setContent { FlowrivoTheme(hub.prefs) {
             val menu = remember { TextMenu() }; val fm = LocalFocusManager.current; SideEffect { loseFocus = { fm.clearFocus(true) } }
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalTextToolbar provides menu) { ScreenBody(l); menu.Show() }
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalTextContextMenuToolbarProvider provides menu) { menu.Around { ScreenBody(l) } }
         } } })
         l.typing = { on, lift -> root.post { type(on, lift) } }
         l.onClose = { l.act(l.def.root, "close"); root.gone(); runCatching { wm.removeView(root) }; owner.end() }
@@ -86,14 +96,15 @@ internal class Panel(private val ctx: Context, private val hub: Hub, private val
 }
 
 /** Cut, copy and paste for selected text. Android's own menu only appears inside an activity. */
-private class TextMenu : TextToolbar {
-    private class Now(val at: Rect, val copy: (() -> Unit)?, val paste: (() -> Unit)?, val cut: (() -> Unit)?, val all: (() -> Unit)?)
-    private var now by mutableStateOf<Now?>(null)
-    override val status get() = if (now == null) TextToolbarStatus.Hidden else TextToolbarStatus.Shown
-    override fun showMenu(rect: Rect, onCopyRequested: (() -> Unit)?, onPasteRequested: (() -> Unit)?, onCutRequested: (() -> Unit)?, onSelectAllRequested: (() -> Unit)?) { now = Now(rect, onCopyRequested, onPasteRequested, onCutRequested, onSelectAllRequested) }
-    override fun hide() { now = null }
-    @Composable fun Show() { val n = now ?: return; val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
-        Popup(remember(n) { object : PopupPositionProvider { override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset { val top = anchorBounds.top + n.at.top.toInt() - popupContentSize.height - gap; return IntOffset((anchorBounds.left + n.at.center.x.toInt() - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), if (top >= 0) top else anchorBounds.top + n.at.bottom.toInt() + gap) } } }, { hide() }, PopupProperties(focusable = false, clippingEnabled = false)) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) { Row { listOf("Cut" to n.cut, "Copy" to n.copy, "Paste" to n.paste, "Select all" to n.all).forEach { (t, f) -> if (f != null) TextButton({ f(); if (t != "Select all") hide() }) { Text(t, maxLines = 1, softWrap = false) } } } }
-        } }
+private class TextMenu : TextContextMenuProvider {
+    private class Now(val words: TextContextMenuDataProvider, val done: CompletableDeferred<Unit>) : TextContextMenuSession { override fun close() { done.complete(Unit) } }
+    private var now by mutableStateOf<Now?>(null); private var box by mutableStateOf<LayoutCoordinates?>(null)
+    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) { now?.close(); val me = Now(dataProvider, CompletableDeferred()); now = me; try { me.done.await() } finally { if (now === me) now = null } }
+    @Composable fun Around(content: @Composable () -> Unit) = Box(Modifier.onGloballyPositioned { box = it }) {
+        content(); val n = now; val b = box?.takeIf { it.isAttached }; if (n == null || b == null) return@Box
+        val at = n.words.contentBounds(b); val gap = with(LocalDensity.current) { 8.dp.roundToPx() }; val mine = listOf(TextContextMenuKeys.CutKey, TextContextMenuKeys.CopyKey, TextContextMenuKeys.PasteKey, TextContextMenuKeys.SelectAllKey)
+        Popup(remember(at) { object : PopupPositionProvider { override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset { val top = anchorBounds.top + at.top.toInt() - popupContentSize.height - gap; return IntOffset((anchorBounds.left + at.center.x.toInt() - popupContentSize.width / 2).coerceAtLeast(0), if (top >= 0) top else anchorBounds.top + at.bottom.toInt() + gap) } } }, { n.close() }, PopupProperties(focusable = false, clippingEnabled = false)) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) { Row { n.words.data().components.filterIsInstance<TextContextMenuItem>().filter { it.key in mine }.forEach { t -> TextButton({ t.onClick(n) }) { Text(t.label, maxLines = 1, softWrap = false) } } } }
+        }
+    }
 }
