@@ -55,8 +55,8 @@ object ExportPlan {
     private val never = setOf("moe.shizuku.manager.permission.API_V23")
 
     /** Doors that let other apps in, or let the person edit. None of them exist in an exported app. */
-    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
-    private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
+    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver", "system.TaskNames") + "rikka.shizuku.ShizukuProvider"
+    private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity", "NfcAny"); private val second = parts("Go", "ui.GoActivity"); private val phrase = parts("system.PhraseActivity")
     fun tile(slot: Int) = "$SPACE.system.Tile$slot"
     private const val SLOTS = com.riyadm.flowrivo.system.SlotTile.SLOTS
 

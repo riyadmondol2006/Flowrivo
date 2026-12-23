@@ -8,7 +8,7 @@ def png(w,rgb): r=b''.join(b'\0'+bytes(rgb)*w for _ in range(w)); c=lambda t,d:s
 sh(f'pm uninstall {APP}'); setv(CheckCity='Dhaka',CheckMode='a')
 # A project of its own, since an install can come back with flows from a backup or another check.
 step=lambda t,a:[{'id':'s'+t.replace('.',''),'type':t,'args':a}]
-scr={'id':'cpanel','name':'Panel','projectId':'kcheck','mode':'FULLSCREEN','root':{'id':'r','type':'column','children':[{'id':'a','type':'text','props':{'text':'Panel for %CheckCity'}},{'id':'b','type':'button','props':{'text':'Say hello'},'events':{'tap':{'taskId':'chello'}}}]}}
+scr={'id':'cpanel','name':'Panel','projectId':'kcheck','mode':'FULLSCREEN','root':{'id':'r','type':'column','children':[{'id':'a','type':'text','props':{'text':'Panel for %CheckCity'}},{'id':'c','type':'text','props':{'text':'Opened with %launch_data'}},{'id':'b','type':'button','props':{'text':'Say hello'},'events':{'tap':{'taskId':'chello'}}}]}}
 all={'app':'Flowrivo','format':1,'projects':[{'id':'kcheck','name':'Check project','icon':'folder','order':9}],'screens':[scr],'tasks':[{'id':'chello','name':'chello','projectId':'kcheck','steps':step('alert.flash',{'text':'Hello from %CheckCity'})},{'id':'cwork','name':'cwork','projectId':'kcheck','steps':step('var.set',{'name':'CheckRan','to':'yes'})}],
  'flows':[{'id':'cflow','name':'cflow','projectId':'kcheck','trigger':{'kind':'group','id':'gc','children':[leaf('var.is',{'name':'CheckMode','op':'EQ','value':'b'})]},'enterTaskId':'cwork'}]}
 open(f'{O}/s.json','w').write(json.dumps(all)); subprocess.run(A+['push',f'{O}/s.json','/sdcard/Download/s.json'],capture_output=True); r=run('bring in the project',[['fl.import',{'from':'file','file':'Download/s.json'}]]); w=api('/api/workspace')
@@ -26,6 +26,7 @@ r=subprocess.run(A+['install','-r',a],capture_output=True,text=True).stdout; ok(
 go=lambda *x:sh(f'cmd statusbar collapse; am start -W -n {APP}/{C}.ui.MainActivity '+' '.join(x)); go(); time.sleep(5); t=texts()
 if 'Panel for Dhaka' not in t: print('     first:',t[:20],sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"'));  tap('Open Check app',3); time.sleep(3); t=texts()
 ok('opens the chosen screen with my value','Panel for Dhaka' in t,t); sh(f'screencap -p /sdcard/c.png'); subprocess.run(A+['pull','/sdcard/c.png',f'{O}/panel.png'],capture_output=True)
+sh(f'input keyevent 3; am force-stop {APP}'); go('-d https://example.com/here'); time.sleep(5); 'Panel for Dhaka' in texts() or tap('Open Check app',3) and time.sleep(3); t=texts(); ok('what it was opened with is in %launch_data','Opened with https://example.com/here' in t,t)
 sh('input keyevent 3'); go('--es page settings'); time.sleep(3)
 def switch():
     """The label and the switch are two things on the screen. The state belongs to the one that can be checked."""

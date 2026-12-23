@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
     LaunchedEffect(Unit) {
         if (begun && !Exported.busy) { if (note.isEmpty()) act?.finish(); return@LaunchedEffect }; begun = true
         try {
-            if (c.start.startsWith("screen:")) Exported.show(hub, id) else { val t = hub.store.now.task(id) ?: throw StepFailure("This app's task is missing. Install it again"); val r = Exported.run(hub, t).await(); if (r.status == RunStatus.FAILED) throw StepFailure(r.message.ifBlank { "Something went wrong" }) }
+            val data = com.riyadm.flowrivo.system.Shortcuts.data(act?.intent); if (c.start.startsWith("screen:")) Exported.show(hub, id, data) else { val t = hub.store.now.task(id) ?: throw StepFailure("This app's task is missing. Install it again"); val r = Exported.run(hub, t, data).await(); if (r.status == RunStatus.FAILED) throw StepFailure(r.message.ifBlank { "Something went wrong" }) }
             act?.finish()
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { note = Exported.own(e.message ?: "Something went wrong") }
     }

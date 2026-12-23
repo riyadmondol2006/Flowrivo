@@ -18,6 +18,7 @@ python3 tools/checks/elements.py $T                   # every screen element in 
 python3 tools/checks/language.py $T                   # scripts, plugins, task order, callers from outside
 python3 tools/checks/promises.py $T                   # what docs/NEW_FEATURES.md promises
 python3 tools/checks/extras.py $T                     # share menu entries, locked projects, countdowns, flows as text, sorting by age, asked on import
+python3 tools/checks/gaps.py $T                       # lists inside JSON, switches put back, GPS or network, running tasks, quiet failures, screen off, tags, %launch_data, task names
 python3 tools/checks/exported.py $T                   # Export as app, with an update over it
 python3 tools/checks/key.py $T                        # the signing key: save, replace, open again
 python3 tools/checks/profile.py $T                    # beside a copy in a work profile
@@ -37,7 +38,7 @@ python3 tools/device_test.py tools/cases.json ${T% *} # actions
 
 Several checkouts can share a device. Put a whole session in a script and run it with `flock -w 3000 ~/.cache/flowrivo-build/<serial>.lock <script>`.
 
-`triggers.py`, `engine.py`, `services.py`, `survive.py` and `builtins.py` place calls, send texts and use root, so they refuse to run on a real phone. Any emulator will do, whatever its port.
+`triggers.py`, `engine.py`, `services.py`, `survive.py`, `gaps.py` and `builtins.py` place calls, send texts and use root, so they refuse to run on a real phone. Any emulator will do, whatever its port.
 
 `setup` can give up when a slow emulator takes too long to open the app the first time. Run it again.
 

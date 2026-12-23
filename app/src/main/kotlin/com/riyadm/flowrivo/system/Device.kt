@@ -104,10 +104,20 @@ object Places {
     }
     fun need(ctx: Context) { if (!allowed(ctx)) throw StepFailure("Flowrivo doesn't have permission to use your location", Need.LOCATION) }
 
+    /** The one way of looking that somebody chose. When it isn't there, using another in silence would only hide that. */
+    private fun chosen(ctx: Context, source: String?): String? {
+        val gps = source == LocationManager.GPS_PROVIDER; if (!gps && source != LocationManager.NETWORK_PROVIDER) return null
+        if (source !in lm(ctx).allProviders) throw StepFailure(if (gps) "This phone has no GPS" else "This phone can't find places by the networks nearby. Choose another way to find them")
+        if (gps && !ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) throw StepFailure("GPS needs permission to use your precise location", Need.LOCATION)
+        if (!lm(ctx).isProviderEnabled(source!!)) throw StepFailure(if (gps) "GPS is switched off. Turn on location in Android settings" else "Finding places by network is switched off. Turn on location, and location accuracy, in Android settings", Need.LOCATION)
+        return source
+    }
+
+    /** Where the phone is, found with [source] ("gps" or "network") or, when that's empty, with whatever works. */
     @SuppressLint("MissingPermission")
-    suspend fun fix(ctx: Context, provider: String? = null, precise: Boolean = true): Location? {
+    suspend fun fix(ctx: Context, source: String? = null, precise: Boolean = true): Location? {
         need(ctx)
-        val p = provider?.takeIf { lm(ctx).isProviderEnabled(it) } ?: provider(ctx, precise)
+        val p = chosen(ctx, source) ?: provider(ctx, precise)
         return suspendCancellableCoroutine { c ->
             // Only one cancellation handler is allowed, so each branch registers its own.
             if (Build.VERSION.SDK_INT >= 30) { val stop = CancellationSignal(); c.invokeOnCancellation { stop.cancel() }; lm(ctx).getCurrentLocation(p, stop, ctx.mainExecutor) { if (c.isActive) c.resume(it) } }
@@ -116,16 +126,20 @@ object Places {
         }
     }
     @SuppressLint("MissingPermission")
-    fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false): Flow<Location> = callbackFlow {
-        need(ctx); var heard = false
-        val l = object : LocationListener { override fun onLocationChanged(x: Location) { val age = (android.os.SystemClock.elapsedRealtimeNanos() - x.elapsedRealtimeNanos) / 1_000_000_000; if (age < 60) heard = true; if (age < 900) trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
+    fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false, source: String = ""): Flow<Location> = callbackFlow {
+        need(ctx); var heard = false; var newest = 0L
+        // Asking again, or asking a second way, can bring up a position from before the last one. That would walk the phone backwards.
+        val l = object : LocationListener { override fun onLocationChanged(x: Location) { if (x.elapsedRealtimeNanos < newest) return; newest = x.elapsedRealtimeNanos; val age = (android.os.SystemClock.elapsedRealtimeNanos() - x.elapsedRealtimeNanos) / 1_000_000_000; if (age < 60) heard = true; if (age < 900) trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
         // Yesterday's place says nothing about now.
         last(ctx)?.takeIf { System.currentTimeMillis() - it.time < 900_000 }?.let { trySend(it) }
-        val p = provider(ctx, precise); lm(ctx).requestLocationUpdates(p, everyMs, metres, l, Looper.getMainLooper())
+        val one = chosen(ctx, source); val p = one ?: provider(ctx, precise); var also = false; var every = 0L; var over = false
+        fun ask() = synchronized(l) { if (over) return@synchronized; lm(ctx).removeUpdates(l); lm(ctx).requestLocationUpdates(p, every, metres, l, Looper.getMainLooper()); if (also) lm(ctx).requestLocationUpdates(LocationManager.GPS_PROVIDER, every, metres, l, Looper.getMainLooper()) }
+        // With the screen off there's no need to look as often.
+        val pace = com.riyadm.flowrivo.engine.Pace; launch { pace.lit(ctx).collect { lit -> val e = if (lit) everyMs else pace.off(everyMs, Hub.get.prefs.offCheckSec * 1000L); if (e != every) { every = e; ask() } } }
         // Android may hand over a position it remembers right away, which says nothing about whether new ones will come.
         // Some phones have network location in name only. When it has said nothing for a while, ask the satellites as well.
-        launch { delay(30_000); if (!heard && p != LocationManager.GPS_PROVIDER && lm(ctx).isProviderEnabled(LocationManager.GPS_PROVIDER) && ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) lm(ctx).requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, metres, l, Looper.getMainLooper()) }
-        awaitClose { lm(ctx).removeUpdates(l) }
+        if (one == null) launch { delay(30_000); if (!heard && p != LocationManager.GPS_PROVIDER && lm(ctx).isProviderEnabled(LocationManager.GPS_PROVIDER) && ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) { also = true; ask() } }
+        awaitClose { synchronized(l) { over = true; lm(ctx).removeUpdates(l) } }
     }
     fun parse(s: String): Pair<Double, Double>? = s.split(',').let { p -> (p.getOrNull(0)?.trim()?.toDoubleOrNull() ?: return null) to (p.getOrNull(1)?.trim()?.toDoubleOrNull() ?: return null) }
     fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>): Float = FloatArray(1).also { Location.distanceBetween(a.first, a.second, b.first, b.second, it) }[0]

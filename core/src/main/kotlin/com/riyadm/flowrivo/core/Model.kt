@@ -142,6 +142,10 @@ data class TaskDef(
     /** Listed in the action picker next to the built-in actions. */
     val asAction: Boolean = false,
     val errorTaskId: String? = null,
+    /** Shows a quiet notification with a stop button for as long as it runs. */
+    val showRunning: Boolean = false,
+    /** No notification when it fails, whatever the setting for all tasks says. */
+    val quietErrors: Boolean = false,
     val tags: List<String> = emptyList(),
     val note: String = "",
     val order: Int = 0,
