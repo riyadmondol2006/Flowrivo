@@ -154,8 +154,8 @@
   {"n": "pick true or false", "do": [["ask.pick", {"type": "truefalse", "title": "Well?"}]], "ui": [["tap", "False"]], "is": {"input": "false"}},
   {"n": "pick task", "do": [["ask.pick", {"type": "task", "title": "Which task"}]], "tasks": {"Aardvark": [["var.set", {"name": "a", "to": "1"}]]}, "ui": [["see", "Which task"], ["type", "ardvar"], ["wait", 1], ["tap", "Aardvark"]], "is": {"input": "Aardvark"}},
   {"n": "pick place", "do": [["ask.pick", {"type": "place", "default": "51.5,-0.12"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
-  {"n": "pick file and back", "do": [["ask.pick", {"type": "file"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window windows | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "is": {"input": "(cleared)"}},
-  {"n": "pick folder and back", "do": [["ask.pick", {"type": "folder"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window windows | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "is": {"input": "(cleared)"}},
+  {"n": "pick file and back", "do": [["ask.pick", {"type": "file"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "is": {"input": "(cleared)"}},
+  {"n": "pick folder and back", "do": [["ask.pick", {"type": "folder"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "is": {"input": "(cleared)"}},
   {"n": "pick contact and back", "do": [["ask.pick", {"type": "contact"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"input": "(cleared)"}},
   {"n": "tasks popup", "do": [["var.set", {"name": "Tpop", "to": "-"}], ["ask.tasks", {"title": "What now", "text": "Choose", "t1": "popa", "t2": "popb"}], ["flow.wait", {"s": "1"}], ["var.set", {"name": "x", "to": "%Tpop"}]], "tasks": {"popa": [["var.set", {"name": "Tpop", "to": "a"}]], "popb": [["var.set", {"name": "Tpop", "to": "b"}]]}, "ui": [["tap", "popb"]], "is": {"button": "popb", "x": "b"}},
   {"n": "tasks popup empty", "do": [["ask.tasks", {"text": "x"}]], "fails": "Choose at least one task"},
@@ -169,8 +169,8 @@
   {"n": "lock wrong then right", "do": [["ask.lock", {"title": "Halt", "key": "4321", "remember": "true"}], ["var.set", {"name": "in", "to": "yes"}]], "ui": [["see", "Halt"], ["type", "1111"], ["key", "66"], ["see", "That's not the code"], ["type", "4321"]], "is": {"in": "yes"}},
   {"n": "lock go back", "do": [["ask.lock", {"title": "Halt", "key": "4321"}]], "ui": [["tap", "Go back"]], "fails": "Not unlocked"},
   {"n": "lock no way back", "do": [["ask.lock", {"title": "Halt", "key": "4321", "cancel": "false"}]], "ui": [["see", "Halt"], ["key", "4"], ["wait", 1], ["see", "Halt"], ["type", "4321"]]},
-  {"n": "web popup", "do": [["ask.html", {"html": "<h2>Hello %who</h2>"}]], "in": {"who": "Ada"}, "ui": [["see", "Hello Ada"], ["key", "4"]]},
-  {"n": "web popup times out", "do": [["ask.html", {"html": "<h2>Bye</h2>", "timeout": "3"}]]}
+  {"n": "web popup times out", "do": [["ask.html", {"html": "<h2>Bye</h2>", "timeout": "3"}]]},
+  {"n": "web popup", "before": ["settings put secure enabled_accessibility_services com.x/.Y:com.riyadm.Flowrivo/com.riyadm.flowrivo.system.Access"], "do": [["ask.html", {"html": "<h2>Hello %who</h2>"}]], "in": {"who": "Ada"}, "ui": [["see", "Hello Ada"], ["key", "4"]]}
 ]},
 "Apps": {"cases": [
   {"n": "open app", "do": [["app.launch", {"app": "Settings"}]], "check": [["dumpsys activity activities | grep -E 'mResumedActivity|ResumedActivity|topResumed'", "com.android.settings"]]},
@@ -505,7 +505,7 @@
   {"n": "share nothing", "do": [["file.share", {}]], "fails": "Nothing to share"},
   {"n": "share missing", "do": [["file.share", {"file": "~/none"}]], "fails": "doesn't exist"},
   {"n": "share with missing app", "do": [["file.share", {"text": "x", "app": "Nope"}]], "fails": "isn't installed"},
-  {"n": "browse and back", "do": [["file.browse", {}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window windows | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "fails": "Nothing was picked"}
+  {"n": "browse and back", "do": [["file.browse", {}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window | grep -q 'mCurrentFocus.*documentsui'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "fails": "Nothing was picked"}
 ]},
 "Images": {"parallel": true, "cases": [
   {"n": "load colours resize save", "do": [["img.load", {"image": "{H}/x.png"}], ["img.colors", {"points": "50%,50%\n0,0"}], ["img.resize", {"w": "96"}], ["img.save", {"file": "~/im/a.jpg", "quality": "80"}], ["file.info", {"file": "~/im/a.jpg"}]], "is": {"img_width": "96", "img_height": "64", "colors()": "#FFC81E1E, #FFC81E1E", "file_mime": "image/jpeg"}},
@@ -583,7 +583,7 @@
   {"n": "button too new", "do": [["ui.button", {"button": "all_apps"}]], "sdk": [0, 30], "fails": "Android 12|accept that button"},
   {"n": "button lock", "do": [["ui.button", {"button": "lock"}], ["flow.wait", {"s": "2"}], ["var.set", {"name": "x", "to": "%SCREEN"}], ["disp.on", {}]], "sdk": [28, 99], "is": {"x": "off"}, "after": ["input keyevent 224", "wm dismiss-keyguard"]},
   {"n": "keyboard info", "do": [["ui.keyboard_info", {}]], "is": {"kb_id": "~/", "kb_all()": "~/", "kb_open": "false"}},
-  {"n": "keyboard ours and type", "do": [["ui.keyboard", {"ime": "com.riyadm.Flowrivo/com.riyadm.flowrivo.system.Keyboard"}], ["scr.show", {"screen": "Form"}], ["flow.wait", {"s": "2"}], ["ui.tap", {"what": "Name"}], ["flow.wait", {"s": "2"}], ["ui.keyboard_info", {}], ["var.set", {"name": "o", "to": "%kb_open"}], ["ui.type", {"text": "typed"}], ["ui.keys", {"keys": "Backspace,write(D)", "gap": "200"}], ["flow.wait", {"ms": "500", "s": "0"}], ["scr.get", {"screen": "Form", "element": "box", "var": "a"}], ["scr.hide", {"screen": "Form"}]], "before": ["ime enable com.riyadm.Flowrivo/com.riyadm.flowrivo.system.Keyboard"], "is": {"a": "typeD", "o": "true"}, "after": ["ime reset"]},
+  {"n": "keyboard ours and type", "do": [["ui.keyboard", {"ime": "com.riyadm.Flowrivo/com.riyadm.flowrivo.system.Keyboard"}], ["scr.show", {"screen": "Form"}], ["flow.wait", {"s": "2"}], ["ui.tap", {"what": "Name"}], ["flow.wait", {"s": "4"}], ["ui.keyboard_info", {}], ["var.set", {"name": "o", "to": "%kb_open"}], ["ui.type", {"text": "typed"}], ["ui.keys", {"keys": "Backspace,write(D)", "gap": "200"}], ["flow.wait", {"ms": "500", "s": "0"}], ["scr.get", {"screen": "Form", "element": "box", "var": "a"}], ["scr.hide", {"screen": "Form"}]], "before": ["ime enable com.riyadm.Flowrivo/com.riyadm.flowrivo.system.Keyboard"], "is": {"a": "typeD", "o": "true"}, "after": ["ime reset"]},
   {"n": "keyboard missing", "do": [["ui.keyboard", {"ime": "Nope"}]], "fails": "No keyboard called \"Nope\""},
   {"n": "keyboard picker", "do": [["ui.keyboard_pick", {}]], "after": ["input keyevent 4"]},
   {"n": "keyboard hidden and back", "do": [["ui.keyboard_toggle", {"do": "hide"}], ["ui.keyboard_toggle", {"do": "auto"}]]},
@@ -903,7 +903,7 @@
   {"n": "photo", "do": [["media.photo", {"file": "~/p.jpg", "gallery": "false"}], ["file.info", {"file": "~/p.jpg"}]], "is": {"file_mime": "image/jpeg", "file_size": "~^\\d{4,}"}, "t": 40, "sdk": [28, 99]},
   {"n": "photo the old emulator spoils", "do": [["media.photo", {"file": "~/p.jpg", "gallery": "false"}]], "fails": "picture that can't be read", "t": 40, "sdk": [0, 27]},
   {"n": "photo front", "do": [["media.photo", {"camera": "front", "gallery": "false"}, {"onError": {"mode": "CONTINUE"}}]], "t": 40},
-  {"n": "photo by hand and back", "before": ["for x in CAMERA RECORD_AUDIO READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do pm grant com.android.camera2 android.permission.$x; done 2>/dev/null; true"], "do": [["media.photo", {"manual": "true"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window windows | grep -q 'mCurrentFocus.*camera'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "fails": "No photo was taken"},
+  {"n": "photo by hand and back", "before": ["for x in CAMERA RECORD_AUDIO READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do pm grant com.android.camera2 android.permission.$x; done 2>/dev/null; true"], "do": [["media.photo", {"manual": "true"}]], "ui": [["sh", "n=0; for i in $(seq 15); do if dumpsys window | grep -q 'mCurrentFocus.*camera'; then input keyevent 4; n=1; elif [ $n = 1 ]; then break; fi; sleep 1; done"]], "fails": "No photo was taken"},
   {"n": "scan with camera and back", "do": [["media.scan_code", {}]], "ui": [["see", "Point the camera*"], ["key", "4"]], "fails": "Nothing was scanned"},
   {"n": "camera photo", "do": [["media.camera", {"mode": "photo"}]], "after": ["input keyevent 3"]},
   {"n": "camera video", "do": [["media.camera", {"mode": "video"}]], "after": ["input keyevent 3"]},

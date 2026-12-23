@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -111,8 +113,25 @@ class PromptActivity : androidx.fragment.app.FragmentActivity() {
             AlertDialog({ done(Answer(true)) }, title = { Text(p.title) }, text = { Column { if (p.text.isNotBlank()) Text(p.text, Modifier.padding(bottom = 12.dp)); if (p.filter && p.items.size > 8 && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480) OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp), placeholder = { Text("Search") }, singleLine = true); LazyColumn(Modifier.weight(1f, false)) { items(show) { i -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).semantics { if (p.multi) toggleableState = androidx.compose.ui.state.ToggleableState(i in on) else if (p.chosen.isNotEmpty()) selected = i in on }.combinedClickable(role = if (p.multi) androidx.compose.ui.semantics.Role.Checkbox else androidx.compose.ui.semantics.Role.Button, onLongClick = { done(Answer(picks = listOf(i), long = true)) }) { if (p.multi) { if (i in on) on.remove(i) else on.add(i) } else done(Answer(picks = listOf(i))) }.heightIn(min = 48.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { if (p.multi) Checkbox(i in on, null) else if (p.chosen.isNotEmpty()) RadioButton(i in on, null); Text(p.items[i], style = MaterialTheme.typography.bodyLarge) } } } } }, confirmButton = { bt.forEachIndexed { x, t -> TextButton({ done(Answer(button = t, index = x + 1, picks = on.sorted())) }) { Text(t) } } }, dismissButton = { TextButton({ done(Answer(true)) }) { Text("Cancel") } }) }
         is Prompt.Pick -> PickBody(p, done)
         is Prompt.Code -> { var v by remember { mutableStateOf("") }; var bad by remember { mutableStateOf(false) }; val num = p.code.all { it.isDigit() }; Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().imePadding().fillMaxSize().padding(32.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Icon(IconArt.vector("lock"), null, Modifier.size(40.dp), MaterialTheme.colorScheme.primary); Text(p.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center); OutlinedTextField(v, { v = it; bad = false; if (it == p.code) done(Answer()) }, isError = bad, singleLine = true, label = { Text("Code") }, supportingText = if (bad) ({ Text("That's not the code") }) else null, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = if (num) KeyboardType.NumberPassword else KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (v != p.code) { bad = true; v = "" } })); if (p.cancel) TextButton({ done(Answer(true)) }) { Text("Go back") } } } }
-        is Prompt.Html -> Box(Modifier.fillMaxSize().clickable(null, null) { done(Answer(true)) }.safeDrawingPadding().padding(24.dp), Alignment.Center) { Surface(shape = MaterialTheme.shapes.extraLarge, shadowElevation = 6.dp) { AndroidView({ c -> WebView(c).apply { webViewClient = CalmWebClient(); settings.javaScriptEnabled = true; settings.allowFileAccess = false; loadDataWithBaseURL("https://screen.flowrivo.local/", p.html, "text/html", "utf-8", null) } }, Modifier.fillMaxWidth().heightIn(160.dp, 560.dp)) } }
+        is Prompt.Html -> WebPopup(p.html) { done(Answer(true)) }
         is Prompt.Progress, is Prompt.Biometric -> Unit
+    }
+}
+/** Text with a few tags takes on the look of the app, in light and dark. A page that brings colours of its own gets the white it was made for. */
+internal object PopupPage {
+    private val OWN = Regex("<html|<!doctype|<style|color|background", RegexOption.IGNORE_CASE)
+    fun plain(html: String) = !OWN.containsMatchIn(html)
+    fun dress(html: String, ink: Int, link: Int): String {
+        fun hex(c: Int) = "#%06x".format(c and 0xFFFFFF)
+        return if (!plain(html)) html else "<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>html{color:${hex(ink)};font-family:sans-serif;line-height:1.5}body{margin:20px 24px}a{color:${hex(link)}}</style>$html"
+    }
+}
+@Composable private fun WebPopup(html: String, close: () -> Unit) = Box(Modifier.fillMaxSize(), Alignment.Center) {
+    // Beside the page and not around it, or a screen reader would take the page for one big button.
+    Box(Modifier.fillMaxSize().clickable(null, null, onClickLabel = "Close") { close() })
+    val plain = PopupPage.plain(html); val page = PopupPage.dress(html, MaterialTheme.colorScheme.onSurface.toArgb(), MaterialTheme.colorScheme.primary.toArgb())
+    Surface(Modifier.safeDrawingPadding().padding(24.dp).semantics { paneTitle = "Web page" }, shape = MaterialTheme.shapes.extraLarge, color = if (plain) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White, shadowElevation = 6.dp) {
+        AndroidView({ c -> /* A short page fills the card, so its own colour reaches the edges. */ object : WebView(c) { override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, h); val least = (160 * resources.displayMetrics.density).toInt(); if (measuredHeight < least) setMeasuredDimension(measuredWidth, least) } }.apply { webViewClient = CalmWebClient(); if (plain) setBackgroundColor(0); settings.javaScriptEnabled = true; settings.allowFileAccess = false; loadDataWithBaseURL("https://screen.flowrivo.local/", page, "text/html", "utf-8", null) } }, Modifier.fillMaxWidth().heightIn(160.dp, 560.dp), onRelease = { it.destroy() })
     }
 }
 @Composable private fun PickBody(p: Prompt.Pick, done: (Answer) -> Unit) {

@@ -45,5 +45,9 @@ class ListsTest {
         fun new(k: String) = com.riyadm.flowrivo.screens.Elements.find(k).fresh().props
         assertEquals("50", new("slider")["value"]); assertEquals("Off,Auto,On", new("segments")["items"]); assertEquals("Home,Settings", new("tabs")["items"]); assertEquals("32", new("countdown")["size"]); assertEquals("fill", new("list")["width"]); assertFalse("color" in new("text")); assertFalse("cross" in new("row"))
     }
+    @Test fun `a popup dresses plain text and leaves real pages alone`() {
+        val p = com.riyadm.flowrivo.ui.prompt.PopupPage; val d = p.dress("<h2>Hi</h2>", 0xFF17201C.toInt(), 0xFF00796B.toInt()); assertTrue(d, "color:#17201c" in d && d.endsWith("<h2>Hi</h2>"))
+        for (own in listOf("<html><body>x</body></html>", "<p style='color:#333'>x</p>", "<style>p{}</style><p>x</p>")) assertEquals(own, p.dress(own, 0, 0))
+    }
     @Test fun `time left reads like a clock`() { assertEquals("05:00", Timers.clock(300_000)); assertEquals("00:01", Timers.clock(1)); assertEquals("00:00", Timers.clock(0)); assertEquals("1:01:05", Timers.clock(3_664_200)) }
 }

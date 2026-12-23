@@ -124,8 +124,11 @@ class Access : AccessibilityService() {
     }
     /** The app in use first, then other apps, then the status bar and the like. */
     fun roots(): List<AccessibilityNodeInfo> = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }.sortedBy { w -> (if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 2) + if (w.isActive || w.isFocused) 0 else 1 }.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
-    /** Top to bottom, one window after the other, the way a person would read it. */
-    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
+    /**
+     * Top to bottom, one window after the other, the way a person would read it.
+     * Android remembers what it told us before and doesn't notice that a page has scrolled since, so each look starts from nothing.
+     */
+    fun nodes(): Sequence<AccessibilityNodeInfo> = sequence { val clean = Build.VERSION.SDK_INT >= 33 && clearCache(); val todo = ArrayList(roots().asReversed()); while (todo.isNotEmpty()) { val n = todo.removeAt(todo.lastIndex); if (!clean && !n.refresh()) continue; yield(n); for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { todo += it } } }
 
     companion object {
         @Volatile var service: Access? = null; private set
