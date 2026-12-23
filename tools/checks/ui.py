@@ -72,13 +72,13 @@ def shown(): run('tea',[['wid.timer',{'name':'Tea','m':'4'}],['scr.show',{'scree
 def widget():
     """The countdown on the home screen, which is put there once."""
     run('hide',[['scr.hide',{'screen':'Tea clock'}]]); run('tea',[['wid.timer',{'name':'Tea','m':'4'}]]); there=lambda: find('Tea is ready in') is not None
-    if run('wd',[['wid.update',{'widget':'Tea widget'}]]).get('status')!='DONE':
+    if run('wd',[['wid.update',{'widget':'Tea widget','add':'false'}]]).get('status')!='DONE':
         page('home'); run('wa',[['wid.update',{'widget':'Tea widget','add':'true'}]]); time.sleep(3); [tap(k,2) for k in ('Add automatically','Add to home screen','Add to Home screen','Add') if find(k)]; time.sleep(2)
     sh('input keyevent 3'); time.sleep(1.5)
     for _ in range(3):
         if there(): return True
         W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1]); sh(f'input swipe {W*9//10} {H//3} {W//10} {H//3} 200'); time.sleep(1.2)
-    print('     no widget on the home screen')
+    print('     no widget on the home screen',words(tree())[:300])
 TAPS={'+project':lambda: (page('home'),tap('Switch project'),tap('Edit Cabin',1.5)),'+project2':lambda: slide('Lock this project'),'+menu':lambda: (sh('input keyevent 4'),page('home'),tap('Switch project')),
  '+locked':lambda: page('task/uisecret'),'+fill':fill,'+fill2':lambda: slide('Every flow arrives switched off, so nothing runs until you say so.'),'+inputs':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More'),tap('Task settings',1.5),slide('Label')),'+ask':lambda: slide('Ask for it when this is imported'),
  '+sort':lambda: (sh('input keyevent 4'),page('tasks'),tap('Sort and select')),'+text':lambda: (sh('input keyevent 4'),page('task/uilamp',1.8),tap('More')),'+clock':lambda: (sh('input keyevent 4'),page('screen/uiclock',2)),'+element':lambda: tap('left',1.5),'+shown':lambda: (sh('input keyevent 4'),page('home'),shown()),'+widget':widget}
