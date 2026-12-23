@@ -10,7 +10,7 @@ This file is made from the code by `tools/parity.sh`, and a test fails when it's
 
 Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers have no counterpart in the original.
 
-"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 208 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
+"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 189 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
 
 ## Actions
 
