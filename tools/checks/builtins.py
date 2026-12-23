@@ -8,11 +8,11 @@ sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable'); 
 sh("su 0 content insert --uri content://call_log/calls --bind number:s:5551111 --bind date:l:1700000000000 --bind duration:i:61 --bind type:i:1 --bind new:i:0"); sh("su 0 content insert --uri content://call_log/calls --bind number:s:5552222 --bind date:l:1700000060000 --bind duration:i:62 --bind type:i:2 --bind new:i:0")
 now=int(sh('date +%s')); sh('dumpsys battery reset'); time.sleep(1)
 emu('sms','send','5553333','built in'); time.sleep(8)
-# The emulator tells the phone about a new temperature only while something listens. Until then it makes one up, which Flowrivo throws away.
+# The emulator's thermometer makes up a reading whenever it's switched on, which Flowrivo throws away, and tells the truth only when it changes. So a flow keeps it on until all is read.
 flow('fbt',[leaf('sensor.temp',{'from':'0','to':'50'})]); time.sleep(3); emu('sensor','set','temperature','20'); time.sleep(1)
 for n,v in (('light','123'),('temperature','21'),('pressure','1001'),('humidity','44'),('magnetic-field','30:0:40')): emu('sensor','set',n,v)
 if len(emu('geo','fix','20.5','10.25'))==0: pass
-time.sleep(1); off('fbt'); sh('am start -W -a android.settings.SETTINGS'); time.sleep(2)
+time.sleep(1); sh('am start -W -a android.settings.SETTINGS'); time.sleep(2)
 vol=lambda s:r'\d+'
 import zoneinfo,datetime
 day=lambda t,f:datetime.datetime.fromtimestamp(t,zoneinfo.ZoneInfo(g('persist.sys.timezone'))).strftime(f)
@@ -25,7 +25,7 @@ W={'TIME':sh('date +%H.%M')[:3]+r'\d\d','TIMES':r'1[7-9]\d{8}','TIMEMS':r'1[7-9]
  'CNUM':'5551111','CNAME':'','CDATE':day(1700000000,'%Y-%m-%d'),'CTIME':day(1700000000,'%H.%M'),'CDUR':'61','CONUM':'5552222','CONAME':'','CODATE':day(1700000060,'%Y-%m-%d'),'COTIME':day(1700000060,'%H.%M'),'CODUR':'62','SMSRF':'5553333','SMSRN':'','SMSRB':'built in','SMSRD':sh('date +%Y-%m-%d'),'SMSRT':r'\d\d\.\d\d',
  'EFROM':None,'ESUBJ':None,'EDATE':None,'ETIME':None,'CALTITLE':None,'CALDESCR':None,'CALLOC':None,'CALS':None,'LIGHT':'123','TEMP':'21' if sdk>27 else '.*','PRESSURE':'1001','HUMIDITY':'44','MFIELD':'50','HEART':None,
  'DEVID':q(g('ro.product.device')),'DEVMOD':q(g('ro.product.model')),'DEVMAN':q(g('ro.product.manufacturer')),'DEVPROD':q(g('ro.product.name')),'SDK':str(sdk),'ANDROID':q(g('ro.build.version.release')),'MEMF':r'\d+','STORF':r'\d+','SDCARD':'/storage/emulated/0','LANG':'en-US','WALLID':r'\d+','UIMODE':'normal','STEPS':None,'IMETHOD':q(st('secure','default_input_method')),'SPEECH':None,'ROOT':'true|false','PACTIVE':None,'PENABLED':None,'TRUN':'.*builtin.*','CLIP':None,'PRIV':'.+','LASTERR':None,'APPVER':q(dump('package com.riyadm.Flowrivo',r'versionName=(\S+)'))}
-time.sleep(1); r=run('builtins',[['var.set',{'name':'Bi','to':'\u241f'.join(f'{n}=%{n}' for n in names)}]]); v=dict(p.split('=',1) for p in (var('Bi') or '').split('\u241f') if '=' in p); print('    ',r.get('status'),r.get('message',''))
+time.sleep(1); r=run('builtins',[['var.set',{'name':'Bi','to':'\u241f'.join(f'{n}=%{n}' for n in names)}]]); v=dict(p.split('=',1) for p in (var('Bi') or '').split('\u241f') if '=' in p); print('    ',r.get('status'),r.get('message','')); off('fbt')
 bad=0
 for n in names:
     x=v.get(n,'(cut off)'); w=W.get(n,'(no check)')
