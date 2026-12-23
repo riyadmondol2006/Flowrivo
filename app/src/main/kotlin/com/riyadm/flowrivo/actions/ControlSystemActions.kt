@@ -23,7 +23,8 @@ import java.time.*
 object ControlActions {
     private fun find(s: StepScope, what: String, by: String): AccessibilityNodeInfo? = Access.need().nodes().filter { it.isVisibleToUser }.firstOrNull { n -> when (by) { "id" -> n.viewIdResourceName?.let { it == what || it.substringAfter('/') == what } == true; else -> Matching.accepts(what, n.text?.toString()) && !n.text.isNullOrEmpty() || Matching.accepts(what, n.contentDescription?.toString()) && !n.contentDescription.isNullOrEmpty() } }
     private fun up(n: AccessibilityNodeInfo, ok: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? { var c: AccessibilityNodeInfo? = n; while (c != null) { if (ok(c)) return c; c = c.parent }; return null }
-    private fun StepScope.xy(v: String): Pair<Float, Float> { val m = ctx.resources.displayMetrics; val p = v.split(',').map { it.trim() }; fun bad(): Nothing = fail("Give a point such as 540,1200 or 50%,80%, not \"$v\""); if (p.size < 2) bad(); fun one(t: String, max: Int) = (if (t.endsWith("%")) t.dropLast(1).toFloatOrNull()?.let { it / 100 * max } else t.toFloatOrNull())?.also { if (it < 0) fail("\"$v\" is off the screen") } ?: bad()
+    private fun StepScope.xy(v: String): Pair<Float, Float> { val m = ctx.resources.displayMetrics; val p = v.split(',').map { it.trim() }; fun bad(): Nothing = fail("Give a point such as 540,1200 or 50%,80%, not \"$v\"")
+        if (p.size < 2) bad(); fun one(t: String, max: Int) = (if (t.endsWith("%")) t.dropLast(1).toFloatOrNull()?.let { it / 100 * max } else t.toFloatOrNull())?.also { if (it < 0) fail("\"$v\" is off the screen") } ?: bad()
  return one(p[0], m.widthPixels) to one(p[1], m.heightPixels) }
     private val GLOBAL = mapOf("back" to 1, "home" to 2, "recents" to 3, "notifications" to 4, "quick" to 5, "power" to 6, "split" to 7, "lock" to 8, "screenshot" to 9, "all_apps" to 14)
     val all = actions(Category.CONTROL) {
