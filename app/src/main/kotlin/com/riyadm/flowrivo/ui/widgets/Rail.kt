@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -63,11 +64,12 @@ fun FlowRail(rail: Rail, color: Color, mid: Dp, tight: Boolean = false, node: @C
         fun leave(to: Int) = Path().apply { val y = h - half; val e = x0 + to * g; moveTo(x, m); lineTo(x, y); if (to == lane) lineTo(x, h) else { cubicTo(x, y + c, x + (e - x) / 4, y + (half + c) / 2, (x + e) / 2, h); lineTo((x + e) / 2 + (e - x) / 8, h + (half - c) / 4) } }
         val into = rail.from?.let(::enter); val pastIn = if (rail.trunkIn && rail.from != null && rail.from > lane) enter(lane) else null; val out = rail.to?.let(::leave); val pastOut = if (rail.trunkOut) leave(lane) else null
         val pm = PathMeasure(); fun part(p: Path, f: Float): Path = if (f >= 1f) p else Path().also { q -> pm.setPath(p, false); pm.getSegment(0f, pm.length * f, q, true) }
-        onDrawBehind {
+        val flip = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
+        onDrawBehind { scale(flip, 1f) {
             rail.outer.forEachIndexed { i, on -> drawLine(if (on) color else dim, Offset(x0 + i * g, 0f), Offset(x0 + i * g, h), w) }
             listOf(into, pastIn, out, pastOut).forEach { if (it != null) drawPath(it, dim, style = line) }
             listOf(into to a, pastIn to ta, out to b, pastOut to tb).forEach { (p, f) -> if (p != null && f > 0) drawPath(part(p, f), color, style = line) }
-        }
+        } }
     }) { val n = if (tight) 22.dp else 28.dp; Box(Modifier.offset(20.dp + gap * lane - n / 2, mid - n / 2).size(n), Alignment.Center) { node() } }
 }
 

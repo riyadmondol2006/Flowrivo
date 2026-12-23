@@ -44,7 +44,7 @@ private val Onest = FontFamily(listOf(400, 500, 600, 700).map { Font(R.font.ones
 val Mono = FontFamily.Monospace
 
 private val Type = Typography().run {
-    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp)
+    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val m = FontWeight.Medium; val s = FontWeight.SemiBold; val r = FontWeight.Normal
     Typography(displayLarge.o(s, 52, 58, -1.0), displayMedium.o(s, 42, 48, -.8), displaySmall.o(s, 34, 40, -.6), headlineLarge.o(s, 30, 36, -.5), headlineMedium.o(s, 26, 32, -.4), headlineSmall.o(s, 22, 28, -.2), titleLarge.o(s, 20, 26, -.1), titleMedium.o(m, 16, 22), titleSmall.o(m, 14, 20), bodyLarge.o(r, 16, 24), bodyMedium.o(r, 14, 20), bodySmall.o(r, 13, 18), labelLarge.o(m, 14, 20), labelMedium.o(m, 12, 16, .1), labelSmall.o(m, 11, 16, .2))
 }
