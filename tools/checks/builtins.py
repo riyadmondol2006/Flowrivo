@@ -23,7 +23,8 @@ W={'TIME':sh('date +%H.%M')[:3]+r'\d\d','TIMES':r'1[7-9]\d{8}','TIMEMS':r'1[7-9]
  'CNUM':'5551111','CNAME':'','CDATE':day(1700000000,'%Y-%m-%d'),'CTIME':day(1700000000,'%H.%M'),'CDUR':'61','CONUM':'5552222','CONAME':'','CODATE':day(1700000060,'%Y-%m-%d'),'COTIME':day(1700000060,'%H.%M'),'CODUR':'62','SMSRF':'5553333','SMSRN':'','SMSRB':'built in','SMSRD':sh('date +%Y-%m-%d'),'SMSRT':r'\d\d\.\d\d',
  'EFROM':None,'ESUBJ':None,'EDATE':None,'ETIME':None,'CALTITLE':None,'CALDESCR':None,'CALLOC':None,'CALS':None,'LIGHT':'123','TEMP':'21' if sdk>27 else '.*','PRESSURE':'1001','HUMIDITY':'44','MFIELD':'50','HEART':None,
  'DEVID':q(g('ro.product.device')),'DEVMOD':q(g('ro.product.model')),'DEVMAN':q(g('ro.product.manufacturer')),'DEVPROD':q(g('ro.product.name')),'SDK':str(sdk),'ANDROID':q(g('ro.build.version.release')),'MEMF':r'\d+','STORF':r'\d+','SDCARD':'/storage/emulated/0','LANG':'en-US','WALLID':r'\d+','UIMODE':'normal','STEPS':None,'IMETHOD':q(st('secure','default_input_method')),'SPEECH':None,'ROOT':'true|false','PACTIVE':None,'PENABLED':None,'TRUN':'.*builtin.*','CLIP':None,'PRIV':'.+','LASTERR':None,'APPVER':q(dump('package com.riyadm.Flowrivo',r'versionName=(\S+)'))}
-time.sleep(1); r=run('builtins',[['var.set',{'name':'Bi','to':'\u241f'.join(f'{n}=%{n}' for n in names)}]]); v=dict(p.split('=',1) for p in (var('Bi') or '').split('\u241f') if '=' in p); print('    ',r.get('status'),r.get('message',''))
+# An emulator's sensor makes up its very first reading, which Flowrivo throws away. So each is read once before it counts.
+run('warm',[['var.set',{'name':'Bi','to':'%LIGHT %TEMP %PRESSURE %HUMIDITY %MFIELD'}]]); time.sleep(1); r=run('builtins',[['var.set',{'name':'Bi','to':'\u241f'.join(f'{n}=%{n}' for n in names)}]]); v=dict(p.split('=',1) for p in (var('Bi') or '').split('\u241f') if '=' in p); print('    ',r.get('status'),r.get('message',''))
 bad=0
 for n in names:
     x=v.get(n,'(cut off)'); w=W.get(n,'(no check)')

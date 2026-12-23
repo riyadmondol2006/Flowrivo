@@ -18,10 +18,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Android lists tiles by class, so each slot is its own small service. */
+/**
+ * Android lists tiles by class, so each slot is its own small service.
+ * They are "active" tiles: Android wakes one when it's tapped or when we ask, not whenever the panel opens. It keeps only three awake,
+ * so with four or more of the other kind a tap can get lost, and a change made while the panel is open doesn't show.
+ */
 abstract class SlotTile(private val slot: Int) : TileService() {
     private var pending: Job? = null
     override fun onStartListening() { draw() }
+    override fun onTileAdded() { refresh(this, slot) }
     private fun def() = Hub.get.store.now.tiles.firstOrNull { it.slot == slot }
     private fun draw() { val t = qsTile ?: return; val d = def(); t.label = d?.label?.ifBlank { null } ?: getString(R.string.tile_n, slot); if (Build.VERSION.SDK_INT >= 29) t.subtitle = d?.subtitle.orEmpty(); t.state = if (d == null) Tile.STATE_INACTIVE else if (d.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; t.icon = com.riyadm.flowrivo.ui.IconArt.icon(this, d?.icon ?: "bolt"); t.updateTile() }
     override fun onClick() {
@@ -38,13 +43,15 @@ abstract class SlotTile(private val slot: Int) : TileService() {
     companion object {
         const val SLOTS = 50
         fun component(c: Context, slot: Int) = ComponentName(c.packageName, "com.riyadm.flowrivo.system.Tile$slot")
-        fun refresh(c: Context, slot: Int) = requestListeningState(c, component(c, slot))
+        /** Android refuses this for a user who isn't in front, such as a work profile. The tile catches up when it's tapped. */
+        fun refresh(c: Context, slot: Int) { runCatching { requestListeningState(c, component(c, slot)) } }
         fun slotOf(n: ComponentName?) = n?.className?.substringAfter("Tile")?.toIntOrNull()
         /** Slots with something on them, or that a flow is waiting for. */
         private fun inUse(hub: Hub) = hub.store.now.let { w -> w.tiles.map { it.slot }.toSet() + w.flows.filter { it.enabled }.flatMap { it.trigger.leaves() }.filter { it.type == "fl.tile" }.mapNotNull { (it.args["slot"] ?: "1").trim().toIntOrNull() } }
         /** Only slots in use are offered in the system's tile picker. */
         fun expose(c: Context, used: Set<Int>) { val all = used + Hub.orNull?.let(::inUse).orEmpty(); (1..SLOTS).forEach { s -> val n = component(c, s); val want = if (s in all || s == 1) 1 else 2; if (c.packageManager.getComponentEnabledSetting(n) != want) c.packageManager.setComponentEnabledSetting(n, want, 1) } }
-        fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { inUse(hub) }.distinctUntilChanged().collect { expose(hub.app, it) } }
+        /** Any change to a tile has to be sent, wherever it came from. All of them once at the start, since older Androids forget how an active tile looked when the phone restarts. */
+        fun follow(hub: Hub) = hub.scope.launch { var shown = emptyMap<Int, TileDef>(); hub.store.flow.map { inUse(hub) to it.tiles.associateBy { t -> t.slot } }.distinctUntilChanged().collect { (used, now) -> expose(hub.app, used); (now.keys + shown.keys).filter { now[it] != shown[it] }.forEach { refresh(hub.app, it) }; shown = now } }
     }
 }
 /**
