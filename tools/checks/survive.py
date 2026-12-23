@@ -26,7 +26,7 @@ if on('off'):
     task('goff',[('fl.engine',{'do':'off'})]); api('/api/run/goff','POST',{},3); time.sleep(2); same('switched off',(api('/api/status') or {}).get('engine',False),False)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires while off',counts()['Vev'],base['Vev']); setv(Vk='0'); task('gon',[('fl.engine',{'do':'restart'})]); 
     # Switching it back on is for the person, so press the switch on the home page.
-    sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page home'); time.sleep(5); names=[a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]; p=next((at(t) for t in ('Turn on','Resume','Start','Turn flows on') if at(t)),None)
+    sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page home'); time.sleep(4); sh('input swipe 500 900 500 1900 200; input swipe 500 900 500 1900 200'); time.sleep(1); names=[a.get('text') or a.get('content-desc') for a in nodes() if a.get('text') or a.get('content-desc')]; p=next((at(t) for t in ('Turn on','Resume','Start','Turn flows on') if at(t)),None)
     if p: sh(f'input tap {p[0]} {p[1]}')
     else: print('     no switch found among',names[:20]); api('/api/run/gon','POST',{},3)
     engine(); time.sleep(4); c=counts(); same('a state that ended while off gets its ending',c['Vkx']-base['Vkx'],1); same('one that still holds is left alone',(c['Vin'],c['Vout']),(base['Vin'],base['Vout'])); setv(Vk='1'); time.sleep(5); base=counts()
@@ -38,6 +38,8 @@ if on('clock') and sdk>=28:
     sh('su 0 date '+time.strftime('%m%d',t)+'1159'+time.strftime('%Y',t)+'.45'); expect('put back a minute, it rings again',lambda:N('Vat')==2,30); time.sleep(4); same('but only once',N('Vat'),2)
     sh(f'su 0 date @{int(time.time())}'); sh('settings put global auto_time 1'); off('fvat'); time.sleep(4); alive('clock put right')
 if on('crash'):
+    # Android's "keeps stopping" window would hold the crashed process until someone taps it.
+    sh('settings put global hide_error_dialogs 1'); import atexit; atexit.register(lambda:sh('settings delete global hide_error_dialogs'))
     for i in range(3):
         a=pid(); sh(f'am crash {P}'); time.sleep(4); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
     s=api('/api/status'); same('three crashes in a row stop every flow',len(s.get('flows',{0})),0); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)

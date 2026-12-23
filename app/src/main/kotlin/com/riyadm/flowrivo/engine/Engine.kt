@@ -10,6 +10,7 @@ import com.riyadm.flowrivo.system.broadcasts
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 
 /** What a trigger reports: a lasting state, or something that just happened. */
 sealed interface Signal {
@@ -251,10 +252,12 @@ class Engine(private val hub: Hub) {
         if (hub.store.now.flows.none { it.enabled && it.priority != priority }) return
         val mine = priority to CompletableDeferred<Unit>()
         synchronized(queue) { queue += mine }
-        delay(40)
-        synchronized(queue) { queue.poll() }?.second?.complete(Unit)
+        // Somebody else calls the names. A flow standing in this line itself couldn't start before its turn there.
+        // The gap keeps tasks let go together from racing each other.
+        hub.scope.launch { delay(40); gate.withLock { synchronized(queue) { queue.poll() }?.second?.complete(Unit); delay(25) } }
         mine.second.await()
     }
+    private val gate = kotlinx.coroutines.sync.Mutex()
     private val queue = java.util.PriorityQueue<Pair<Int, CompletableDeferred<Unit>>>(compareByDescending<Pair<Int, CompletableDeferred<Unit>>> { it.first })
     private fun retire(f: FlowDef) { if (f.maxRuns > 0 && sp.getInt("runs.${f.id}", 0) >= f.maxRuns) hub.store.edit(null) { w -> w.copy(flows = w.flows.map { if (it.id == f.id) it.copy(enabled = false) else it }) } }
     private val putBack = PutBack()

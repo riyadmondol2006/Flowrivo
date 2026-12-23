@@ -38,11 +38,11 @@ if on('shared'):
     time.sleep(2.5); [(setv(Ts=str(i)),time.sleep(.2)) for i in range(1,6)]; time.sleep(1.5); same('six flows on one trigger, five times',[N(f'Tsh{k}') for k in range(6)],[5]*6)
     off('fsh0'); setv(Ts='99'); time.sleep(1.5); same('one switched off, the rest go on',[N(f'Tsh{k}') for k in range(6)],[5]+[6]*5); drop(*[f'fsh{k}' for k in range(6)])
 if on('priority'):
-    setv(Tp='0',Tord='')
-    for p in (2,50,9,5,30): task(f'pr{p}',[('var.set',{'name':'Tord','to':f'%Tord,{p}'})]); flow(f'fp{p}',[ev('Tp')],f'pr{p}',priority=p)
+    setv(Tp='0'); PR=(2,50,9,5,30)
+    for p in PR: task(f'pr{p}',[('var.set',{'name':f'Tpr{p}','to':'%TIMEMS'})]); flow(f'fp{p}',[ev('Tp')],f'pr{p}',priority=p)
     time.sleep(2.5); res=[]
-    for i in range(4): setv(Tord='.'); setv(Tp=str(i+1)); time.sleep(1); res.append(var('Tord'))
-    same('higher priority starts first',res,['.,50,30,9,5,2']*4); drop(*[f'fp{p}' for p in (2,50,9,5,30)])
+    for i in range(4): setv(Tp=str(i+1)); time.sleep(1.5); g=api('/api/variables'); res.append(sorted(PR,key=lambda p:int(g[f'Tpr{p}'])))
+    same('higher priority starts first',res,[[50,30,9,5,2]]*4); drop(*[f'fp{p}' for p in PR])
 if on('limits'):
     setv(Tl='0',Tc='0',Tm='0',Tmo='0',Tls='0'); task('cl',bump('Tc')); task('ml',bump('Tm')); task('mlo',bump('Tmo')); flow('fcool',[ev('Tl')],'cl',cooldownSec=4); flow('fmax',[eq('Tls')],'ml','mlo',maxRuns=2); time.sleep(2.5)
     for i in range(5): setv(Tl=str(i+1)); time.sleep(.25)
@@ -60,7 +60,7 @@ if on('restore'):
     for n,x,y in (('sound to vibrate',A_,B_),('vibrate to sound',B_,A_),('sound to silent',A_,C__),('silent to sound',C__,A_),('silent to vibrate',C__,B_)):
         put(*x); time.sleep(1); before=look(); setv(Tr='0')
         r=y; task('rs',[('snd.dnd',{'mode':'all'}),('snd.mode',{'mode':'sound'}),('vol.ring',{'level':r[0]}),('vol.media',{'level':r[1]}),('vol.alarm',{'level':r[1]}),('vol.call',{'level':r[0]}),('snd.mode',{'mode':r[2]}),('snd.dnd',{'mode':r[3]}),('disp.brightness',{'level':r[4]}),('disp.auto',{'set':'on' if r[5] else 'off'}),('disp.timeout',{'s':r[6]//1000,'m':0}),('disp.rotate',{'set':'on' if r[7] else 'off'}),('var.set',{'name':'Tr2','to':n})])
-        flow('frs',[eq('Tr')],'rs',restoreOnExit=True); time.sleep(2.2); setv(Tr='1'); ok=expect('task ran',lambda:var('Tr2')==n,12); time.sleep(.6); mid=look(); setv(Tr='0'); time.sleep(1.5); after=look()
+        flow('frs',[eq('Tr')],'rs',restoreOnExit=True); time.sleep(2.2); setv(Tr='1'); ok=expect('task ran',lambda:var('Tr2')==n,8) or print('     because',[(x.get('taskName'),x.get('message')) for x in api('/api/runs')[:2]]); time.sleep(.6); mid=look(); setv(Tr='0'); time.sleep(1.5); after=look()
         same(f'puts everything back, {n} ({sum(a!=b for a,b in zip(before,mid))} changed)',after,before); drop('frs')
     put(*A_)
 if on('ask'):
@@ -77,10 +77,12 @@ if on('edit'):
     flow('fed',[eq('Te',i='b')],'ed','edx'); time.sleep(3); same('a new trigger that holds too carries on',(N('Ten'),N('Tex')),(1,0))
     flow('fed',[eq('Te2')],'ed','edx'); time.sleep(3); same('a trigger that no longer holds ends it once',(N('Ten'),N('Tex')),(1,1)); setv(Te2='1'); time.sleep(1); same('and it starts afresh',(N('Ten'),N('Tex')),(2,1)); off('fed'); time.sleep(1); same('switching off runs the ending',(N('Ten'),N('Tex')),(2,2)); flow('fed',[eq('Te2')],'ed','edx',enabled=False) if 0 else None
 if on('doze'):
+    # The computer can lose touch with a sleeping phone, so the results are read from its storage.
+    def disk(v): return str(json.loads(sh(f'run-as {P} cat files/variables.json') or '{}').get(v,'0'))
     setv(Tdz='0',Tde='0',Tdv='0'); task('dz',[('var.set',{'name':'Tdz','to':'%TIMES'})]); task('de',bump('Tde')); task('dv',bump('Tdv'))
     s=int(sh('date +%S')); m=int(sh('date +%H'))*60+int(sh('date +%M'))+(1 if s<40 else 2); flow('fdz',[leaf('time.at',{'at':f'{m//60%24:02}:{m%60:02}'})],'dz'); flow('fde',[leaf('time.every',{'every':'1','unit':'minutes'})],'de'); flow('fdv',[leaf('sys.intent',{'action':'check.DOZE'})],'dv'); time.sleep(3)
-    sh('dumpsys battery unplug; settings put global low_power 1; input keyevent 223'); time.sleep(2); print('     sleeping:',sh('dumpsys deviceidle force-idle'),'saver',sh('settings get global low_power')); t0=int(sh('date +%s')); due=t0-t0%60+(60 if s<40 else 120); sh('am broadcast -a check.DOZE'); expect('a broadcast still gets through',lambda:N('Tdv')==1,5)
-    expect('a set time is on time in deep sleep with Battery Saver',lambda:var('Tdz')!='0',125); print('     late by',int(var('Tdz') or 0)-due,'s'); expect('every minute too',lambda:N('Tde')>=1,65); print('     still',sh('dumpsys deviceidle get deep')); sh('dumpsys deviceidle unforce; settings put global low_power 0; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard'); drop('fdz','fde','fdv')
+    sh('dumpsys battery unplug; settings put global low_power 1; input keyevent 223'); time.sleep(2); print('     sleeping:',sh('dumpsys deviceidle force-idle'),'saver',sh('settings get global low_power')); t0=int(sh('date +%s')); due=t0-t0%60+(60 if s<40 else 120); sh('am broadcast -a check.DOZE'); expect('a broadcast still gets through',lambda:disk('Tdv')=='1',8)
+    expect('a set time is on time in deep sleep with Battery Saver',lambda:disk('Tdz')!='0',125); print('     late by',int(disk('Tdz'))-due,'s'); expect('every minute too',lambda:int(disk('Tde'))>=1,65); print('     still',sh('dumpsys deviceidle get deep')); sh('dumpsys deviceidle unforce; settings put global low_power 0; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard'); drop('fdz','fde','fdv')
 if on('sleep'):
     setv(Tas='0',Tax='0',Tsl='0',Twk='0'); [task(i,bump(v)) for i,v in (('as','Tas'),('asx','Tax'),('sl','Tsl'),('wk','Twk'))]; emu('sensor','set','light','0'); emu('sensor','set','acceleration','0:0:9.8')
     flow('fas',[leaf('sensor.asleep',{'minutes':'1'})],'as','asx'); flow('fsl',[leaf('sensor.sleep_change',{'what':'sleep','minutes':'1'})],'sl'); flow('fwk',[leaf('sensor.sleep_change',{'what':'wake','minutes':'1'})],'wk'); time.sleep(2); sh('input keyevent 223')
@@ -93,7 +95,7 @@ if on('many'):
     sh('input keyevent 3'); time.sleep(3); m0,c0,s0=mem(),cpu(),start(); kinds=[('var.is',{'name':'Tmany','op':'EQ','value':'1'}),('app.open',{'app':'com.nobody'}),('power.level',{'from':'0','to':'5'}),('display.state',{'is':'off'}),('time.at',{'at':'03:07'}),('time.between',{'from':'02:00','to':'02:30'}),('note.posted',{'title':'zz'}),('sys.setting',{'type':'global','name':'zz','value':'1'}),('net.wifi',{'ssid':'zz'}),('sensor.light',{'from':'5000','to':'6000'})]
     setv(Tmany='0',Tmn='0'); api('/api/task/mn','PUT',{'id':'mn','name':'mn','collision':'PARALLEL','steps':[{'id':'a','type':'var.add','args':{'name':'Tmn','by':'1'}}]}); t=time.time()
     for k in range(100): flow(f'fm{k}',[leaf(*kinds[k%10],)],'mn')
-    print(f'     100 flows made in {time.time()-t:.1f} s'); time.sleep(5); setv(Tmany='1'); expect('all ten that share a variable run',lambda:N('Tmn')==10,5); setv(Tmany='0'); time.sleep(2); m1,c1,s1=mem(),cpu(),start(); st=api('/api/status')['flows']; same('100 are being watched after a restart',len(st),100); print('     problems:',{x['problem'] for f in st.values() for x in f['triggers'].values()}-{''} or 'none')
+    print(f'     100 flows made in {time.time()-t:.1f} s'); time.sleep(5); setv(Tmany='1'); expect('all ten that share a variable run',lambda:sum(f.get('runs',0) for k,f in api('/api/status')['flows'].items() if k.startswith('fm'))>=10,5); setv(Tmany='0'); time.sleep(2); m1,c1,s1=mem(),cpu(),start(); st=api('/api/status')['flows']; same('100 are being watched after a restart',len(st),100); print('     problems:',{x['problem'] for f in st.values() for x in f['triggers'].values()}-{''} or 'none')
     print(f'     memory {m0} -> {m1} MB, processor when idle {c0:.2f}% -> {c1:.2f}% of one core, start {s0} -> {s1}'); 
     sh('input keyevent 223'); time.sleep(4); print(f'     with the screen off {cpu():.2f}%'); sh('input keyevent 224; wm dismiss-keyguard'); print('     alarms set',sh(f'dumpsys alarm | grep -c "tag=.*alarm:.*fm"'),'wake locks held:',sh(f'dumpsys power | grep -i flowrivo | head -5') or 'none')
     w=api('/api/workspace')

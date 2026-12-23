@@ -19,7 +19,7 @@ def resign():
     subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/resign.dex'],capture_output=True); sh(f"chmod 644 /data/local/tmp/resign.dex; run-as {P} sh -c 'cp /data/local/tmp/resign.dex code_cache/r.dex; chmod 444 code_cache/r.dex; CLASSPATH=code_cache/r.dex app_process / Resign'; rm /data/local/tmp/resign.dex")
 def pref(k,v):
     """Some settings may only be changed by hand. Written and killed in one go, or the app would save its old ones over them."""
-    p=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p}'"],input=x.encode()); time.sleep(1)
+    time.sleep(2); p=pid(); x=sh(f'run-as {P} cat shared_prefs/settings.xml'); x=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',x).replace('</map>',f'<boolean name="{k}" value="{v}" /></map>'); subprocess.run(A+['shell',f"run-as {P} sh -c 'cat > shared_prefs/settings.xml; kill -9 {p}'"],input=x.encode()); time.sleep(1)
     sh(f'am start -W -n {P}/{C}.ui.MainActivity'); expect(f'     {k} is {v}',lambda:api('/api/status').get('engine'),20); time.sleep(2)
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
@@ -27,10 +27,11 @@ if on('tiles'):
     setv(Ttl='0',Tte='0'); task('ttl',[('var.set',{'name':'Ttl','to':'%Ttl,%tile'})]); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,40)]
     r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,41)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
-    for b in range(1,41,8):
-        s=range(b,min(b+8,41)); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in s]; time.sleep(4)
-        for x in s: sh(f'cmd statusbar click-tile {P}/{C}.system.Tile{x}'); time.sleep(.3)
-        time.sleep(2); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in s if x>2]
+    # Quick settings keeps only three tiles awake at a time, so they go two by two.
+    for b in range(1,41,2):
+        s=(b,b+1); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in s]; time.sleep(1.5)
+        for x in s: sh(f'cmd statusbar click-tile {P}/{C}.system.Tile{x}')
+        time.sleep(1.2); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in s if x>2]
     time.sleep(2); same('all 40 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,41))); same('and fire their trigger',N('Tte'),3)
     sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,41)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,40)]

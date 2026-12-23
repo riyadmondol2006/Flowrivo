@@ -7,7 +7,7 @@ S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo
 if S.startswith('emulator-') and not (subprocess.run(['adb','-s',S,'emu','avd','name'],capture_output=True,text=True).stdout or 'flowrivo').startswith('flowrivo'): sys.exit(S+" belongs to another project")
 def sh(c): return subprocess.run(A+['shell',c],capture_output=True,text=True).stdout.strip()
 def emu(*c): return subprocess.run(A+['emu',*c],capture_output=True,text=True).stdout.strip()
-def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':a} for n,(t,a) in enumerate(steps)]})
+def task(i,steps): api(f'/api/task/{i}','PUT',{'id':i,'name':i,'steps':[{'id':f'{i}{n}','type':t,'args':{k:str(v) for k,v in a.items()}} for n,(t,a) in enumerate(steps)]})
 def flow(i,trig,enter=None,exit=None,mode='ALL',**k):
     r=api(f'/api/flow/{i}','PUT',{'id':i,'name':i,'enabled':True,'trigger':{'kind':'group','id':'g'+i,'mode':mode,'children':trig},'enterTaskId':enter,'exitTaskId':exit,**k}); assert 'error' not in r,r
 leaf=lambda t,a={},**k:{'kind':'trigger','id':'l'+t.replace('.','')+str(abs(hash(str(a)))%999),'type':t,'args':a,**k}
@@ -33,7 +33,8 @@ def never(name,cond,wait=4):
         time.sleep(.4)
     print('ok  ',name,flush=True); return True
 def nodes():
-    sh('uiautomator dump /sdcard/u.xml'); return [dict(re.findall(r'([\w-]+)="([^"]*)"',n)) for n in re.findall(r'<node [^>]*>',sh('cat /sdcard/u.xml'))]
+    # A screen that keeps moving can't be read, and the old reading would still be lying there.
+    x=sh('for i in 1 2 3 4; do rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1; [ -s /sdcard/u.xml ] && break; sleep 1; done; cat /sdcard/u.xml'); return [dict(re.findall(r'([\w-]+)="([^"]*)"',n)) for n in re.findall(r'<node [^>]*>',x)]
 def at(t):
     for a in nodes():
         if a.get('text')==t or a.get('content-desc','').startswith(t): x=list(map(int,re.findall(r'\d+',a['bounds']))); return (x[0]+x[2])//2,(x[1]+x[3])//2
