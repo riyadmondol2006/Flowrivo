@@ -32,7 +32,7 @@ if on('off'):
     engine(); time.sleep(4); c=counts(); same('a state that ended while off gets its ending',c['Vkx']-base['Vkx'],1); same('one that still holds is left alone',(c['Vin'],c['Vout']),(base['Vin'],base['Vout'])); setv(Vk='1'); time.sleep(5); base=counts()
 if on('update'):
     a=pid(); r=subprocess.run(A+['install','-r','-g',HERE+'/../../app/build/outputs/apk/debug/app-debug.apk'],capture_output=True,text=True).stdout.strip(); print('     ',r); expect('     back after an update',lambda:pid() not in('',a),40); engine(); alive('updated in place',Vst=1)
-if on('clock') and sdk>=28:
+if on('clock'):
     setv(Vat='0'); task('vat',[('var.add',{'name':'Vat','by':'1'}),('var.set',{'name':'Vatt','to':'%TIME'})]); flow('fvat',[leaf('time.at',{'at':'12:00'})],'vat'); time.sleep(3); real=time.time()
     sh('settings put global auto_time 0'); t=time.localtime(int(sh('date +%s'))); sh('su 0 date '+time.strftime('%m%d',t)+'1159'+time.strftime('%Y',t)+'.50'); time.sleep(3); print('     the phone says',sh('date +%H:%M:%S')); expect('a clock put forward still rings on time, once',lambda:N('Vat')==1,25); time.sleep(3)
     sh('su 0 date '+time.strftime('%m%d',t)+'1159'+time.strftime('%Y',t)+'.45'); expect('put back a minute, it rings again',lambda:N('Vat')==2,30); time.sleep(4); same('but only once',N('Vat'),2)
@@ -40,8 +40,12 @@ if on('clock') and sdk>=28:
 if on('crash'):
     # Android's "keeps stopping" window would hold the crashed process until someone taps it.
     sh('settings put global hide_error_dialogs 1'); import atexit; atexit.register(lambda:sh('settings delete global hide_error_dialogs'))
+    def close():
+        # Android 8.1 shows that window all the same, and the process only ends once it's gone.
+        p=(at('Close app') or at('Open app again')) if sdk<29 else None
+        if p: sh(f'input tap {p[0]} {p[1]}'); time.sleep(2)
     for i in range(3):
-        a=pid(); sh(f'am crash {P}'); time.sleep(4); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
+        a=pid(); sh(f'am crash {P}'); time.sleep(4); close(); sh('am start -n '+f'{P}/{C}.ui.MainActivity'); expect(f'     back after crash {i+1}',lambda:pid() not in('',a),40); time.sleep(3)
     expect('three crashes in a row stop every flow',lambda:api('/api/status')['flows']=={},15); same('and say so','Safe' in sh('dumpsys notification --noredact | grep -i "android.title=.*safe"') or 'safe' in sh('dumpsys notification --noredact | grep -i "android.title="').lower() or 'paused' in sh('dumpsys notification --noredact').lower(),True)
     sh('am broadcast -a check.ALIVE'); time.sleep(1); same('nothing fires in safe mode',counts()['Vev'],base['Vev'])
     sh(f'am start -n {P}/{C}.ui.MainActivity --es page health'); time.sleep(3); t=[a.get('text') for a in nodes() if a.get('text')]; p=next((at(x) for x in t if x.lower() in ('resume flows','turn flows back on','leave safe mode','resume','start again','turn back on') ),None); print('     health page:',t[:14]) if not p else sh(f'input tap {p[0]} {p[1]}'); engine(); base['Vst']=counts()['Vst']; alive('out of safe mode')

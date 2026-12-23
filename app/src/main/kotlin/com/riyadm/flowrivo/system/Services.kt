@@ -264,6 +264,8 @@ class Keyboard : InputMethodService() {
     override fun onStartInput(i: EditorInfo?, r: Boolean) { live = this }
     override fun onFinishInputView(f: Boolean) { Hub.orNull?.signals?.keyboardOpen?.value = false }
     override fun onDestroy() { if (live === this) live = null; super.onDestroy() }
+    /** Whether a text box is waiting for text. Android keeps us connected to windows that have none, and what is typed there is lost. */
+    val ready get() = currentInputConnection != null && currentInputEditorInfo.let { it != null && it.inputType != android.text.InputType.TYPE_NULL }
     fun type(s: String) = currentInputConnection?.commitText(s, 1) ?: false
     fun key(code: Int) { currentInputConnection?.let { c ->
         // Many text boxes ignore a plain Backspace key from a keyboard and wait to be told what to delete.
@@ -276,21 +278,30 @@ class Keyboard : InputMethodService() {
 /** Google's assistant opens this for "search for good night in Flowrivo", with what was said. */
 class PhraseActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val said = runCatching { intent.getStringExtra(SearchManager.QUERY) }.getOrNull().orEmpty().take(1000); if (said.isNotBlank()) Hub.orNull?.signals?.extra?.tryEmit(mapOf("type" to "assistant", "phrase" to said)); finish() } }
 
-class Assistant : VoiceInteractionService()
+class Assistant : VoiceInteractionService() {
+    override fun onReady() { super.onReady(); live = this }
+    override fun onShutdown() { super.onShutdown(); if (live === this) live = null }
+    companion object {
+        @Volatile private var live: Assistant? = null
+        /** Looks at the screen the way the assistant gesture does. False when Android hasn't started us as the assistant. */
+        fun look(): Boolean { val a = live ?: return false; a.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_ASSIST); return true }
+    }
+}
 class AssistantSessions : VoiceInteractionSessionService() { override fun onNewSession(b: Bundle?): VoiceInteractionSession = Session(this) }
 class AssistantRecognizer : android.speech.RecognitionService() { override fun onStartListening(i: Intent?, c: Callback?) { c?.error(android.speech.SpeechRecognizer.ERROR_CLIENT) } override fun onCancel(c: Callback?) {} override fun onStopListening(c: Callback?) {} }
 private class Session(c: Context) : VoiceInteractionSession(c) {
     private val app = c
     override fun onCreate() { super.onCreate(); setUiEnabled(false) }
-    @androidx.annotation.RequiresApi(29) override fun onHandleAssist(s: AssistState) {
-        val out = ArrayList<String>(); val st = s.assistStructure
+    @androidx.annotation.RequiresApi(29) override fun onHandleAssist(s: AssistState) = tell(s.assistStructure, s.assistContent)
+    @Deprecated("") override fun onHandleAssist(d: Bundle?, st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) { if (Build.VERSION.SDK_INT < 29) tell(st, c) }
+    private fun tell(st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) {
+        val out = ArrayList<String>()
         fun walk(n: android.app.assist.AssistStructure.ViewNode) { n.text?.let { if (it.isNotBlank()) out += it.toString() }; for (i in 0 until n.childCount) walk(n.getChildAt(i)) }
         st?.let { for (i in 0 until it.windowNodeCount) walk(it.getWindowNodeAt(i).rootViewNode) }
-        val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to out.joinToString("\n"), "assist_url" to s.assistContent?.webUri?.toString().orEmpty())
+        val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to out.joinToString("\n"), "assist_url" to c?.webUri?.toString().orEmpty())
         waiting.getAndSet(null)?.complete(m) ?: Hub.orNull?.signals?.assists?.tryEmit(m)
         hide()
     }
-    @Deprecated("") override fun onHandleAssist(d: Bundle?, st: android.app.assist.AssistStructure?, c: android.app.assist.AssistContent?) { if (Build.VERSION.SDK_INT < 29) { val m = mapOf("assist_app" to st?.activityComponent?.packageName.orEmpty(), "assist_text" to ""); waiting.getAndSet(null)?.complete(m) ?: Hub.orNull?.signals?.assists?.tryEmit(m); hide() } }
     companion object { val waiting get() = AssistWait.next }
 }
 object AssistWait { val next = java.util.concurrent.atomic.AtomicReference<CompletableDeferred<Map<String, String>>?>(null) }

@@ -44,7 +44,7 @@ def nodes():
 def at(t):
     for a in nodes():
         if a.get('text')==t or a.get('content-desc','').startswith(t): x=list(map(int,re.findall(r'\d+',a['bounds']))); return (x[0]+x[2])//2,(x[1]+x[3])//2
-sdk=int(sh('getprop ro.build.version.sdk')); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
+sdk=int(next((v for v in (sh('getprop ro.build.version.sdk') or time.sleep(2) for _ in range(10)) if v),'') or sys.exit(S+" doesn't answer")); which=set(sys.argv[5].split(',')) if len(sys.argv)>5 else None
 def on(n): return which is None or n in which
 def pid(): return sh(f'pidof {P}')
 def back(wait=90):

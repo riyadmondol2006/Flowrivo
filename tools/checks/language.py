@@ -58,7 +58,12 @@ if on('outside'):
     q=at('Allow other apps'); sh(f'input tap {q[0]} {q[1]}') if q else print('FAIL the switch was not found'); time.sleep(.3)  # tasks may not change this one
     r=cli('--es task tcli --es par1 hi --ei num 5'); ok('a computer gets the answer','result=1' in r and 'hi and 5 from external' in r,r); r=cli('--es task nope'); ok('and the reason when it can\'t','result=2' in r and 'no task called' in r,r)
     task('tslow',[('flow.wait',{'s':'20'})]); r=cli('--es task tslow'); ok('long tasks carry on by themselves','result=3' in r,r)
-    sh(f"am start -a android.intent.action.CREATE_SHORTCUT -n {P}/{C}.system.PickTaskActivity"); time.sleep(3); t=[a.get('text') for a in nodes()]; ok('launchers can offer tasks','Choose a task' in t and 'tcli' in t,str(t)[:200]); sh('input keyevent 4')
+    sh(f"am start -a android.intent.action.CREATE_SHORTCUT -n {P}/{C}.system.PickTaskActivity"); time.sleep(3); t=[a.get('text') for a in nodes()]; top='Choose a task' in t
+    # The case files leave hundreds of tasks behind, listed by name.
+    for i in range(25):
+        if 'tcli' in t: break
+        sh('input swipe 500 1500 500 500 150'); time.sleep(.4); t=[a.get('text') for a in nodes()]
+    ok('launchers can offer tasks',top and 'tcli' in t,str(t)[:200]); sh('input keyevent 4')
     x=gzip.compress(b'<TaskerData sr="" dvi="1" tv="6.2"><Task sr="task1"><id>1</id><nme>From a link</nme><Action sr="act0" ve="7"><code>548</code><Str sr="arg0" ve="3">hi</Str></Action></Task></TaskerData>')
     sh(f"am start -a android.intent.action.VIEW -d taskertask://{base64.urlsafe_b64encode(x).decode()}"); time.sleep(4); t=[a.get('text') for a in nodes()]; ok('a shared link opens the import page','From a link' in str(t),str(t)[:300]); sh('input keyevent 4'); run('back to normal',[['fl.setting',{'name':'allowExternal','value':'false'}]])
 if on('legal'):

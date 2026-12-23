@@ -62,16 +62,23 @@ private class FoundIt : Exception()
 object NetActions {
     private suspend fun StepScope.shellToggle(cmdOn: String, cmdOff: String, on: Boolean, check: () -> Boolean) { hub.shell.must(if (on) cmdOn else cmdOff); withTimeoutOrNull(6000) { while (check() != on) delay(200) } ?: fail("Android accepted the change, but it didn't take effect") }
     internal fun StepScope.flying() = android.provider.Settings.Global.getInt(ctx.contentResolver, "airplane_mode_on", 0) == 1
-    internal suspend fun StepScope.airplane(on: Boolean) { val n = if (on) 1 else 0; if (has(30)) shellToggle("cmd connectivity airplane-mode enable", "cmd connectivity airplane-mode disable", on) { flying() } else { val c = "settings put global airplane_mode_on $n; am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $on"; shellToggle(c, c, on) { flying() } } }
+    internal suspend fun StepScope.airplane(on: Boolean) { val n = if (on) 1 else 0; if (has(30)) shellToggle("cmd connectivity airplane-mode enable", "cmd connectivity airplane-mode disable", on) { flying() } else { val c = "settings put global airplane_mode_on $n; am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $on"; val was = flying()
+        // Android 8 to 10 let only root announce it. Without that the setting would say one thing and the radios do another.
+        try { shellToggle(c, c, on) { flying() } } catch (e: StepFailure) { if (e.fix == Need.SHELL) throw e; runCatching { hub.shell.run("settings put global airplane_mode_on ${if (was) 1 else 0}") }; fail("Before Android 11 only root may switch airplane mode. Connect root in Health check", Need.SHELL) } } }
     private fun StepScope.bt(): BluetoothAdapter = sys<BluetoothManager>().adapter ?: fail("This phone has no Bluetooth")
     /** Up to Android 9 an app may still add a network and switch to it, without a shell. A network the phone knows needs no password. */
     @Suppress("DEPRECATION", "MissingPermission") private suspend fun StepScope.join(name: String, password: String, sec: String) {
         val w = sys<WifiManager>(); val quoted = "\"$name\""; fun now() = w.connectionInfo?.takeIf { it.networkId >= 0 }?.ssid == quoted
+        if (w.wifiState == WifiManager.WIFI_STATE_ENABLING) withTimeoutOrNull(8000) { while (!w.isWifiEnabled) delay(100) }
         if (!w.isWifiEnabled) fail("Wi-Fi is off. Turn it on first"); if (sec == "wpa3") fail("WPA3 needs Android 10 or newer"); if (now()) return
         val known = runCatching { w.configuredNetworks }.getOrNull().orEmpty().firstOrNull { it.SSID == quoted }?.networkId
         val id = if (sec != "open" && password.isEmpty()) known ?: fail("Android needs the network's password for this") else w.addNetwork(android.net.wifi.WifiConfiguration().apply { SSID = quoted; if (sec == "open") allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE) else preSharedKey = "\"$password\"" }).takeIf { it >= 0 } ?: known ?: fail("Android didn't accept that network. WPA2 passwords have 8 to 63 characters")
         if (!w.enableNetwork(id, true)) fail("Android wouldn't switch to that network"); w.reconnect()
-        if (withTimeoutOrNull(25_000) { while (!now()) delay(300) } == null) fail("Couldn't connect to $name. Check the password, and that it's in reach")
+        val joined = withTimeoutOrNull(25_000) { while (!now()) delay(300); true } == true
+        // Switching to one network shuts out all the others until each is let back in, and a network that failed isn't worth keeping.
+        if (!joined && known == null) w.removeNetwork(id)
+        runCatching { w.configuredNetworks }.getOrNull().orEmpty().forEach { if (it.networkId != id) w.enableNetwork(it.networkId, false) }; if (!joined) w.reconnect()
+        if (!joined) fail("Couldn't connect to $name. Check the password, and that it's in reach")
     }
     private fun StepScope.needBt() { if (has(31)) perm(Need.BLUETOOTH, "Flowrivo isn't allowed to use nearby devices", Manifest.permission.BLUETOOTH_CONNECT) }
     @SuppressLint("MissingPermission") private fun StepScope.device(ref: String): BluetoothDevice = bt().bondedDevices.firstOrNull { it.address.equals(ref, true) || it.name.equals(ref, true) || has(30) && it.alias.equals(ref, true) } ?: if (BluetoothAdapter.checkBluetoothAddress(ref.uppercase())) bt().getRemoteDevice(ref.uppercase()) else fail("No paired device called \"$ref\"")
@@ -125,7 +132,7 @@ object NetActions {
             if (!has(30)) fail("On Android 10 no app or shell can join a network for you. Choose it in Android's Wi-Fi settings"); if (sec != "open" && str("password").isEmpty()) fail("Android needs the network's password for this")
             hub.shell.must("cmd wifi connect-network ${sh(req("ssid"))} $sec ${if (sec == "open") "" else sh(str("password"))}")
         }
-        action("net.wifi_control", "Wi-Fi reconnect", "Drop or refresh the connection", 426, needs = setOf(Need.SHELL), form = { choice("do", "Do", "disconnect" to "Disconnect", "reassociate" to "Refresh", "reconnect" to "Reconnect", legacy = 0) }) { hub.shell.must(if (choice("do") == "disconnect") "svc wifi disable" else "svc wifi disable; sleep 1; svc wifi enable") }
+        action("net.wifi_control", "Wi-Fi reconnect", "Drop or refresh the connection", 426, needs = setOf(Need.SHELL), form = { choice("do", "Do", "disconnect" to "Disconnect", "reassociate" to "Refresh", "reconnect" to "Reconnect", legacy = 0) }) { val off = choice("do") == "disconnect"; hub.shell.must(if (off) "svc wifi disable" else "svc wifi disable; sleep 1; svc wifi enable"); if (!off) withTimeoutOrNull(8000) { while (!sys<WifiManager>().isWifiEnabled) delay(100) } }
         action("net.wifi_sleep", "Wi-Fi sleep policy", "Whether Wi-Fi may switch off while the phone sleeps", 427, needs = setOf(Need.SECURE_SETTINGS), note = "Only works on Android 10 and older. Newer versions decide by themselves and ignore this", form = { choice("policy", "Stay connected", "0" to "Up to Android", "1" to "Always while plugged in", "2" to "Always", legacy = 0) }) { Sets.write(this, "global", "wifi_sleep_policy", choice("policy")); if (has(30)) log("Saved, but this Android version ignores it. Nothing changes") }
         action("net.mobile", "Mobile data", "Turn mobile data on or off", needs = setOf(Need.SHELL), keywords = "cellular internet", form = { toggle() }) { hub.shell.must(if (target { android.provider.Settings.Global.getInt(ctx.contentResolver, "mobile_data", 1) == 1 }) "svc data enable" else "svc data disable") }
         action("net.mobile_type", "Mobile network type", "Choose 4G, 5G and so on", 363, 735, needs = setOf(Need.SHELL), keywords = "lte 5g 3g", form = { choice("type", "Allow", "auto" to "Automatic", "2" to "2G", "3" to "3G", "4" to "4G", "23" to "2G and 3G", "34" to "3G and 4G", "5" to "5G", "345" to "3G, 4G and 5G", "45" to "4G and 5G", legacy = 0); number("slot", "SIM slot", 0, 0, 1, advanced = true) }) {
@@ -237,7 +244,7 @@ object PhoneActions {
             // No shell command switches this radio by itself, so airplane mode is told to leave the others alone.
             val sp = ctx.getSharedPreferences("engine", 0); val key = "airplane_mode_radios"; val on = target { !with(NetActions) { flying() } }
             if (!on) { val old = Sets.read(ctx, "global", key).orEmpty(); if (old != "cell") sp.edit().putString("radios", old).apply(); Sets.write(this, "global", key, "cell") }
-            try { with(NetActions) { airplane(!on) } } finally { if (on) sp.getString("radios", null)?.let { Sets.write(this, "global", key, it); sp.edit().remove("radios").apply() } }
+            try { with(NetActions) { airplane(!on) } } finally { if (on || !with(NetActions) { flying() }) sp.getString("radios", null)?.let { Sets.write(this, "global", key, it); sp.edit().remove("radios").apply() } }
         }
     }
 }

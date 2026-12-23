@@ -53,7 +53,7 @@ internal fun StepScope.locationOn() = ctx.getSystemService(android.location.Loca
 internal suspend fun StepScope.switchLocation(mode: Int) {
     if (has(28)) Sets.write(this, "secure", "location_mode", "$mode")
     else if (ctx.has("android.permission.WRITE_SECURE_SETTINGS")) @Suppress("DEPRECATION") Settings.Secure.putInt(ctx.contentResolver, Settings.Secure.LOCATION_MODE, mode)
-    else hub.shell.must(listOf("gps" to (mode == 1 || mode == 3), "network" to (mode >= 2)).joinToString("; ") { (p, on) -> "settings put secure location_providers_allowed ${if (on) "+" else "-"}$p" })
+    else try { hub.shell.must(listOf("gps" to (mode == 1 || mode == 3), "network" to (mode >= 2)).joinToString("; ") { (p, on) -> "settings put secure location_providers_allowed ${if (on) "+" else "-"}$p" }) } catch (e: StepFailure) { fail("Changing \"location_mode\" needs secure settings access", Need.SECURE_SETTINGS) }
 }
 /** Quotes a value for the shell. */
 internal fun sh(s: String) = "'" + s.replace("'", "'\\''") + "'"
