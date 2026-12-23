@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
  */
 abstract class SlotTile(private val slot: Int) : TileService() {
     private var pending: Job? = null
-    override fun onStartListening() { draw() }
+    override fun onStartListening() { awake[slot] = this; draw() }
+    override fun onDestroy() { awake.remove(slot, this); super.onDestroy() }
     override fun onTileAdded() { refresh(this, slot) }
     private fun def() = Hub.get.store.now.tiles.firstOrNull { it.slot == slot }
     private fun draw() { val t = qsTile ?: return; val d = def(); t.label = d?.label?.ifBlank { null } ?: getString(R.string.tile_n, slot); if (Build.VERSION.SDK_INT >= 29) t.subtitle = d?.subtitle.orEmpty(); t.state = if (d == null) Tile.STATE_INACTIVE else if (d.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; t.icon = com.riyadm.flowrivo.ui.IconArt.icon(this, d?.icon ?: "bolt"); t.updateTile() }
@@ -43,8 +44,12 @@ abstract class SlotTile(private val slot: Int) : TileService() {
     companion object {
         const val SLOTS = 50
         fun component(c: Context, slot: Int) = ComponentName(c.packageName, "com.riyadm.flowrivo.system.Tile$slot")
-        /** Android refuses this for a user who isn't in front, such as a work profile. The tile catches up when it's tapped. */
-        fun refresh(c: Context, slot: Int) { runCatching { requestListeningState(c, component(c, slot)) } }
+        private val awake = java.util.concurrent.ConcurrentHashMap<Int, SlotTile>()
+        /**
+         * A tile that's awake, as right after a tap, draws itself: Android ignores being asked to wake it once more. Any other is woken to do it.
+         * Android refuses that for a user who isn't in front, such as a work profile. The tile catches up when it's tapped.
+         */
+        fun refresh(c: Context, slot: Int) { awake[slot]?.let { t -> android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { t.draw() } } }; runCatching { requestListeningState(c, component(c, slot)) } }
         fun slotOf(n: ComponentName?) = n?.className?.substringAfter("Tile")?.toIntOrNull()
         /** Slots with something on them, or that a flow is waiting for. */
         private fun inUse(hub: Hub) = hub.store.now.let { w -> w.tiles.map { it.slot }.toSet() + w.flows.filter { it.enabled }.flatMap { it.trigger.leaves() }.filter { it.type == "fl.tile" }.mapNotNull { (it.args["slot"] ?: "1").trim().toIntOrNull() } }
