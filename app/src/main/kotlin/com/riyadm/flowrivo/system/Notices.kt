@@ -17,6 +17,7 @@ import androidx.core.text.HtmlCompat
 import com.riyadm.flowrivo.*
 import com.riyadm.flowrivo.R
 import com.riyadm.flowrivo.core.*
+import com.riyadm.flowrivo.export.Exported
 import com.riyadm.flowrivo.ui.IconArt
 import com.riyadm.flowrivo.ui.MainActivity
 import kotlinx.coroutines.*
@@ -38,6 +39,7 @@ class Notices(private val ctx: Context, private val hub: Hub) {
         nm.createNotificationChannel(NotificationChannel(CH_MONITOR, ctx.getString(R.string.ch_monitor), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(CH_ASK, ctx.getString(R.string.ch_ask), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_ERROR, ctx.getString(R.string.ch_error), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_RUNNING, ctx.getString(R.string.ch_running), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(CH_TIMER, ctx.getString(R.string.ch_timer), NotificationManager.IMPORTANCE_LOW))
     }
     /** What someone types into a reply is added to the intent on its way back, so that one must not be locked. Android asks to be told so only since 12. */
@@ -78,12 +80,14 @@ class Notices(private val ctx: Context, private val hub: Hub) {
     fun unask(id: String) { pending.remove(id); nm.cancel(id.hashCode()) }
     fun backupFailed(why: String) = nm.notify(78, NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle("Your backup needs a look").setContentText(why).setStyle(NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("backups")).build())
     fun safeModeOver() = nm.cancel(77)
-    fun taskFailed(t: RunTrace) { nm.notify(t.taskId.hashCode(), NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.failed, t.taskName)).setContentText(t.message).setStyle(NotificationCompat.BigTextStyle().bigText(t.message)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("run/${t.id}")).build()) }
+    fun taskFailed(t: RunTrace) { nm.notify(t.taskId.hashCode(), NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.failed, t.taskName)).setContentText(t.message).setStyle(NotificationCompat.BigTextStyle().bigText(t.message)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(page("run/${t.id}")).addAction(0, ctx.getString(R.string.hush), act("hush") { putExtra("task", t.taskId) }).build()) }
+    /** Shown by [RunningNotes] while a task runs. */
+    fun running(t: RunTrace, icon: Bitmap): Notification = NotificationCompat.Builder(ctx, CH_RUNNING).setSmallIcon(R.drawable.ic_status).setLargeIcon(icon).setColor(BRAND).setContentTitle(ctx.getString(R.string.running, t.taskName)).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setWhen(t.startedAt).setUsesChronometer(true).setContentIntent(page("run/${t.id}")).addAction(0, ctx.getString(R.string.stop), act("stop") { putExtra("n", "${t.id}") }).build()
     fun safeMode() = nm.notify(77, NotificationCompat.Builder(ctx, CH_ERROR).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(ctx.getString(R.string.safe_mode)).setContentText(ctx.getString(R.string.safe_mode_text)).setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(R.string.safe_mode_text))).setContentIntent(page("health")).build())
     fun timer(name: String, endsAt: Long, paused: Long?) { val b = NotificationCompat.Builder(ctx, CH_TIMER).setSmallIcon(R.drawable.ic_status).setColor(BRAND).setContentTitle(name).setOngoing(true).setOnlyAlertOnce(true); if (paused != null) b.setContentText(ctx.getString(R.string.paused_left, Explain.span((paused / 1000).toInt()))).addAction(0, ctx.getString(R.string.resume), act("timer") { putExtra("task", name); putExtra("n", "resume") }) else b.setWhen(endsAt).setUsesChronometer(true).setChronometerCountDown(true).addAction(0, ctx.getString(R.string.pause), act("timer") { putExtra("task", name); putExtra("n", "pause") }); b.addAction(0, ctx.getString(R.string.cancel), act("timer") { putExtra("task", name); putExtra("n", "cancel") }); nm.notify("timer", name.hashCode(), b.build()) }
     fun timerGone(name: String) = nm.cancel("timer", name.hashCode())
 
-    companion object { const val MONITOR_ID = 1; const val CH_MONITOR = "monitor"; const val CH_ASK = "ask"; const val CH_ERROR = "errors"; const val CH_TIMER = "timers"; const val BRAND = 0xFF00796B.toInt(); val pending = ConcurrentHashMap<String, Map<String, String>>() }
+    companion object { const val MONITOR_ID = 1; const val CH_MONITOR = "monitor"; const val CH_ASK = "ask"; const val CH_ERROR = "errors"; const val CH_TIMER = "timers"; const val CH_RUNNING = "running"; const val BRAND = 0xFF00796B.toInt(); val pending = ConcurrentHashMap<String, Map<String, String>>() }
 }
 
 class NoticeReceiver : BroadcastReceiver() {
@@ -93,6 +97,8 @@ class NoticeReceiver : BroadcastReceiver() {
             "run" -> hub.runTask(i.getStringExtra("task").orEmpty(), mapOf("notification" to i.getStringExtra("n").orEmpty()), "Notification")
             "reply" -> { val t = RemoteInput.getResultsFromIntent(i)?.getCharSequence("reply")?.toString().orEmpty(); val k = i.getStringExtra("n").orEmpty(); hub.runTask(i.getStringExtra("task").orEmpty(), mapOf("reply" to t, "notification" to k), "Notification reply"); hub.notices.cancel(k) }
             "ask_yes", "ask_no" -> { val f = hub.store.now.flow(i.getStringExtra("flow")) ?: return; nm.cancel(f.id.hashCode()); val v = Notices.pending.remove(f.id).orEmpty(); if (i.action == "ask_yes") hub.store.now.task(f.enterTaskId)?.let { hub.engine.run(f, it, v) } }
+            "stop" -> i.getStringExtra("n")?.toLongOrNull()?.let { hub.runner.stop(it) }
+            "hush" -> { val id = i.getStringExtra("task").orEmpty(); nm.cancel(id.hashCode()); hub.store.edit("Task settings") { w -> w.copy(tasks = w.tasks.map { if (it.id == id) it.copy(quietErrors = true) else it }) } }
             "timer" -> hub.scope.launch { Timers.act(hub, i.getStringExtra("task").orEmpty(), i.getStringExtra("n").orEmpty(), 0, null, true) }
         }
     }
@@ -158,7 +164,7 @@ object Flash {
 }
 
 object Shortcuts {
-    private fun info(hub: Hub, t: TaskDef, label: String?, icon: String?) = ShortcutInfoCompat.Builder(hub.app, "task.${t.id}").setShortLabel(label ?: t.name).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, icon ?: t.icon, 192))).setIntent(Intent(hub.app, RunActivity::class.java).setAction("com.riyadm.flowrivo.SHORTCUT").putExtra("task", t.id).putExtra("key", key(hub, t.id))).build()
+    private fun info(hub: Hub, t: TaskDef, label: String?, icon: String?, data: String? = null) = ShortcutInfoCompat.Builder(hub.app, "task.${t.id}" + data?.let { ".${it.hashCode()}" }.orEmpty()).setShortLabel(label ?: t.name).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, icon ?: t.icon, 192))).setIntent(Intent(hub.app, RunActivity::class.java).setAction("com.riyadm.flowrivo.SHORTCUT").putExtra("task", t.id).putExtra("key", key(hub, t.id)).apply { data?.let { putExtra("data", it) } }).build()
     /** A shortcut carries a key that fits its own task only. The launcher that asked for it gets to see that key, so it must not open any other. */
     fun key(hub: Hub, task: String): String = hub.app.getSharedPreferences("engine", 0).let { sp ->
         val secret = sp.getString("shortcutSecret", null) ?: ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }.hex().also { sp.edit().putString("shortcutSecret", it).apply() }
@@ -168,7 +174,7 @@ object Shortcuts {
     internal fun fits(secret: String, task: String, key: String?) = java.security.MessageDigest.isEqual(keyFor(secret, task).toByteArray(), key.orEmpty().toByteArray())
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
     fun opens(hub: Hub, task: String, key: String?) = hub.app.getSharedPreferences("engine", 0).getString("shortcutSecret", null)?.let { fits(it, task, key) } == true
-    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + sharing(hub.store.now).map { share(hub, it) }) } }
+    fun sync(hub: Hub) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(hub.app, hub.prefs.shortcutTasks.split(',').mapNotNull { hub.store.now.findTask(it) }.take(4).map { info(hub, it, null, null) } + if (Exported.on) listOf(Exported.entry(hub)) else sharing(hub.store.now).map { share(hub, it) }) } }
     const val SHARE = "share."
     /**
      * Flows that wait for something shared. Android shows only a few, so the ones on top of your list come first.
@@ -176,14 +182,16 @@ object Shortcuts {
      */
     private fun sharing(w: Workspace) = if (Build.VERSION.SDK_INT < 29) emptyList() else w.flows.filter { f -> f.enabled && f.trigger.leaves().any { it.type == "sys.share" } }.sortedBy { it.order }.take(8)
     private fun share(hub: Hub, f: FlowDef) = ShortcutInfoCompat.Builder(hub.app, SHARE + f.id).setShortLabel(f.name.ifBlank { "Flowrivo" }).setIcon(IconCompat.createWithBitmap(IconArt.tile(hub.app, hub.store.now.task(f.enterTaskId)?.icon ?: "flow", 192))).setCategories(setOf("com.riyadm.flowrivo.SHARE")).setLongLived(true).setRank(9).setIntent(MainActivity.link(hub.app, "flow/${f.id}")).build()
-    fun follow(hub: Hub) = hub.scope.launch { hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
+    fun follow(hub: Hub) = hub.scope.launch { if (Exported.on) sync(hub) /* It isn't in the share menu. */ else hub.store.flow.map { w -> sharing(w).map { it.id to it.name } }.distinctUntilChanged().collect { sync(hub) } }
     /** The answer to an app that asked for a shortcut. */
     fun forLauncher(hub: Hub, t: TaskDef): Intent = ShortcutManagerCompat.createShortcutResultIntent(hub.app, info(hub, t, null, null))
-    fun pin(hub: Hub, t: TaskDef, label: String?, icon: String?) { if (!ShortcutManagerCompat.requestPinShortcut(hub.app, info(hub, t, label, icon), null)) throw StepFailure("Your home screen doesn't support shortcuts") }
+    /** What an app was opened with, for `%launch_data`: a link, or text that whoever opened it handed over. */
+    fun data(i: Intent?): Map<String, String> = runCatching { i?.dataString ?: i?.getStringExtra("data") }.getOrNull()?.let { mapOf("launch_data" to it) }.orEmpty()
+    fun pin(hub: Hub, t: TaskDef, label: String?, icon: String?, data: String? = null) { if (!ShortcutManagerCompat.requestPinShortcut(hub.app, info(hub, t, label, icon, data), null)) throw StepFailure("Your home screen doesn't support shortcuts") }
 }
 
 /** Runs a task from a home screen icon without showing anything. */
-class RunActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val hub = Hub.get; val t = runCatching { intent.getStringExtra("task")?.let { hub.store.now.task(it) } }.getOrNull(); if (t != null && Shortcuts.opens(hub, t.id, intent.getStringExtra("key"))) hub.runTask(t.id, source = "Shortcut"); finish(); if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) } }
+class RunActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val hub = Hub.get; val t = runCatching { intent.getStringExtra("task")?.let { hub.store.now.task(it) } }.getOrNull(); if (t != null && Shortcuts.opens(hub, t.id, intent.getStringExtra("key"))) hub.runTask(t.id, Shortcuts.data(intent), "Shortcut"); finish(); if (Build.VERSION.SDK_INT < 34) @Suppress("DEPRECATION") overridePendingTransition(0, 0) } }
 
 class RecordService : Service() {
     override fun onBind(i: Intent?) = null

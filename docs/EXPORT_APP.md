@@ -25,6 +25,8 @@ Then it aligns (4 bytes for stored files, 16 KB for `.so`) and signs with scheme
 
 Resource lookups through `R` use numbers, so the package name in `resources.arsc` could stay. It is changed anyway, because `getIdentifier` and `android.resource://` links read it. It is a fixed-size field, so nothing moves.
 
+Share menu entries and spare quick settings tiles stay behind: `ManifestEdit` drops `android.app.shortcuts` when `ShareActivity` goes, and `Shortcuts` leaves only Settings behind the new app's icon.
+
 A permission missing from `ExportPlan` is kept and listed on the export page as "Also included". `PlanTest` prints such names.
 
 ## Installing it
@@ -56,6 +58,6 @@ $A exec-out run-as com.riyadm.Flowrivo sh -c 'cat files/exports/*.apk' > $D/phon
 $A install $D/phone.apk                      # or tap Install, then allow the source
 ```
 
-`tools/checks/exported.py` does most of this by itself: own icon, copied values, a screen as start page, an update over a flow that was switched off.
+`tools/checks/exported.py` does most of this by itself: own icon, copied values, a screen with a countdown as start page, what is left in the manifest and behind the icon, an update over a flow that was switched off.
 
 Look at: the icon in the launcher, in themed icons and in the status bar; that turning a flow off survives step 1's update; that long-pressing the icon and App info both lead to its settings; that a task or screen chosen under "Tapping the icon" opens at once and turning the phone doesn't run it twice; that both apps run side by side; and saving the key, clearing Flowrivo's data, opening the key again and updating the exported app.

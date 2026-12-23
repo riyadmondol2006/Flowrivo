@@ -16,6 +16,7 @@ import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.shell.Shell
 import com.riyadm.flowrivo.system.*
 import com.riyadm.flowrivo.ui.prompt.Results
+import com.riyadm.flowrivo.ui.widgets.many
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.time.*
@@ -181,7 +182,7 @@ object SystemActions {
         action("sys.work", "Work profile or private space", "Pause or resume it", needs = setOf(Need.SHELL), minSdk = 28, keywords = "quiet mode", form = { toggle() }) { val um = sys<UserManager>(); val u = um.userProfiles.firstOrNull { it != Process.myUserHandle() } ?: fail("There's no work profile"); val on = target { !um.isQuietModeEnabled(u) }; val id = u.hashCode(); if (!has(28) || !runCatching { um.requestQuietModeEnabled(!on, u) }.getOrDefault(false)) hub.shell.must(if (on) "am start-user $id" else "am stop-user $id") }
         action("sys.uuid", "Make unique id", "A random id nothing else has", pure = true, keywords = "uuid guid random", form = { variable("var", "Save in", "uuid", true) }) { result("var", java.util.UUID.randomUUID()) }
         action("sys.provider", "Read content provider", "Query another app's data", keywords = "content resolver cursor", form = { text("uri", "Address", required = true, hint = "content://settings/system"); text("cols", "Columns", hint = "Empty reads all"); text("where", "Where", advanced = true); text("args", "Where values", advanced = true); text("order", "Order by", advanced = true); variable("var", "Save rows as JSON in", "rows", true); out("rows", "JSON list of rows") }) {
-            val r = org.json.JSONArray(); ctx.contentResolver.query(Uri.parse(req("uri")), opt("cols")?.split(',')?.map { it.trim() }?.toTypedArray(), opt("where"), opt("args")?.split(',')?.toTypedArray(), opt("order"))?.use { c -> while (c.moveToNext() && r.length() < 5000) r.put(org.json.JSONObject().apply { c.columnNames.forEachIndexed { i, n -> put(n, if (c.getType(i) == 4) "(binary)" else c.getString(i)) } }) } ?: fail("Nothing answers at ${str("uri")}. An address looks like content://settings/system"); set(str("var"), r); log("${r.length()} rows")
+            val r = org.json.JSONArray(); ctx.contentResolver.query(Uri.parse(req("uri")), opt("cols")?.split(',')?.map { it.trim() }?.toTypedArray(), opt("where"), opt("args")?.split(',')?.toTypedArray(), opt("order"))?.use { c -> while (c.moveToNext() && r.length() < 5000) r.put(org.json.JSONObject().apply { c.columnNames.forEachIndexed { i, n -> put(n, if (c.getType(i) == 4) "(binary)" else c.getString(i)) } }) } ?: fail("Nothing answers at ${str("uri")}. An address looks like content://settings/system"); set(str("var"), r); log(many(r.length(), "row"))
         }
     }
 }

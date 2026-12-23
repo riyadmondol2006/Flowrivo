@@ -18,7 +18,7 @@
 | `[=:=root=:=]` for JSON that is a list | The same | Same | `LanguageTest` |
 | HTML and XML by CSS query, `=:=attribute`, `=:=html`, `{a=b}` and `«2»` inside | The same | Same | `LanguageTest` |
 | CSV by column name | The same, and it finds out by itself whether commas, semicolons or tabs are used | Better | `LanguageTest` |
-| Writing into JSON: Variable Set on `%data.name` or `%data.list(2).name`, clearing a path | The same for one value or a whole list. Add to list and Take from list work on lists, not on paths into JSON | Limited: set the item after the last one instead | `LanguageTest` |
+| Writing into JSON: Variable Set on `%data.name` or `%data.list(2).name`, adding to and taking from a list inside it, clearing a path | All of it. Sorting, joining, splitting, counting and converting work on a path too, and items nobody touches keep their kind, so "12" stays text | Better | `LanguageTest`, `gaps.py` |
 | "Structured output" switch on each action | Always on. JSON without the name you ask for stays as written | Better | `Variables.kt` |
 | `%err`, `%errmsg`. A step that works clears `%err` | The same. A step skipped by its condition leaves `%err` alone, where the original sets it to 1 | Better | `LanguageTest` |
 | `%priority`, `%qtime`, `%caller()`, `%tasker_current_action_number`, `%par1`, `%par2` | The same names and the same wording in `%caller` | Same | `LanguageTest` |
@@ -55,7 +55,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 | Continue task after error | Per step: stop, carry on, try again, or run another task | Better | `RunnerTest` |
 | Task without a name | Every task has a name. Import takes it from the profile | Limited: easier to find again | `TaskerImport.kt` |
 | Task icon and comments | The same | Same | Task settings |
-| Show a task in the notification while it runs | Running tasks are listed in Activity, with a stop button | Limited: one quiet notification instead of one per task | `Activity.kt` |
+| Show a task in the notification while it runs | Show while it runs, per task: a quiet notification of its own with a stop button. One that's done within a second never shows. Imported tasks keep the original's choice, which is on unless switched off | Same | `gaps.py` |
 | Task variables passed on and back in Perform Task, chosen by pattern | The same | Same | `flow.run_task` |
 | Up to how many tasks at once | No limit for different tasks, 100 waiting for one task | Better | `Runner.kt` |
 | Running an action on its own | Try this step, and Pick and run any action | Same | Task editor, `fl.quick` |
@@ -68,7 +68,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 | Enter and exit task. With an event, both run one after the other | The same. Import joins the two for events | Same | `ImportParityTest` |
 | Cooldown, limited repeats | Rest between runs, Stop after this many runs | Same | Flow options |
 | Delete when the repeats have run out | The flow is switched off, not deleted | Limited: nothing disappears without you | `ImportBackupTest` |
-| Restore settings when it ends | Put settings back afterwards: volumes, sound mode, Do Not Disturb, brightness, timeout, rotation, touch sounds and vibration, notification light, auto-sync | Limited: Wi-Fi, Bluetooth, dark theme and others need a shell, so import tells you to add them to the exit task | `DeviceSnapshot` |
+| Restore settings when it ends | Put settings back afterwards: volumes, sound mode, Do Not Disturb, brightness, timeout, rotation, touch sounds and vibration, notification light, auto-sync, car mode. With a shell also Wi-Fi, Bluetooth, mobile data, airplane mode, dark theme, Battery Saver, location, NFC and screen saver; Battery Saver, location and screen saver need only secure settings access | Better. Limited without a shell: Android keeps Wi-Fi, Bluetooth and the dark theme to itself, so import tells you to add them to the exit task. The hotspot, USB tethering and wallpaper never go back by themselves: a shell can only start a hotspot under a new name and password, tethering shares its setting with whatever else the cable does, and the wallpaper would need a copy of the picture | `Switches`, `gaps.py` |
 | Enforce task order | Run its tasks in order | Same | `TurnsTest`, `language.py order` |
 | Run the exit task at start-up if it isn't active | Tidy up when Flowrivo starts | Same | `language.py order` |
 | Show in the notification while active | The notification names active flows, for all of them or none | Limited: one switch in Settings | `Notices.kt` |
@@ -76,21 +76,21 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 | Named contexts shared by several profiles | Duplicate a flow, or let one flow set a variable that others check | Left out: a change in one place that quietly changes others surprised people | |
 | Times from variables, as `9.30`, `09:30` or seconds since 1970 | The same | Same | `clock` in `BasicTriggers.kt` |
 | Application context for services | App open looks at what's on screen | Left out: Android no longer lets apps see other apps' services | |
-| How to find the place: GPS, network or both | Android's combined location decides | Limited: the choice is Android's now | `Places` |
+| How to find the place: GPS, network or both | Whatever works best, GPS or networks nearby, for the place trigger and for Get location. When the one you chose is switched off, it says so | Same | `Places`, `gaps.py` |
 
 ## Screens, called scenes in the original
 
 | In the original | In Flowrivo | Status | Where |
 |---|---|---|---|
-| 17 elements, placed by hand at fixed spots | 32 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
+| 17 elements, placed by hand at fixed spots | 33 elements that lay themselves out, and a free canvas for fixed spots | Better | `Elements` in `Render.kt` |
 | Overlay, blocking overlay, dialog, full screen | Those, plus bottom sheet, widget and screen saver | Better | `ScreenHost.kt` |
 | Tasks from a tap, a long tap, a change, a stroke, an item | The same, and swipes instead of strokes | Same | `elements.py` |
-| Tasks from focus, a tapped link or a key press | | Left out: import names each one | `ImportBackupTest` |
-| Variables shared between the scene and its tasks | A screen has its own, given by the task that opens it. Tasks it starts get a copy, and Send variables to screen brings changes back | Limited: no hidden sharing between tasks | `ScreenHost.kt` |
-| `%scene_name`, `%element_name`, `%new_val`, `%tap_label` | `%screen`, `%element`, `%value`. Import renames them | Same | `ImportBackupTest` |
+| Tasks from focus, a tapped link or a key press | The same, each with a filter. Links in plain HTML text report too, and focus and leaving are two events. 18 events in all | Better | `screens2.py events`, `ImportScenesTest` |
+| Variables shared between the scene and its tasks | A switch in Show screen, on for imported scenes: the task that opened it, the screen and the tasks it starts all work on the same ones. Off, a screen has its own and its tasks get a copy | Same | `screens2.py share`, `SharedVarsTest` |
+| `%scene_name`, `%element_name`, `%new_val`, `%old_val`, `%tap_label`, `%tap_index`, `%key_name` | `%screen`, `%element`, `%value`, `%old_value`, `%index`. Import renames them | Same | `ImportBackupTest` |
 | HTML in a web element that calls Tasker's functions | Switch on "Let my HTML run actions" | Same | `language.py web` |
 | The same functions on a website, with `tk.` in front | A site can only send a command, and only if you allow it | Limited on purpose: a website could change overnight | `ScreenBridge` |
-| Item layouts, action bar, tabs per scene | Top bar, tabs and list elements | Limited: build them again after importing | |
+| Item layouts, action bar, tabs per scene | A list holds the elements each row is made of, in one column or several. Title bar with buttons and a menu, tabs. Rows can stay selected. Import builds all of it, with the action behind each row and button | Limited: a drop-down takes over icons, text size and colour, and import says so when there was more | `ImportScenesTest`, `screens2.py rows` |
 | Different layout in landscape | Screens adapt by themselves | Better | `Render.kt` |
 | Scene editor of 6.6 and later, stored as code | | Left out: import says so and keeps the name | `TaskerScenes.kt` |
 
@@ -110,7 +110,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 | Share menu, with one entry per task | One entry for Flowrivo, and one for each flow that waits for something shared. Before Android 10 only the first | Same | `extras.py share` |
 | Selected text menu | The same trigger | Better | `ShareActivity` |
 | Google Assistant phrases | | Left out: needs an app published on Google Play and approved by Google | |
-| NFC tags | Tags you write, and any tag that no other app opens | Limited: a tag with a web address opens the browser | `NfcActivity` |
+| NFC tags | Tags you write, any tag that no other app opens, and tags with a web address or text. For those Android asks which app should have them, and offers Flowrivo only while a flow waits for a tag | Limited: from Android 16, web addresses go straight to the browser, and a tag that names an installed app always starts that app | `TagDoor`, `gaps.py` |
 
 ## Other apps, and a computer
 
@@ -118,7 +118,7 @@ Built-in variables without an equivalent: `%CPUFREQ` and `%CPUGOV` (read them wi
 |---|---|---|---|
 | Other apps run a task through an intent, after a permission | Allow other apps in Settings, then an intent. The sender gets the result back | Better | `ExternalReceiver`, `language.py outside` |
 | Send commands, `command=:=a=:=b` | The same, from other apps, tiles, web pages and device controls | Same | `fl.command` |
-| Content provider that lists tasks | | Left out: only apps made for Tasker read it. They can use the shortcut above | |
+| Content provider that lists tasks | `content://com.riyadm.Flowrivo.tasks/tasks` and `/prefs`, with the columns the original documents. Names only, only while Allow other apps is on, and nothing from locked projects | Limited: the address is our own. Two apps can't have the same one, and claiming the original's would stop Android from installing both | `TaskNames`, `gaps.py` |
 | Run a task from a computer over ADB | One line, and the answer is printed | Better | See below |
 | Web server through the HTTP Request event | The same, with a token and rate limits | Better | `net.http` |
 | Tools for AI assistants over MCP while the app is open | Tasks marked "Use as an action", without the app on screen | Better | `WebUi.kt` |
@@ -162,7 +162,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Java code with a helper object: variables, tasks, commands, logs, toasts, shell, JSON, a temporary activity | The same object with the same names | Same | `JavaTools.kt`, `language.py java` |
 | Its RxJava streams, class proxies, icons and image buffer | | Left out: use a trigger or an image step | |
 | Shell as the app, through Shizuku, ADB or root | The same, and it picks the best route | Better | `code.shell` |
-| JavaScript template for working on a computer | Edit in the browser instead | Left out | |
+| JavaScript template for working on a computer | A file to download in the browser editor, with every function and every action declared. An editor such as VS Code completes and checks scripts with it | Better | `ScriptTypes.kt`, `screens2.py script` |
 
 ## Files, sharing and backups
 
@@ -187,7 +187,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Choosing permissions, features and plugins by hand | Worked out from the steps, and you can change them | Better | `ExportPlan.kt` |
 | Own signing key, export and import | The same | Same | `SigningKey.kt` |
 | Minimum and target Android version, debug builds | Same as Flowrivo's own | Left out: anything else would stop steps from working | |
-| `%launch_data` | | Left out | |
+| `%launch_data` | What a shortcut or link handed over: the data an exported app or a shortcut was opened with, the text you gave a home screen shortcut, or the link on an NFC tag that runs a task. `%caller1` says what started it | Same | `gaps.py` |
 
 ## Settings
 
@@ -198,12 +198,12 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Lock code, also per project | Fingerprint or the phone's PIN, for the whole app or for single projects. A backup or the browser editor still shows everything | Same | `extras.py lock` |
 | How to notice the open app, and how often | Three ways, or whatever works best | Same | Settings |
 | How often to check location, Wi-Fi and mobile towers | The same | Same | Settings |
-| Separate limits with the screen off, and per sensor | | Left out: Android decides what may run while the phone sleeps | |
+| Separate limits with the screen off, and per sensor | With the screen off, places, Wi-Fi, Bluetooth and towers are checked every 5 minutes, all at the same moment, or as often as you set. The original waits 10 | Same. Sensors have no setting of their own: Android decides which of them keep going while the phone sleeps | `Pace`, `gaps.py` |
 | Alarm clock method for reliable times | Extra reliable alarms | Same | Settings |
 | Gesture calibration and radius | Shake strength and gestures are set in the trigger | Better | `sensor.gesture` |
 | Encryption method and rounds | One strong method, AES-256 | Better | `CryptoActions` |
 | Files encrypted by the original, `.tec` | | Left out: decrypt them there first | |
-| Which action errors to show | Tell me when a task fails, and what happens on an error per step | Limited: one switch | Settings |
+| Which action errors to show | Tell me when a task fails, for all of them, and Don't tell me when it fails for one, in its settings or on the notification itself. What happens on an error is set per step, and a step that carries on after one is imported that way | Same | `gaps.py` |
 | Beginner mode | | Left out: options you rarely need are tucked away instead | |
 
 ## Finding, arranging and testing
@@ -218,7 +218,7 @@ Checked with a small plugin inside debug builds: `language.py plugin,events`.
 | Play, step, stop | Step through with values, stop flags, dry run, try one step | Better | Ways to test |
 | Run log | Every run with each step, its values and what it changed, and Replay | Better | Activity |
 | Permission check | Health check: what's missing, and which flow needs it | Better | Health check |
-| Help for every action | A line on each action and field | Limited: no manual inside the app | |
+| Help for every action | Reference: every action, trigger and element with its fields, what it needs and what it gives. Made from the app's own lists, so it's never out of date. A help button in each form opens the right entry | Better | More, Reference. `ReferenceTest` |
 | Ready-made examples | Recipes with a form | Better | Recipes |
-| AI that builds things in a chat | A draft from one sentence, with your own key, that you look through first | Limited: no conversation | Describe it |
+| AI that builds things in a chat | A draft from one sentence, with your own key. Say what to change and it makes a new one, as often as you like. Nothing is saved until you accept it | Limited: it makes one new flow with its tasks, and doesn't touch what you already have | Describe it. `DraftTest`, `screens2.py talk` |
 | 21 languages | English | Left out for version 1.0 | |

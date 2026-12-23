@@ -33,6 +33,7 @@ import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.export.*
 import com.riyadm.flowrivo.system.Files
 import com.riyadm.flowrivo.ui.IconArt
+import com.riyadm.flowrivo.ui.ProjectLock
 import com.riyadm.flowrivo.ui.widgets.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,7 +45,7 @@ private const val APK = "application/vnd.android.package-archive"
 /** Makes an installable app out of a project, a task or a screen. [start] is a project's id, or empty. */
 @Composable fun ExportAppPage(hub: Hub, start: String, back: () -> Unit) {
     val w by hub.store.flow.collectAsState(); val c = LocalContext.current; val snack = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val state by Exporter.state.collectAsState()
-    var ref by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("project." + w.projects.filter { !com.riyadm.flowrivo.ui.ProjectLock.shut(w, it.id) }.let { l -> l.firstOrNull { it.id == start } ?: l.firstOrNull() }?.id.orEmpty()) }; val kind = ref.substringBefore('.')
+    var ref by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("project." + w.projects.filter { !ProjectLock.shut(w, it.id) }.let { l -> l.firstOrNull { it.id == start } ?: l.firstOrNull() }?.id.orEmpty()) }; val kind = ref.substringBefore('.')
     // Re-read after every export, which moves the version number on.
     var s by remember(ref, state is Exporter.State.Done) { mutableStateOf(Exporter.setup(hub, ref)) }; val pack = remember(ref, w) { Exporter.gather(hub, ref) }; val use = remember(pack) { pack?.let { Exporter.use(hub, it) } }; val busy = state as? Exporter.State.Busy
     LaunchedEffect(ref) { if (Exporter.state.value !is Exporter.State.Busy) Exporter.state.value = Exporter.State.Idle }
@@ -53,7 +54,7 @@ private const val APK = "application/vnd.android.package-archive"
     Page("Export as app", back, snack = snack) { p -> Wide(p) { Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 40.dp)) {
         Text("Turns a project into an app of its own. It installs on phones with Android 8.1 or newer, and Flowrivo doesn't have to be there.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val stop = remember { Exporter.obstacle(c) }; if (stop != null) { Spacer(Modifier.height(16.dp)); Warn(stop); return@Column }
-        Heading("What to export"); FieldForm(formOf { choice("kind", "Export", "project" to "Project", "task" to "Task", "screen" to "Screen"); choice("project", "Project", *w.projects.filter { !com.riyadm.flowrivo.ui.ProjectLock.shut(w, it.id) }.map { it.id to it.name }.ifEmpty { listOf("" to "None") }.toTypedArray(), showIf = "kind" to setOf("project")); task("task", "Task", showIf = "kind" to setOf("task")); text("screen", "Screen", type = FieldType.SCREEN, showIf = "kind" to setOf("screen")) }.first, mapOf("kind" to kind, kind to ref.substringAfter('.')), emptyList()) { k, v -> ref = if (k == "kind") "$v." + when (v) { "project" -> w.projects.firstOrNull { !com.riyadm.flowrivo.ui.ProjectLock.shut(w, it.id) }?.id; "task" -> w.tasks.minByOrNull { it.name.lowercase() }?.id; else -> w.screens.minByOrNull { it.name.lowercase() }?.id }.orEmpty() else "$k.$v" }
+        Heading("What to export"); FieldForm(formOf { choice("kind", "Export", "project" to "Project", "task" to "Task", "screen" to "Screen"); choice("project", "Project", *w.projects.filter { !ProjectLock.shut(w, it.id) }.map { it.id to it.name }.ifEmpty { listOf("" to "None") }.toTypedArray(), showIf = "kind" to setOf("project")); task("task", "Task", showIf = "kind" to setOf("task")); text("screen", "Screen", type = FieldType.SCREEN, showIf = "kind" to setOf("screen")) }.first, mapOf("kind" to kind, kind to ref.substringAfter('.')), emptyList()) { k, v -> ref = if (k == "kind") "$v." + when (v) { "project" -> w.projects.firstOrNull { !ProjectLock.shut(w, it.id) }?.id; "task" -> w.tasks.filter { !ProjectLock.shut(w, it.projectId) }.minByOrNull { it.name.lowercase() }?.id; else -> w.screens.filter { !ProjectLock.shut(w, it.projectId) }.minByOrNull { it.name.lowercase() }?.id }.orEmpty() else "$k.$v" }
         val x = s; if (x == null || pack == null || use == null) { Spacer(Modifier.height(16.dp)); Warn(if (kind == "project") "This project is empty" else "There is no $kind to export yet"); return@Column }
         Text(listOf(pack.flows.size to "flow", pack.tasks.size to "task", pack.screens.size to "screen").filter { it.first > 0 }.joinToString { (n, t) -> "$n $t${if (n == 1) "" else "s"}" } + " will be included", Modifier.padding(4.dp, 10.dp, 4.dp, 0.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 

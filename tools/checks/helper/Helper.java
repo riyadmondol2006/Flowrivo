@@ -32,6 +32,13 @@ public class Helper {
                 if (a != null) session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, a).putString(MediaMetadata.METADATA_KEY_ARTIST, b).putString(MediaMetadata.METADATA_KEY_ALBUM, "Album").putLong(MediaMetadata.METADATA_KEY_DURATION, 61000).build());
                 session.setPlaybackState(new PlaybackState.Builder().setState(what.equals("play") ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f).setActions(PlaybackState.ACTION_PLAY_PAUSE).build()); return what;
             }
+            // What a music player does when it starts: from then on Android sends it the headset buttons.
+            case "sound": {
+                if (session == null) { session = new MediaSession(c.getApplicationContext(), "check"); session.setActive(true); }
+                AudioTrack t = new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(44100).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(88200 * 3).setTransferMode(AudioTrack.MODE_STATIC).build();
+                t.write(new short[44100 * 3], 0, 44100 * 3); t.play(); new Handler(Looper.getMainLooper()).postDelayed(t::release, 3000); return "playing";
+            }
             case "stop": if (session != null) session.release(); session = null; return "stopped";
             case "state": c.getSharedPreferences("p", 0).edit().putInt("state", Integer.parseInt(a)).putString("v", b).commit();
                 c.sendBroadcast(new Intent("com.twofortyfouram.locale.intent.action.REQUEST_QUERY").putExtra("com.twofortyfouram.locale.intent.extra.ACTIVITY", "event".equals(i.getStringExtra("who")) ? EditEvent.class.getName() : Edit.class.getName())); return "asked";

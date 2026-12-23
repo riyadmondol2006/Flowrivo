@@ -142,6 +142,10 @@ data class TaskDef(
     /** Listed in the action picker next to the built-in actions. */
     val asAction: Boolean = false,
     val errorTaskId: String? = null,
+    /** Shows a quiet notification with a stop button for as long as it runs. */
+    val showRunning: Boolean = false,
+    /** No notification when it fails, whatever the setting for all tasks says. */
+    val quietErrors: Boolean = false,
     val tags: List<String> = emptyList(),
     val note: String = "",
     val order: Int = 0,
@@ -258,6 +262,10 @@ data class UiEvent(
     val setVar: String = "",
     val setValue: String = "",
     val close: Boolean = false,
+    /** Only when the value fits this pattern, such as `back/volume_up` for a key. */
+    val only: String = "",
+    /** Nothing else comes of it: the phone never sees the key, the link isn't followed. */
+    val hold: Boolean = false,
 )
 
 fun UiNode.walk(): Sequence<UiNode> = sequence { yield(this@walk); children.forEach { yieldAll(it.walk()) } }

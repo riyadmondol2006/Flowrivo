@@ -25,7 +25,7 @@ def pref(k,v):
 if H not in sh('pm list packages '+H): subprocess.run(A+['install','-g',HERE+'/../../app/build/flowcheck.apk'],capture_output=True)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('tiles'):
-    setv(Ttl='0',Tte='0'); task('ttl',[('var.set',{'name':'Ttl','to':'%Ttl,%tile'})]); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,50)]
+    setv(Ttl='0',Tte='0'); api('/api/task/ttl','PUT',{'id':'ttl','name':'ttl','collision':'QUEUE','steps':[{'id':'a','type':'var.set','args':{'name':'Ttl','to':'%Ttl,%tile'}}]}); task('tte',bump('Tte')); [flow(f'ftl{s}',[leaf('fl.tile',{'slot':str(s)})],'tte') for s in (1,20,50)]
     r=run('tiles',[['fl.tile',{'slot':str(s),'label':f'Tile {s}','tap':'ttl','state':'on' if s%2 else 'off'}] for s in range(1,51)]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     old=sh('settings get secure sysui_qs_tiles')
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
@@ -35,10 +35,25 @@ if on('tiles'):
         if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({n})'" for n in names)+'; sleep 1; cmd statusbar expand-settings; sleep 2')
         else: [sh(f'cmd statusbar add-tile {n}') for n in names]; time.sleep(1.5)
         for n in names: sh(f'cmd statusbar click-tile {n}'); time.sleep(.4)
-        time.sleep(1.2); sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
+        # A tap is passed on only once Android has started the tile's service. Taking the tile away before that loses it.
+        e=time.time()+10*PATIENCE
+        while time.time()<e and not all(str(x) in (var('Ttl') or '').split(',') for x in s): time.sleep(.3)
+        sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
     if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in (1,2)))
     time.sleep(2); same('all 50 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,51))); same('and fire their trigger',N('Tte'),3)
-    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
+    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse')
+    if sdk>=28:
+        # Android keeps three of an app's tiles awake. With more in the panel each must still take a tap at once, and show a change while somebody looks.
+        four=range(1,6); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in four]; time.sleep(3); sh('cmd statusbar expand-settings'); time.sleep(2.5); setv(Ttl='0'); seen={a['content-desc'].split(',')[0]:a for a in nodes() if a.get('content-desc','').startswith('Tile ')}
+        for x in reversed(four):
+            b=list(map(int,re.findall(r'\d+',seen.get(f'Tile {x}',{}).get('bounds','')))); b and sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1)
+        time.sleep(1); same('five in the panel, each takes a tap',sorted(var('Ttl').split(',')[1:]),[str(x) for x in four])
+        run('tiles',[['fl.tile',{'slot':str(x),'label':f'New {x}','state':'off' if x%2 else 'on'}] for x in four]); time.sleep(3); same('and changes while the panel is open',{a['content-desc'].split(',')[0]:a.get('checked') for a in nodes() if a.get('content-desc','').startswith(('Tile ','New '))},{f'New {x}':'false' if x%2 else 'true' for x in four})
+        # The commonest one of all: a tap runs a task that turns the tile's own look around.
+        api('/api/task/ttf','PUT',{'id':'ttf','name':'ttf','steps':[{'id':'a','type':'fl.tile','args':{'slot':'%tile','state':'on'}}]}); run('tiles',[['fl.tile',{'slot':'3','label':'New 3','tap':'ttf','state':'off'}]]); time.sleep(2); p=next((a for a in nodes() if a.get('content-desc','').startswith('New 3')),{}); was=p.get('checked'); b=list(map(int,re.findall(r'\d+',p.get('bounds','')))); b and sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(3)
+        same('a tile can switch its own look',(was,next((a.get('checked') for a in nodes() if a.get('content-desc','').startswith('New 3')),None)),('false','true'))
+        sh('cmd statusbar collapse'); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in four]
+    else: sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,51)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,50)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))

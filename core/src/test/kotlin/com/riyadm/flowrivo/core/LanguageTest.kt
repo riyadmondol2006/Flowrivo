@@ -83,6 +83,24 @@ class LanguageTest {
         assertEquals(t.message, RunStatus.DONE, t.status); assertEquals("Dock 7", globals.get("Got")); assertEquals("x", globals.get("Second")); assertEquals("""{"spots":[{"name":"Dock"}],"a key":7}""", globals.get("Data"))
         assertEquals(RunStatus.FAILED, go(set("bad name", "1")).status)
     }
+    @Test fun listsInsideJson() = runTest {
+        fun step(type: String, vararg a: Pair<String, String>) = Step(type = type, args = a.toMap())
+        val t = go(
+            set("Data", """{"list":["12",7],"spots":[{"name":"a"},{"name":"b","tags":["x"]}],"deep":{"more":[1,2]},"n":4}"""),
+            step("list.push", "name" to "Data.list", "value" to "new"), step("list.push", "name" to "Data.list", "value" to "first", "at" to "1"), step("list.push", "name" to "Data.spots(2).tags", "value" to "y"), step("list.push", "name" to "Data.fresh", "value" to "3"),
+            step("list.pop", "name" to "Data.list", "at" to "3", "to" to "Seven"), step("list.pop", "name" to "Data.more", "to" to "One"), step("var.add", "name" to "Data.n", "by" to "2"), set("Data.spots(1).name", "z", append = true),
+        )
+        assertEquals(t.message, RunStatus.DONE, t.status); assertEquals("7", globals.get("Seven")); assertEquals("1", globals.get("One"))
+        // "12" was text and stays text, and the list that reading found further down is the one that changed.
+        assertEquals("""{"list":["first","12","new"],"spots":[{"name":"az"},{"name":"b","tags":["x","y"]}],"deep":{"more":[2]},"n":6,"fresh":[3]}""", globals.get("Data"))
+        go(step("list.process", "name" to "Data.list", "how" to "reverse"), step("var.join", "name" to "Data.spots(2).tags", "by" to "-"), step("list.clear", "name" to "Data.more"), step("var.clear", "name" to "Data.fresh,Data.n,Data[a/b],Nothing.here"), step("var.convert", "name" to "Data.spots(1).name", "how" to "upper"))
+        assertEquals("""{"list":["new","12","first"],"spots":[{"name":"AZ"},{"name":"b","tags":"x-y"}],"deep":{"more":[]}}""", globals.get("Data")); assertNull(globals.get("Nothing"))
+        go(set("Top", "[1,2]"), step("list.push", "name" to "Top[=:=root=:=]", "value" to "3"), step("list.pop", "name" to "Top[=:=root=:=]", "at" to "1")); assertEquals("[2,3]", globals.get("Top"))
+        go(step("list.push", "name" to "new_one.items", "value" to "a"), set("Made", "%new_one")); assertEquals("""{"items":["a"]}""", globals.get("Made"))
+        for (bad in listOf(step("list.push", "name" to "Data.spots(1).name", "value" to "x"), step("list.pop", "name" to "Data.list", "at" to "9"), step("list.push", "name" to "Made.items(1).x", "value" to "x"))) { val was = globals.get("Data"); assertEquals(RunStatus.FAILED, go(bad).status); assertEquals(was, globals.get("Data")) }
+        // Ordinary lists work as before.
+        go(step("list.set", "name" to "L", "values" to "b,a"), step("list.push", "name" to "L", "value" to "c", "at" to "5", "fill" to "true"), step("list.process", "name" to "L", "how" to "sort_case"), step("list.pop", "name" to "L", "at" to "1")); assertEquals(listOf("", "a", "b", "c"), globals.array("L").values.toList())
+    }
     @Test fun loopsOverJson() = runTest { globals.set("P", people); go(set("Out", ""), Step(type = Blocks.FOR, args = mapOf("var" to "p", "items" to "%P[names]()")), set("Out", "%p.name;", append = true), Step(type = Blocks.END_FOR)); assertEquals("João;John;", globals.get("Out")) }
     @Test fun aFieldThatNeedsANumberSaysSo() = runTest { assertTrue(go(Step(type = "flow.wait", args = mapOf("s" to "%secs"))).let { it.status == RunStatus.DONE || "needs a number" in it.message }) }
 }

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -20,6 +21,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -30,12 +33,13 @@ import com.riyadm.flowrivo.*
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.system.ScreenEvent
 import com.riyadm.flowrivo.ui.FlowrivoTheme
+import com.riyadm.flowrivo.ui.lightBars
 import com.riyadm.flowrivo.ui.prompt.overLock
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
 
 /** A screen that's showing right now, with everything tasks have changed on it. */
-class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, String>, /** In the designer nothing runs and nothing outside the page changes. */ val design: Boolean = false) {
+class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, String>, /** In the designer nothing runs and nothing outside the page changes. */ val design: Boolean = false, /** The variables of the task that opened it, when both work on the same ones. */ private val shared: MemoryVarStore? = null) {
     var def by mutableStateOf(first); private set
     val overrides: SnapshotStateMap<String, Map<String, String>> = mutableStateMapOf()
     val locals: SnapshotStateMap<String, String> = mutableStateMapOf<String, String>().apply { putAll(vars) }
@@ -50,7 +54,15 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
     internal var typing: (on: Boolean, lift: Boolean) -> Unit = { _, _ -> }
     /** Where each element is on the designer's preview, and the one being worked on. */
     internal val places = HashMap<String, androidx.compose.ui.geometry.Rect>(); internal var picked by mutableStateOf("")
+    /** Somebody is typing into one of its text boxes, so letters belong there. */
+    internal var writing = false
     private val main = CoroutineScope(Dispatchers.Main.immediate)
+    init { shared?.watch { n -> main.launch { mirror(n) } }?.let { off -> result.invokeOnCompletion { off() } } }
+    /** What the task changed shows up here. [locals] is what the page is drawn from. */
+    private fun mirror(n: String) { val s = shared ?: return
+        if (n.endsWith("()")) { val b = n.dropLast(2); locals.keys.filter { it.startsWith(b) && it.drop(b.length).toIntOrNull() != null }.forEach { locals.remove(it) }; s.array(b).forEach { (i, v) -> locals["$b$i"] = v } }
+        else s.get(n).let { if (it == null) locals.remove(n) else locals[n] = it }
+    }
     /** The designer shows each edit without starting maps, pages and videos over. */
     internal fun redraw(d: ScreenDef) { if (def != d) def = d }
 
@@ -62,15 +74,16 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
 
     /** The screen's own variables, with the global ones behind them. */
     val store: VarStore = object : VarStore {
-        override fun get(name: String) = if (design && name in locals) locals[name] else if (isGlobalName(name)) hub.globals.get(name) ?: hub.builtins.get(name) else locals[name]
+        override fun get(name: String) = if (design && name in locals) locals[name] else if (isGlobalName(name)) hub.globals.get(name) ?: hub.builtins.get(name) else if (shared != null) shared.get(name) else locals[name]
         override fun set(name: String, value: String?) = setVar(name, value)
-        override fun array(name: String) = if (isGlobalName(name)) hub.globals.array(name) else locals.filterKeys { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.mapKeys { it.key.drop(name.length).toInt() }.toSortedMap()
-        override fun setArray(name: String, values: List<String>?) { if (isGlobalName(name)) hub.globals.setArray(name, values) else main.launch { locals.keys.filter { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.forEach { locals.remove(it) }; values.orEmpty().forEachIndexed { i, v -> locals["$name${i + 1}"] = v } } }
+        override fun array(name: String) = if (isGlobalName(name)) hub.globals.array(name) else if (shared != null) shared.array(name) else locals.filterKeys { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.mapKeys { it.key.drop(name.length).toInt() }.toSortedMap()
+        override fun setArray(name: String, values: List<String>?) { if (isGlobalName(name)) hub.globals.setArray(name, values) else if (shared != null) shared.setArray(name, values) else main.launch { locals.keys.filter { it.startsWith(name) && it.drop(name.length).toIntOrNull() != null }.forEach { locals.remove(it) }; values.orEmpty().forEachIndexed { i, v -> locals["$name${i + 1}"] = v } } }
         override fun names() = locals.keys + hub.globals.names()
     }
-    fun expander() = Expander(store)
-    fun setVar(n: String, v: String?) { val k = cleanName(n); if (k.isEmpty()) return; if (isGlobalName(k) && !design) hub.globals.set(k, v) else if (v == null) locals.remove(k) else locals[k] = v }
-    fun vars(m: Map<String, String>) { main.launch { locals.putAll(m) } }
+    /** [over] is what only one row of a list has, such as its text. */
+    fun expander(over: Map<String, String> = emptyMap()) = Expander(if (over.isEmpty()) store else object : VarStore by store { override fun get(name: String) = over[name] ?: store.get(name) })
+    fun setVar(n: String, v: String?) { val k = cleanName(n); if (k.isEmpty()) return; if (isGlobalName(k) && !design) hub.globals.set(k, v) else if (shared != null) shared.set(k, v) else if (v == null) locals.remove(k) else locals[k] = v }
+    fun vars(m: Map<String, String>) { if (shared != null) m.forEach { (k, v) -> shared.set(k, v) } else main.launch { locals.putAll(m) } }
     fun props(n: UiNode): Map<String, String> = n.props + overrides[n.name.ifEmpty { n.id }].orEmpty() + overrides[n.id].orEmpty()
     fun set(el: String, k: String, v: String) { main.launch { def.root.walk().filter { it.id == el || Matching.matches(el, it.name) }.forEach { n -> val key = n.name.ifEmpty { n.id }; if (k in ORDERS) sent["$key/$k"] = orders(n, k) + v; if (k == "text" || k == "value") n.props["var"]?.let { setVar(it, v) }; overrides[key] = overrides[key].orEmpty() + (k to v) } } }
     fun get(el: String, k: String): String? { val n = def.root.walk().firstOrNull { it.id == el || it.name == el } ?: throw StepFailure("\"${def.name}\" has no element called \"$el\""); val p = props(n); if (k == "value") return p["var"]?.let { expander().expand("%" + cleanName(it)).takeIf { s -> !s.startsWith("%") } } ?: p["value"] ?: p["text"]?.let { expander().expand(it) }; return p[k]?.let { expander().expand(it) } }
@@ -80,15 +93,40 @@ class LiveScreen(private val hub: Hub, first: ScreenDef, vars: Map<String, Strin
     fun move(x: String, y: String, w: String, h: String) = onMove(x, y, w, h)
     fun close(r: String?) { if (result.complete(r)) main.launch { onClose() } }
 
-    /** Runs whatever the designer attached to [event] on this element. */
-    fun act(n: UiNode, event: String, value: String = "") {
-        if (design) return
-        hub.signals.screenEvents.tryEmit(ScreenEvent(def.name, n.name.ifEmpty { n.id }, event, value)); val e = n.events[event] ?: return; val x = expander()
+    /**
+     * Runs whatever the designer attached to [event] on this element. [more] are details only this kind of event has.
+     * True when nothing else should come of it, as for a key the phone mustn't see or a link that isn't followed.
+     */
+    fun act(n: UiNode, event: String, value: String = "", more: Map<String, String> = emptyMap()): Boolean {
+        if (design) return false
+        hub.signals.screenEvents.tryEmit(ScreenEvent(def.name, n.name.ifEmpty { n.id }, event, value)); val e = n.events[event] ?: return false; val x = expander()
+        if (e.only.isNotBlank()) { val p = x.expand(e.only.trim()); if (!Matching.matches(p, value) && more["key_code"]?.let { Matching.matches(p, it) } != true) return false }
         fun t(s: String) = x.expand(s.replace("%value", value.replace("%", "\\%")))
         if (e.setVar.isNotBlank()) setVar(e.setVar, t(e.setValue)); if (e.command.isNotBlank()) hub.signals.commands.tryEmit(t(e.command) to def.name)
-        hub.store.now.task(e.taskId)?.let { hub.launch(RunRequest(it, locals.toMap() + mapOf("value" to value, "element" to n.name, "screen" to def.name, "event" to event), "Screen ${def.name}")) }; if (e.close) close(value.ifEmpty { n.name })
+        val about = mapOf("value" to value, "element" to n.name, "screen" to def.name, "event" to event) + more
+        hub.store.now.task(e.taskId)?.let { hub.launch(if (shared == null) RunRequest(it, locals.toMap() + about, "Screen ${def.name}") else RunRequest(it, about, "Screen ${def.name}", shared = shared)) }; if (e.close) close(value.ifEmpty { n.name })
+        return e.hold
     }
-    private companion object { val ORDERS = setOf("web", "map", "video", "focus") }
+
+    private val held = HashSet<Int>()
+    /** A key pressed on this page, by the name Android gives it: `volume_up`, `a`, `enter`. Back has its own way in, since newer phones send no key for it. True when the phone mustn't act on it. */
+    internal fun key(e: KeyEvent, page: View?): Boolean {
+        val c = e.keyCode; if (c == KeyEvent.KEYCODE_BACK) return false
+        if (e.action == KeyEvent.ACTION_UP) return held.remove(c)
+        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return c in held
+        if ((writing || page is android.webkit.WebView) && (e.isPrintingKey || c in EDITING)) return false
+        return act(def.root, "key", KeyEvent.keyCodeToString(c).removePrefix("KEYCODE_").lowercase(), mapOf("key_code" to "$c")).also { if (it) held += c }
+    }
+    /** Back was pressed. */
+    internal fun leave() {
+        if (act(def.root, "key", "back", mapOf("key_code" to "4"))) return
+        act(def.root, "back"); if (props(def.root)["lockBack"] != "true") close(null)
+    }
+    private companion object {
+        val ORDERS = setOf("web", "map", "video", "focus")
+        /** Keys that change text or move the cursor. While somebody types they're part of that. */
+        val EDITING = setOf(KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT, KeyEvent.KEYCODE_CAPS_LOCK)
+    }
 }
 
 /** Everything Compose expects an activity to provide, for windows that have none. */
@@ -107,12 +145,12 @@ class ScreenHost(private val ctx: Context, private val hub: Hub) {
     internal fun byKey(id: String) = open[id]
 
     private val gate = kotlinx.coroutines.sync.Mutex()
-    suspend fun show(d: ScreenDef, mode: ScreenMode, vars: Map<String, String>, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean, closeMs: Long?, locked: Boolean = false, fail: (String, Need?) -> Nothing): Deferred<String?> {
+    suspend fun show(d: ScreenDef, mode: ScreenMode, vars: Map<String, String>, x: String, y: String, w: String, h: String, block: Boolean, drag: Boolean, closeMs: Long?, locked: Boolean = false, /** The opening task's variables, to work on together. */ share: MemoryVarStore? = null, fail: (String, Need?) -> Nothing): Deferred<String?> {
         // One at a time: two tasks showing the same screen together would leave a floating copy that nothing can close.
         gate.lock(); val live = try {
         open[d.id]?.let { it.close(null); delay(60) }
         if (!Settings.canDrawOverlays(ctx) && (mode == ScreenMode.OVERLAY || !AppState.visible)) fail("Allow Flowrivo to display over other apps to show screens", Need.OVERLAY)
-        val l = LiveScreen(hub, d, vars); open[d.id] = l; l.result.invokeOnCompletion { open.remove(d.id, l) }
+        val l = LiveScreen(hub, d, vars, shared = share); open[d.id] = l; l.result.invokeOnCompletion { open.remove(d.id, l) }
         if (closeMs != null) hub.scope.launch { l.shown(); delay(closeMs); l.close(null) }
         try { withContext(Dispatchers.Main) { if (mode == ScreenMode.OVERLAY || mode == ScreenMode.WIDGET) overlay(l, x, y, w, h, block, drag).also { l.up.complete(Unit) } else ctx.startActivity(Intent(ctx, if (mode == ScreenMode.FULLSCREEN || mode == ScreenMode.DREAM) PageActivity::class.java else ScreenActivity::class.java).putExtra("id", d.id).putExtra("mode", mode.name).putExtra("locked", locked).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } } catch (e: WindowManager.BadTokenException) { l.result.complete(null); fail("Android wouldn't show the screen. Allow Flowrivo to display over other apps", Need.OVERLAY) } catch (e: Throwable) { l.result.complete(null); throw e }
         l.act(d.root, "open"); l
@@ -134,16 +172,35 @@ open class ScreenActivity : ComponentActivity() {
         // Before Android 9 a new window gives its first text field the focus, and the keyboard comes up over half the page. This takes it instead.
         calm(window)
         setContent { FlowrivoTheme(hub.prefs) {
-            fun leave() { l.act(l.def.root, "back"); if (l.props(l.def.root)["lockBack"] != "true") l.close(null) }
-            BackHandler { leave() }
+            BackHandler { l.leave() }
             when (mode) {
-                ScreenMode.FULLSCREEN, ScreenMode.DREAM -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } }
-                ScreenMode.SHEET -> ModalBottomSheet({ leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
-                else -> Dialog({ leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } }
+                ScreenMode.FULLSCREEN, ScreenMode.DREAM -> { val back = pageColor(l); val v = androidx.compose.ui.platform.LocalView.current
+                    if (back != null) SideEffect { lightBars(window, v, back.luminance() > .5f) }
+                    Surface(Modifier.fillMaxSize(), color = back ?: MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { ScreenBody(l) } } }
+                ScreenMode.SHEET -> ModalBottomSheet({ l.leave() }, sheetState = rememberModalBottomSheetState(true) { it != SheetValue.Hidden || l.props(l.def.root)["lockBack"] != "true" }) { Keys(l); Box(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { ScreenBody(l) } }
+                else -> { com.riyadm.flowrivo.ui.widgets.Shade(); Dialog({ l.leave() }, DialogProperties(usePlatformDefaultWidth = false)) { val v = androidx.compose.ui.platform.LocalView.current; remember(v) { (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let(::calm); v }; Keys(l); Surface(Modifier.padding(24.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.verticalScroll(rememberScrollState())) { ScreenBody(l) } } } }
             }
         } }
     }
+    @android.annotation.SuppressLint("RestrictedApi") override fun dispatchKeyEvent(e: KeyEvent) = mine?.key(e, currentFocus) == true || super.dispatchKeyEvent(e)
     override fun onDestroy() { super.onDestroy(); if (isFinishing) mine?.close(null) }
+}
+
+/** A page's own background goes all the way to the edges, also when the page was drawn for a smaller phone. */
+@Composable private fun pageColor(l: LiveScreen): Color? { val g by Hub.get.globals.version.collectAsState(); return themeColor(remember(g, l.locals.toMap(), l.props(l.def.root)["background"]) { l.expander().expand(l.props(l.def.root)["background"].orEmpty()) })?.takeIf { it.alpha == 1f } }
+
+/** Dialogs and sheets have a window of their own, and keys go there instead of to the page behind. */
+@Composable private fun Keys(l: LiveScreen) { val v = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(v) {
+        val w = (v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window; val was = w?.callback
+        if (was != null) w.callback = object : android.view.Window.Callback by was {
+            override fun dispatchKeyEvent(e: KeyEvent) = l.key(e, w.currentFocus) || was.dispatchKeyEvent(e)
+            // Methods with a body of their own in the interface aren't handed on by themselves.
+            override fun onProvideKeyboardShortcuts(d: MutableList<android.view.KeyboardShortcutGroup>?, m: android.view.Menu?, id: Int) = was.onProvideKeyboardShortcuts(d, m, id)
+            override fun onPointerCaptureChanged(on: Boolean) = was.onPointerCaptureChanged(on)
+        }
+        onDispose { if (was != null) w.callback = was }
+    }
 }
 
 /** Before Android 9 a new window gives its first text field the focus, and the keyboard comes up with it. This lets the window itself take it. */

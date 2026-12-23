@@ -14,13 +14,13 @@ Your flows, tasks, screens, variables, earlier versions, backups and the activit
 - Android's backup, if you have it on. Google then keeps your flows, variables and settings with your account. The log, earlier versions, passwords and keys are left out. Turn it off in Android's settings if you don't want it.
 - Backups to a folder you chose, and files you share.
 - Map pictures come from OpenStreetMap, which sees your internet address and which part of the map you look at.
-- AI steps send your prompt, and any picture you add, to the provider you picked, with your own key. Google Cloud steps and Google Drive work the same way.
+- AI steps send your prompt, and any picture you add, to the provider you picked, with your own key. Describe it sends what you type there, the drafts that came of it and a list of what Flowrivo can do. Google Cloud steps and Google Drive work the same way.
 - Spoken words go to the speech app on your phone, and to Google if you choose its web mode or voices.
 
 ## What you can switch on
 
 - Browser access lets a computer on your network see and change everything in Flowrivo, but only with the long address shown on the phone.
-- Allow other apps lets apps on this phone run your tasks.
+- Allow other apps lets apps on this phone see the names of your tasks and run them. Tasks in a locked project stay out of that list.
 - Web request triggers answer on your network for as long as a flow uses them.
 All three are off until you turn them on.
 

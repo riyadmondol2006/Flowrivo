@@ -9,7 +9,7 @@ case $S in emulator-*) n=$(adb -s "$S" emu avd name 2>/dev/null | head -1 | tr -
 case $1 in
  boot) for i in $(seq 70); do [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo booted && exit; sleep 2; done; echo "not booted";;
  install) $A install -r -g "${APK:-app/build/outputs/apk/debug/app-debug.apk}" 2>&1 | tail -1;;
- setup) case $S in emulator-*) $A shell "input keyevent 224; wm dismiss-keyguard; svc power stayon true" >/dev/null 2>&1;; esac # With the screen off, starting the app waits for ever.
+ setup) case $S in emulator-*) $A shell "for p in 1111 1234; do locksettings clear --old \$p; done; input keyevent 224; wm dismiss-keyguard; svc power stayon true" >/dev/null 2>&1;; esac # A check cut off halfway leaves its PIN behind, and no app starts on a locked phone. # With the screen off, starting the app waits for ever.
   $A uninstall $P >/dev/null 2>&1; $A install -g "${APK:-app/build/outputs/apk/debug/app-debug.apk}" 2>&1 | tail -1
   [ -n "$SLOW" ] && $A shell am set-debug-app --persistent $P || $A shell am clear-debug-app
   for o in SYSTEM_ALERT_WINDOW WRITE_SETTINGS GET_USAGE_STATS MANAGE_EXTERNAL_STORAGE; do $A shell appops set $P $o allow 2>/dev/null; done

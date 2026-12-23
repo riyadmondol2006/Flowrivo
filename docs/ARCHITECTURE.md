@@ -20,18 +20,22 @@ A **flow** (`FlowDef`) is a tree of **triggers** plus an enter task and an optio
 | `core/.../TaskerScenes.kt` | Turns old scenes into screens, argument by argument |
 | `core/.../Variables.kt`, `Lists.kt` | `%name`, `%list(2:4)`, `%json.path()`, and writing into JSON |
 | `core/.../ScriptLibrary.kt` | The functions scripts can call by name, each mapped to an action |
+| `core/.../ScriptTypes.kt` | The same functions and every action, declared for a code editor on a computer |
+| `core/.../Draft.kt` | What goes to an AI provider for "Describe it", and a careful reading of the answer |
 | `core/.../Formats.kt` | Brings saved data from an older version up to date. Read it before changing `Model.kt` |
 | `core/.../Turns.kt` | Keeps a flow's enter and exit tasks in order |
 | `core/.../Watching.kt` | Decides when a flow turns on or off, apart from Android so it can be tested |
 | `app/.../Hub.kt` | Owns every long-lived object, one per process |
 | `app/.../engine/Engine.kt` | Watches enabled flows, evaluates trigger trees, starts tasks |
+| `app/.../engine/Switches.kt` | Wi-Fi, Bluetooth and the other switches a flow puts back, each with how to read it and how to change it |
+| `app/.../engine/Pace.kt` | When to look around again, with the screen on and off |
 | `app/.../engine/*Triggers*.kt` | Each trigger is a spec plus a `Flow<Signal>` |
 | `app/.../actions/*.kt` | Each action is a spec plus a suspend function on `StepScope` |
-| `app/.../system/` | Android services, permissions (`Needs`), notifications, backups, plugins (`Plugins`), what other apps may do (`Outside`) |
+| `app/.../system/` | Android services, permissions (`Needs`), notifications, backups, plugins (`Plugins`), what other apps may do (`Outside`, `TaskNames`), when Android offers us a tag (`TagDoor`) |
 | `app/.../net/` | Small HTTP server, MQTT client, browser API, MCP, OAuth |
 | `app/.../screens/` | Element catalogue, renderer, overlays |
 | `app/.../export/` | Turns a project into its own signed APK, see [EXPORT_APP.md](EXPORT_APP.md) |
-| `app/.../ui/` | Theme, shared parts, pages |
+| `app/.../ui/` | Theme, shared parts, pages. `Reference.kt` is the help, made from the registries |
 
 ## Adding an action
 

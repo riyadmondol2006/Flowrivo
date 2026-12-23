@@ -442,7 +442,8 @@
   {"n": "location off on toggle", "do": [["loc.mode", {"mode": "off"}], ["flow.wait", {"s": "1"}], ["var.set", {"name": "a", "to": "%GPS"}], ["loc.mode", {"mode": "toggle"}], ["flow.wait", {"s": "3"}], ["var.set", {"name": "b", "to": "%GPS"}]], "is": {"a": "off", "b": "on"}},
   {"n": "get with location off", "do": [["loc.get", {"timeout": "5", "last": "false"}]], "before": ["settings put secure location_mode 0; settings put secure location_providers_allowed -gps; settings put secure location_providers_allowed -network", "sleep 1"], "after": ["settings put secure location_mode 3; settings put secure location_providers_allowed +gps; settings put secure location_providers_allowed +network"], "fails": "Location is switched off"},
   {"n": "get turns location on", "do": [["loc.mode", {"mode": "off"}], ["flow.wait", {"s": "1"}], ["loc.get", {"timeout": "5", "enable": "true"}, {"onError": {"mode": "CONTINUE"}}], ["var.set", {"name": "a", "to": "%GPS"}]], "is": {"a": "on"}, "after": ["settings put secure location_mode 3"]},
-  {"n": "address", "do": [["loc.address", {"in": "51.5007,-0.1246"}]], "fails": "no address lookup|address", "skip": "The emulator has no lookup service or no network for it"},
+  {"n": "address", "sdk": [33, 99], "do": [["loc.address", {"in": "51.5007,-0.1246"}]], "is": {"address": "~London|Westminster"}},
+  {"n": "address, old", "sdk": [0, 32], "do": [["loc.address", {"in": "51.5007,-0.1246"}]], "fails": "no address lookup|address", "skip": "The emulator has no lookup service or no network for it"},
   {"n": "pick a place and back", "do": [["loc.pick", {"title": "Where", "start": "51.5,-0.12"}]], "ui": [["wait", 3], ["key", "4"]], "is": {"place": "(cleared)"}}
 ]},
 "Files": {"parallel": true, "cases": [
@@ -452,7 +453,7 @@
   {"n": "read missing", "do": [["file.read", {"file": "~/none"}]], "fails": "none doesn't exist"},
   {"n": "read protected", "do": [["file.read", {"file": "/data/system/packages.xml"}]], "fails": "doesn't exist|can't read|refused|denied"},
   {"n": "read line", "do": [["file.write", {"file": "~/f2.txt", "text": "a\nb\n\nc d", "line": "false"}], ["file.read_line", {"file": "~/f2.txt", "n": "2"}], ["file.read_para", {"file": "~/f2.txt", "n": "2"}]], "is": {"line": "b", "para": "c d"}},
-  {"n": "read line too far", "do": [["file.write", {"file": "~/f3.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3.txt", "n": "5"}]], "fails": "fewer than 5 lines"},
+  {"n": "read line too far", "do": [["file.write", {"file": "~/f3.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3.txt", "n": "5"}]], "fails": "no line"},
   {"n": "read line zero", "do": [["file.write", {"file": "~/f3b.txt", "text": "a", "line": "false"}], ["file.read_line", {"file": "~/f3b.txt", "n": "0"}]], "fails": "from 1|starts at 1|at least 1"},
   {"n": "read para too far", "do": [["file.write", {"file": "~/f4.txt", "text": "a", "line": "false"}], ["file.read_para", {"file": "~/f4.txt", "n": "3"}]], "fails": "only 1 paragraph"},
   {"n": "base64 there and back", "do": [["file.write", {"file": "~/f5.bin", "text": "héllo", "line": "false"}], ["file.read_binary", {"file": "~/f5.bin", "var": "d"}], ["file.write_binary", {"name": "d", "file": "~/f5b.bin"}], ["file.read", {"file": "~/f5b.bin", "var": "t"}]], "is": {"t": "héllo", "d": "aMOpbGxv"}},

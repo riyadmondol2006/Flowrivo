@@ -25,6 +25,7 @@ class Hub(val app: Application) : TaskLookup {
     val alarms = Alarms(app, this)
     val builtins = BuiltIns(app, this)
     val notices = Notices(app, this)
+    private val runningNotes = RunningNotes(app, this)
     val screens by lazy { com.riyadm.flowrivo.screens.ScreenHost(app, this) }
     val backups by lazy { Backups(app, this) }
     val debugger = Debugger()
@@ -32,14 +33,15 @@ class Hub(val app: Application) : TaskLookup {
     val triggers = TriggerRegistry
 
     val runner = TaskRunner(actions, { store.now }, globals, this, builtins::get, object : RunListener {
-        override fun onStart(trace: RunTrace) { log.started(trace) }
+        override fun onStart(trace: RunTrace) { log.started(trace); runningNotes.started(trace) }
         override fun onStep(runId: Long, step: StepTrace) { log.step(runId, step) }
         override fun onEnd(trace: RunTrace) {
+            runningNotes.ended(trace)
             log.ended(trace, keep = trace.flowId?.let { store.now.flow(it)?.logRuns } ?: true)
             if (trace.status == RunStatus.FAILED) builtins.last["LASTERR"] = trace.message
             // A flow that never uses HTTP response shouldn't leave the caller waiting. Another flow on the same request gets a moment to answer first.
             trace.inputs["http_id"]?.let { id -> scope.launch { delay(400); signals.pendingHttp[id]?.complete(com.riyadm.flowrivo.system.HttpReply(200, body = "OK")) } }
-            if (trace.status == RunStatus.FAILED && prefs.notifyErrors && !trace.dryRun && !AppState.visible) notices.taskFailed(trace)
+            if (trace.status == RunStatus.FAILED && prefs.notifyErrors && store.now.task(trace.taskId)?.quietErrors != true && !trace.dryRun && !AppState.visible) notices.taskFailed(trace)
         }
     })
     val engine = Engine(this)
@@ -100,7 +102,7 @@ class FlowrivoApp : Application() {
         getSystemService(android.content.ClipboardManager::class.java)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
-            override fun onActivityStarted(a: android.app.Activity) { AppState.visible = ++started > 0 }
+            override fun onActivityStarted(a: android.app.Activity) { if (started == 0) signals.visits.value++; AppState.visible = ++started > 0 }
             override fun onActivityStopped(a: android.app.Activity) { AppState.visible = --started > 0; if (!AppState.visible) hub.flush() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             override fun onActivityResumed(a: android.app.Activity) { signals.resumed(a) }
@@ -112,7 +114,7 @@ class FlowrivoApp : Application() {
         MonitorService.resume(hub)
         Timers.restore(hub)
         hub.backups.schedule()
-        SlotTile.follow(hub); Widgets.follow(hub); Widgets.followTimers(hub); Shortcuts.follow(hub)
+        SlotTile.follow(hub); Widgets.follow(hub); Widgets.followTimers(hub); Shortcuts.follow(hub); TagDoor.follow(hub)
     }
 }
 

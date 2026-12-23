@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,10 +27,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,6 +51,14 @@ private fun soundName(raw: String): String? = if (raw.startsWith("content:")) ru
 
 /** Off where a variable would make no sense, such as the app's own settings. */
 private val LocalVars = compositionLocalOf { true }
+/** On where a number has to fit its limits before it is kept, which is the case for the app's own settings. */
+private val LocalStrict = compositionLocalOf { false }
+
+/** The line at the top of a form, with a button that opens everything else the reference says about it. */
+@Composable fun About(line: String, ref: String) { var open by kept { false }; val known = remember(ref) { com.riyadm.flowrivo.ui.pages.Reference.find(ref) != null }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text(line, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge); if (known) IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, "Help", tint = MaterialTheme.colorScheme.primary) } }
+    if (open) FullDialog({ open = false }) { com.riyadm.flowrivo.ui.pages.ReferenceEntry(ref) { open = false } }
+}
 
 /** Builds the form for an action or trigger from its fields. */
 @Composable
@@ -61,27 +72,43 @@ fun FieldForm(fields: List<Field>, args: Map<String, String>, locals: List<Pair<
     }
 }
 
+/** With very large text, a long label no longer fits on the edge of its box and would lie across whatever is above it. */
+@Composable internal fun longLabel(label: String) = label.length > 20 && LocalDensity.current.fontScale > 1.3f
+@Composable private fun Named(label: String, above: Boolean, box: @Composable (Modifier) -> Unit) = if (!above) box(Modifier.fillMaxWidth()) else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(label, Modifier.clearAndSetSemantics { }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge); box(Modifier.fillMaxWidth().semantics { contentDescription = label }) }
+
+/** Whether these labels fit next to each other as buttons. With large text or on a narrow phone they'd lose their last words, and a list shows them whole. */
+@Composable private fun sideBySide(labels: List<String>, width: Dp): Boolean { val m = rememberTextMeasurer(); val style = MaterialTheme.typography.labelLarge; val room = with(LocalDensity.current) { (width / labels.size - 26.dp).toPx() }; return labels.all { m.measure(it, style, maxLines = 1).size.width <= room } }
+
+/** Why a plain number can't be used, for places where it can't be a variable either. */
+internal fun numberProblem(f: Field, text: String): String? = if (f.type != FieldType.NUMBER || text.trim().toIntOrNull()?.let { it in f.min..f.max } == true) null else if (f.max == Int.MAX_VALUE) "Use ${f.min} or more" else "Use a number from ${f.min} to ${f.max}"
+
+/** A form over the app's own settings. What you type stays as you typed it, and counts from the moment it makes sense, so a number can be cleared and written again. */
+@Composable fun PrefForm(fields: List<Field>, now: Map<String, String>, set: (String, String) -> Unit) { var typed by kept { HashMap<String, String>() }
+    CompositionLocalProvider(LocalStrict provides true) { FieldForm(fields, now + typed, emptyList(), vars = false) { k, v -> val ok = fields.firstOrNull { it.key == k }?.let { numberProblem(it, v) } == null; typed = HashMap(typed).apply { if (ok) remove(k) else put(k, v) }; if (ok) set(k, v) } }
+}
+
 @Composable
 private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<Pair<String, String>>, plugin: String, radius: Int?, set: (String, String) -> Unit) {
-    val c = LocalContext.current; var pick by kept { false }; var vars by kept { false }; val put = { s: String -> set(f.key, s) }; val label = f.label; val canVar = LocalVars.current
+    val c = LocalContext.current; var pick by kept { false }; var vars by kept { false }; val put = { s: String -> set(f.key, s) }; val label = f.label; val canVar = LocalVars.current; val above = longLabel(label)
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> u?.let { runCatching { c.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; put(realPath(it) ?: it.toString()) } }
     val openDir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> u?.let { put(realPath(it) ?: it.toString()) } }
     val ringtone = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> @Suppress("DEPRECATION") r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)?.let { put(it.toString()) } }
     val contact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let { u -> c.contentResolver.query(u, arrayOf("data1"), null, null, null)?.use { q -> if (q.moveToFirst()) put(q.getString(0)) } } }
+    val strict = LocalStrict.current; val wrong = if (strict) numberProblem(f, value) else null
     @Composable fun box(icon: ImageVector? = null, onIcon: () -> Unit = {}, desc: String = "", kb: KeyboardType = KeyboardType.Text, lines: Int = 1, mono: Boolean = false, shown: String = value, ro: Boolean = false, insert: Boolean = true) {
         var tf by remember { mutableStateOf(TextFieldValue(shown, TextRange(shown.length))) }; if (tf.text != shown) tf = TextFieldValue(shown, TextRange(shown.length))
-        OutlinedTextField(tf, { tf = it; if (!ro && it.text != value) put(it.text) }, Modifier.fillMaxWidth(), readOnly = ro, label = { Text(label) }, placeholder = f.hint.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = if (lines > 1) 3 else 1) } }, singleLine = lines == 1, minLines = lines, maxLines = if (lines > 1) 16 else 1, textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono) else LocalTextStyle.current, visualTransformation = VarTint(LocalFlow.current.doInk), suffix = f.unit.takeIf { it.isNotEmpty() }?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = kb, autoCorrectEnabled = !mono),
-            trailingIcon = if (!(insert && canVar) && icon == null) null else ({ Row { if (insert && canVar) IconButton({ vars = true }) { Icon(Icons.Rounded.DataObject, "Insert variable") }; if (icon != null) IconButton(onIcon) { Icon(icon, desc) } } }))
+        Named(label, above) { m -> OutlinedTextField(tf, { tf = it; if (!ro && it.text != value) put(it.text) }, m, readOnly = ro, label = if (above) null else ({ Text(label) }), placeholder = f.hint.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = if (lines > 1) 3 else 1) } }, singleLine = lines == 1, minLines = lines, maxLines = if (lines > 1) 16 else 1, textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono) else LocalTextStyle.current, visualTransformation = VarTint(LocalFlow.current.doInk), suffix = f.unit.takeIf { it.isNotEmpty() }?.let { { Text(it) } }, isError = wrong != null, supportingText = wrong?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = kb, autoCorrectEnabled = !mono),
+            trailingIcon = if (!(insert && canVar) && icon == null) null else ({ Row { if (insert && canVar) IconButton({ vars = true }) { Icon(Icons.Rounded.DataObject, "Insert variable") }; if (icon != null) IconButton(onIcon) { Icon(icon, desc) } } })) }
         if (vars) VariableSheet(locals, { vars = false }) { x -> val s = tf.selection.max.coerceIn(0, tf.text.length); val n = if (f.type == FieldType.VARIABLE) cleanName(x) else tf.text.substring(0, s) + x + tf.text.substring(s); tf = TextFieldValue(n, TextRange((s + x.length).coerceAtMost(n.length))); put(n) }
     }
     @Composable fun full(body: @Composable () -> Unit) = FullDialog({ pick = false }, body)
-    @Composable fun choose(items: List<Pair<String, String>>, empty: String) { var open by remember { mutableStateOf(false) }; ExposedDropdownMenuBox(open, { open = it }) { OutlinedTextField(items.firstOrNull { it.first == value }?.second ?: value, {}, Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(), readOnly = true, label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }); ExposedDropdownMenu(open, { open = false }) { if (!f.required && f.type != FieldType.CHOICE) DropdownMenuItem({ Text("None") }, { open = false; put("") }); items.forEach { (k, l) -> DropdownMenuItem({ Text(l) }, { open = false; put(k) }) }; if (items.isEmpty()) DropdownMenuItem({ Text(empty) }, { open = false }, enabled = false) } } }
+    @Composable fun choose(items: List<Pair<String, String>>, empty: String) { var open by remember { mutableStateOf(false) }; ExposedDropdownMenuBox(open, { open = it }) { Named(label, above) { m -> OutlinedTextField(items.firstOrNull { it.first == value }?.second ?: value, {}, m.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable), readOnly = true, label = if (above) null else ({ Text(label) }), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }) }; ExposedDropdownMenu(open, { open = false }) { if (!f.required && f.type != FieldType.CHOICE) DropdownMenuItem({ Text("None") }, { open = false; put("") }); items.forEach { (k, l) -> DropdownMenuItem({ Text(l) }, { open = false; put(k) }) }; if (items.isEmpty()) DropdownMenuItem({ Text(empty) }, { open = false }, enabled = false) } } }
 
     when (f.type) {
         FieldType.SWITCH -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(truthy(value), role = Role.Switch) { put("$it") }.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(f.label, style = MaterialTheme.typography.bodyLarge); if (f.hint.isNotBlank()) Text(f.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if ('%' in value) Text(value, color = LocalFlow.current.doInk) else Switch(truthy(value), null) }
-        FieldType.CHOICE -> if (f.choices.size <= 3 && f.choices.sumOf { it.label.length } < 30) Column { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(6.dp)); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { f.choices.forEachIndexed { i, o -> SegmentedButton(value == o.id, { put(o.id) }, SegmentedButtonDefaults.itemShape(i, f.choices.size), icon = {}) { Text(o.label, maxLines = 1) } } } } else choose(f.choices.map { it.id to it.label }, "")
+        FieldType.CHOICE -> if (f.choices.size > 3 || f.choices.sumOf { it.label.length } >= 30) choose(f.choices.map { it.id to it.label }, "") else BoxWithConstraints(Modifier.fillMaxWidth()) { if (!sideBySide(f.choices.map { it.label }, maxWidth)) choose(f.choices.map { it.id to it.label }, "") else Column { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(6.dp)); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { f.choices.forEachIndexed { i, o -> SegmentedButton(value == o.id, { put(o.id) }, SegmentedButtonDefaults.itemShape(i, f.choices.size), icon = {}) { Text(o.label, maxLines = 1) } } } } }
         FieldType.SLIDER -> { val n = value.toFloatOrNull(); if (n == null) box() else Column { Row { Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge); Text("${n.toInt()}${if (f.unit.length > 1) " " else ""}${f.unit}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }; Slider(n.coerceIn(f.min.toFloat(), f.max.toFloat()), { put("${Math.round(it)}") }, Modifier.semantics { contentDescription = f.label }, valueRange = f.min.toFloat()..f.max.toFloat()) } }
-        FieldType.NUMBER -> box(kb = if (!canVar && f.min >= 0) KeyboardType.Number else KeyboardType.Text); FieldType.LONG_TEXT -> box(lines = 3); FieldType.CODE -> box(lines = 6, mono = true)
+        FieldType.NUMBER -> box(kb = if (strict && f.min >= 0) KeyboardType.Number else if (!canVar) KeyboardType.Decimal else KeyboardType.Text); FieldType.LONG_TEXT -> box(lines = 3); FieldType.CODE -> box(lines = 6, mono = true)
         FieldType.VARIABLE -> box(shown = if (value.isBlank()) "" else "%" + cleanName(value))
         FieldType.TIME -> { box(Icons.Rounded.Schedule, { pick = true }, "Pick a time"); if (pick) TimeDialog(f.label, value.substringAfterLast(','), { pick = false }) { pick = false; put(if (',' in value) value.substringBeforeLast(',') + ", $it" else it) } }
         FieldType.COLOR -> { box(Icons.Rounded.Palette, { pick = true }, "Pick a colour"); if (pick) ColorDialog(value, { pick = false }) { pick = false; put(it) } }
@@ -116,7 +143,7 @@ private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<P
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { if (cur != null) PickRow(Apps.label(c, cur.activity.packageName), cur.blurb.ifBlank { "Set up" }, { AppIcon(cur.activity.packageName, 32.dp) }, { edit(cur.activity) }); if (l.isEmpty()) Text("No installed app offers plugins of this kind. Apps made for Tasker or Locale show up here.", color = MaterialTheme.colorScheme.onSurfaceVariant) else { FilledTonalButton({ open = true }) { Text(if (cur == null) "Choose a plugin" else "Use another") }; DropdownMenu(open, { open = false }) { l.forEach { (n, a, b) -> DropdownMenuItem({ Text(if (a == b) a else "$b: $a") }, { open = false; edit(n) }, leadingIcon = { AppIcon(n.packageName, 24.dp) }) } } } }
 }
 
-fun realPath(u: Uri): String? = runCatching { val id = if (android.provider.DocumentsContract.isTreeUri(u) && !u.path.orEmpty().contains("/document/")) android.provider.DocumentsContract.getTreeDocumentId(u) else android.provider.DocumentsContract.getDocumentId(u); when { id.startsWith("primary:") -> "${Files.home.path}/${id.drop(8)}"; id.startsWith("raw:") -> id.drop(4); Regex("^[0-9A-F]{4}-[0-9A-F]{4}:").containsMatchIn(id) -> "/storage/" + id.replaceFirst(":", "/"); else -> null } }.getOrNull()?.takeIf { Files.canAll(Hub.get.app) }
+fun realPath(u: Uri): String? = Hub.get.app.let { c -> if (Files.canAll(c)) Files.path(c, u) else null }
 
 /** Edits a condition as a small tree of tests. */
 @Composable fun CondEditor(c: Cond, locals: List<Pair<String, String>>, depth: Int = 0, remove: (() -> Unit)? = null, set: (Cond) -> Unit) { when (c) {

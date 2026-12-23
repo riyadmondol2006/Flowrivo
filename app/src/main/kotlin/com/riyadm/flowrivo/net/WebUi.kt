@@ -44,6 +44,7 @@ object WebUi {
             p == listOf("api", "workspace") && r.method == "GET" -> json(FlowrivoJson.encodeToString(Workspace.serializer(), w))
             p == listOf("api", "status") -> json(JSONObject().put("engine", hub.engine.running.value).put("active", JSONArray(hub.engine.status.value.filterValues { it.active }.keys)).put("running", JSONArray(hub.runner.running().map { it.task.id })).put("flows", JSONObject(hub.engine.status.value.mapValues { (_, s) -> JSONObject().put("active", s.active).put("runs", s.runs).put("note", s.note).put("triggers", JSONObject(s.leaves.mapValues { (_, l) -> JSONObject().put("on", l.on ?: JSONObject.NULL).put("problem", l.problem) })) })).toString())
             p == listOf("api", "specs") -> json(specs(hub))
+            p == listOf("api", ScriptTypes.FILE) -> HttpReply(200, body = ScriptTypes.write(hub.actions.all.map { it.spec }), mime = "text/plain")
             p == listOf("api", "runs") -> json(FlowrivoJson.encodeToString(ListSerializer(RunTrace.serializer()), hub.log.runs.value.take(50)))
             p.size == 3 && p[1] == "runs" -> hub.log.full(p[2].toLongOrNull() ?: 0)?.let { json(FlowrivoJson.encodeToString(RunTrace.serializer(), it)) } ?: json("{}", 404)
             p == listOf("api", "variables") && r.method == "GET" -> json(JSONObject(hub.globals.snapshot()).toString())
@@ -93,20 +94,15 @@ object OAuth {
     private suspend fun ask(hub: Hub, key: String, url: String, f: Map<String, String>, oldRefresh: String?): String { val b = okhttp3.FormBody.Builder().apply { f.filterValues { it.isNotEmpty() }.forEach { (k, v) -> add(k, v) } }.build(); val (c, t) = with(com.riyadm.flowrivo.actions.Http) { client(30, false, true, false).newCall(okhttp3.Request.Builder().url(url).header("Accept", "application/json").post(b).build()).await() }.use { it.code to withContext(Dispatchers.IO) { it.body.string() } }; val j = runCatching { JSONObject(t) }.getOrDefault(JSONObject()); val a = j.optString("access_token"); if (c !in 200..299 || a.isEmpty()) { val why = "The service refused to give a token: ${j.optString("error_description", j.optString("error", "$c"))}"; throw if (c in 400..499 && f["grant_type"] == "refresh_token") Refused(why) else StepFailure(why) }; hub.vault.put(key, JSONObject().put("token", a).put("refresh", j.optString("refresh_token").ifEmpty { oldRefresh.orEmpty() }).put("until", System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000).toString()); return a }
 }
 
-/** Turns a sentence into a draft that the user reviews before anything can run. */
+/** Turns a sentence into a draft that the user reviews before anything can run, and changes that draft for as long as they keep talking. */
 object Drafts {
-    private fun catalog(hub: Hub) = buildString { append("ACTIONS (id | title | args)\n"); hub.actions.all.forEach { a -> val s = a.spec; append(s.id).append(" | ").append(s.title).append(" | ").append(s.fields.filter { !it.advanced }.joinToString(", ") { f -> f.key + if (f.choices.isNotEmpty()) "(" + f.choices.joinToString("/") { it.id } + ")" else "" }).append('\n') }; append("TRIGGERS (id | title | kind | args)\n"); TriggerRegistry.all.forEach { t -> val s = t.spec; append(s.id).append(" | ").append(s.title).append(" | ").append(s.kind).append(" | ").append(s.fields.filter { !it.advanced }.joinToString(", ") { f -> f.key + if (f.choices.isNotEmpty()) "(" + f.choices.joinToString("/") { it.id } + ")" else "" }).append('\n') } }
-    private val RULES = "You build automations for an Android app. Reply with one JSON object only, no prose, no code fences: {\"name\":string,\"summary\":string,\"triggers\":[{\"type\":triggerId,\"args\":{}}],\"any\":boolean,\"steps\":[{\"type\":actionId,\"args\":{},\"if\":string?}]}. Every arg value is a string. \"if\" is a condition such as \"%BATT < 20\". Blocks use flow.if (with \"if\"), flow.else, flow.endif, flow.for, flow.endfor. Variables look like %name; built-ins include %BATT %TIME %DATE %SSID %WIFI %APP. Use only ids from the lists. Leave triggers empty when the user only wants a task."
-
-    data class Draft(val flow: FlowDef?, val task: TaskDef, val summary: String, val dropped: List<String>)
-    suspend fun think(hub: Hub, what: String): Draft {
-        val r = com.riyadm.flowrivo.actions.Ai.ask(hub, what, "$RULES\n\n${catalog(hub)}", maxTokens = 4000); val j = runCatching { JSONObject(r.substring(r.indexOf('{'), r.lastIndexOf('}') + 1)) }.getOrElse { throw StepFailure("The AI's answer couldn't be read. Try describing it differently") }
-        val bad = ArrayList<String>(); fun args(o: JSONObject?) = o?.keys()?.asSequence()?.associateWith { o.get(it).toString() }.orEmpty()
- fun <T> each(a: JSONArray?, f: (JSONObject) -> T?) = a?.let { (0 until it.length()).mapNotNull { i -> f(it.getJSONObject(i)) } }.orEmpty()
-        val steps = each(j.optJSONArray("steps")) { o -> val t = o.optString("type"); if (hub.actions.find(t) == null) { bad += t; null } else Step(type = t, args = args(o.optJSONObject("args")), cond = CondText.parse(o.optString("if"))) }
-        val trig = each(j.optJSONArray("triggers")) { o -> val t = o.optString("type"); if (TriggerRegistry.find(t) == null) { bad += t; null } else TriggerNode.Leaf(type = t, args = args(o.optJSONObject("args"))) }
-        if (steps.isEmpty()) throw StepFailure("The AI couldn't build that. Try describing it differently"); val name = j.optString("name").ifBlank { "New task" }.take(60); val task = TaskDef(name = name, steps = steps, note = j.optString("summary"))
-        return Draft(if (trig.isEmpty()) null else FlowDef(name = name, trigger = TriggerNode.Group(mode = if (j.optBoolean("any")) GroupMode.ANY else GroupMode.ALL, children = trig), enterTaskId = task.id, enabled = false, needsReview = true), task, j.optString("summary"), bad)
+    /** [before] is the conversation so far. Without it this starts a new one. */
+    suspend fun think(hub: Hub, what: String, before: List<DraftTurn> = emptyList()): Draft {
+        val r = com.riyadm.flowrivo.actions.Ai.ask(hub, what, DraftText.RULES + "\n\n" + DraftText.catalog(hub.actions.all.map { it.spec }, TriggerRegistry.all.map { it.spec }), maxTokens = 4000, before = DraftText.history(before))
+        return DraftText.read(r, { hub.actions.find(it)?.spec }, { TriggerRegistry.find(it)?.spec })
     }
-    suspend fun make(hub: Hub, what: String): String { val d = think(hub, what); hub.store.edit("AI draft") { w -> w.copy(tasks = w.tasks + d.task, flows = w.flows + listOfNotNull(d.flow)) }; return d.task.name }
+    /** Saves a draft, with its flow switched off. */
+    fun keep(hub: Hub, d: Draft, project: String? = null) = hub.store.edit("Add AI draft") { w -> fun TaskDef.here() = if (project == null) this else copy(projectId = project)
+        w.copy(tasks = w.tasks + listOfNotNull(d.task, d.after).map { it.here() }, flows = w.flows + listOfNotNull(d.flow?.let { f -> if (project == null) f else f.copy(projectId = project) })) }
+    suspend fun make(hub: Hub, what: String): String { val d = think(hub, what); keep(hub, d); return d.task.name }
 }

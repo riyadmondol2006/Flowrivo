@@ -13,6 +13,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 class TaskerImport(
     private val actions: ActionRegistry,
     private val triggers: (kind: TriggerKind, code: Int) -> TriggerSpec?,
+    /** Whether this phone lets us put back the switch that an old action code changed. Without a shell most of them stay as they are. */
+    private val switches: (code: Int) -> Boolean = { false },
 ) {
     data class Result(
         val projects: List<Project>, val flows: List<FlowDef>, val tasks: List<TaskDef>, val screens: List<ScreenDef>,
@@ -67,7 +69,7 @@ class TaskerImport(
             val bits = p.text("flags")?.toIntOrNull() ?: 0; val lasts = !moment && enter != null
             val limit = if (p.text("limit") == "true") p.text("repeats")?.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 0; if (limit > 0 && bits and 4 != 0) notes += "$name was deleted once it had run $limit times. Here it's switched off instead"
             val does = if (lasts && bits and 8 == 0) root.kids("Task").firstOrNull { it.text("id") == enter }?.kids("Action").orEmpty().mapNotNull { it.text("code")?.toIntOrNull() } else emptyList()
-            val back = does.any { it in TaskerCodes.putBack }; val lost = does.mapNotNull { TaskerCodes.notPutBack[it] }.distinct(); if (lost.isNotEmpty()) notes += "$name put ${lost.joinToString(" and ")} back when it ended. Add that to the task that runs after it"
+            val back = does.any { it in TaskerCodes.putBack || it in TaskerCodes.switches && switches(it) }; val lost = does.filterNot { it in TaskerCodes.switches && switches(it) }.mapNotNull { TaskerCodes.notPutBack[it] }.distinct(); if (lost.isNotEmpty()) notes += "$name put ${lost.joinToString(" and ")} back when it ended. Add that to the task that runs after it"
             val remarks = listOfNotNull(if (offBefore) "This was switched off in Tasker." else null, p.text("pc")?.trim()?.ifEmpty { null })
             FlowDef(
                 name = name, projectId = home, enabled = false, needsReview = true, trigger = TriggerNode.Group(children = leaves), enterTaskId = enterId, exitTaskId = exitId,
@@ -85,10 +87,18 @@ class TaskerImport(
                 params = (t.kids("ProfileVariable").mapNotNull(::param) + params[id].orEmpty() + shared[id].orEmpty()).distinctBy { it.name }, note = (listOfNotNull(t.text("pc")?.trim()?.ifEmpty { null }) + mine.map { it.removePrefix("$name, ").replaceFirstChar { c -> c.titlecase() } }).joinToString("\n"),
                 collision = when (t.text("rty")) { "1" -> Collision.STOP_OLD; "2" -> Collision.PARALLEL; else -> Collision.SKIP_NEW },
                 priority = (t.text("pri")?.toIntOrNull() ?: 5).coerceIn(0, 50), keepAwake = t.text("stayawake") == "true",
+                // The original lists every task that runs in a notification, and writes this down only for one that's left out.
+                showRunning = t.text("showinnot") != "false",
             )
         }
         here = emptyMap()
-        val scenes = TaskerScenes(::tr, ::icon, ICONS.values) { notes += it }
+        /** Rows of a list and buttons in a bar could run one action each without a task. Here that takes a small one. */
+        fun small(name: String, project: String, does: List<Pair<Cond?, Element>>, then: String?): String {
+            here = local(does.mapNotNull { it.second.text("code")?.toIntOrNull() }, true)
+            val steps = does.flatMap { (c, a) -> step(a) { n, title -> notes += "$name, $title: $n" }.map { s -> if (c == null) s else s.copy(cond = s.cond?.let { Cond.Group(GroupMode.ALL, listOf(c, it)) } ?: c) } } + listOfNotNull(then?.let { Step(type = "flow.run_task", args = mapOf("task" to it, "pass" to "true")) }); here = emptyMap()
+            return TaskDef(name = name, projectId = project, order = tasks.size + extraTasks.size, steps = steps, icon = "touch", collision = Collision.PARALLEL).also { extraTasks += it }.id
+        }
+        val scenes = TaskerScenes(::tr, ::icon, ICONS.values, ::small, root.kids("Task").associateBy { it.text("id").orEmpty() }) { notes += it }
         val screens = root.kids("Scene").mapIndexed { i, s -> scenes.read(s, i, owner(s.text("nme").orEmpty()) { it.screens }, taskIds) }
         extras(root)
         val vars = root.kids("Variable").mapNotNull { v -> val n = v.text("n") ?: return@mapNotNull null; cleanName(n) to (v.text("v") ?: "") }.toMap()
@@ -257,7 +267,7 @@ class TaskerImport(
                 // An empty weekday list has to be written down, because the form starts with Monday to Friday.
                 TriggerNode.Leaf(type = "time.day", args = args.filter { (k, v) -> k == "days" || v.isNotEmpty() }, invert = invert)
             }
-            "Loc" -> TriggerNode.Leaf(type = "place.near", args = mapOf("place" to "${e.text("lat")},${e.text("long")}", "radius" to (e.text("rad")?.toDoubleOrNull()?.toInt() ?: 100).coerceAtLeast(30).toString()), invert = invert)
+            "Loc" -> TriggerNode.Leaf(type = "place.near", args = mapOf("place" to "${e.text("lat")},${e.text("long")}", "radius" to (e.text("rad")?.toDoubleOrNull()?.toInt() ?: 100).coerceAtLeast(30).toString()) + source(e)?.let { mapOf("source" to it) }.orEmpty(), invert = invert)
             "App" -> TriggerNode.Leaf(type = "app.open", args = mapOf("app" to e.kids().filter { it.tagName.matches(Regex("pkg\\d+")) }.joinToString(",") { it.textContent }), invert = invert)
             "State", "Event" -> {
                 val kind = if (e.tagName == "State") TriggerKind.STATE else TriggerKind.EVENT; val code = e.text("code")?.toIntOrNull() ?: -1; val raw = raw(e)
@@ -275,6 +285,12 @@ class TaskerImport(
         }
     }
 
+    /** A place could be found by satellite, by network or, unless somebody switched one off, by both. */
+    private fun source(e: Element): String? {
+        fun off(word: String) = e.kids().any { it.tagName.contains(word, true) && it.textContent.trim().lowercase() in setOf("false", "0") }
+        val gps = off("gps"); val net = off("net"); return if (gps == net) null else if (net) "gps" else "network"
+    }
+
     private fun clock(h: String?, m: String?): String? {
         if (h == null && m == null) return null
         val hh = h?.toIntOrNull() ?: 0; val mm = m?.toIntOrNull() ?: 0
@@ -286,7 +302,7 @@ class TaskerImport(
     /** Names a task reads that nothing sets, which usually means a result is called something else here. */
     private fun unset(t: TaskDef, all: List<TaskDef>, flows: List<FlowDef>): TaskDef {
         if (all.any { x -> x.steps.any { it.args["pass"] == "true" } } || t.steps.any { it.type in setOf("code.js", "code.js_file", "code.java", "fl.plugin", "import.unknown", "flow.anchor") }) return t
-        val set = hashSetOf("par1", "par2", "evtprm", "value", "element", "screen", "timer", "err", "errmsg", "flowname", "item", "caller", "priority", "qtime", "tasker_current_action_number"); set += t.params.map { it.name }
+        val set = hashSetOf("par1", "par2", "evtprm", "value", "element", "screen", "event", "index", "selected", "selected_index", "old_value", "focused", "key_code", "timer", "err", "errmsg", "flowname", "item", "caller", "priority", "qtime", "tasker_current_action_number", "launch_data"); set += t.params.map { it.name }
         fun add(fields: List<Field>, outs: List<Output>, args: Map<String, String>) { set += outs.map { it.name }; fields.filter { it.type == FieldType.VARIABLE }.forEach { f -> set += cleanName(args[f.key] ?: f.default).substringBefore('(') } }
         t.steps.forEach { s -> actions.find(s.type)?.spec?.let { add(it.fields, it.outputs, s.args) }; if (s.type == "var.set_many") Regex("[A-Za-z][A-Za-z0-9_]*").findAll(s.args["names"].orEmpty()).forEach { set += it.value }; if (s.type == "var.match") Regex("(?:[$#]|\\?<)([A-Za-z]+)").findAll(s.args.values.joinToString(" ")).forEach { set += it.groupValues[1] } }
         flows.filter { it.enterTaskId == t.id || it.exitTaskId == t.id }.forEach { f -> f.trigger.leaves().forEach { l -> given[l.id].orEmpty().forEach { set += it.name }; if (l.type in setOf("net.http", "sys.intent", "fl.command", "plugin.state", "plugin.event", "import.unknown")) return t } }

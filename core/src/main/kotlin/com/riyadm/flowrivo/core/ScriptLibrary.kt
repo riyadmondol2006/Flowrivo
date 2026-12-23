@@ -91,6 +91,8 @@ function stopTask(e){__f.stop(!!e);exit()}
             GONE.forEach { (n, why) -> append("function $n(){${if (why.isEmpty()) "return true" else "__f.log('$n: $why');return false"}}\n") }
         }
     }
+    internal val gone: Map<String, String> get() = GONE
+    internal val conversions: List<String> get() = CONVERT.split(',').map { it.substringBefore(':') }
     val names: List<String> get() = functions.map { it.name } + GONE.keys + Regex("^function ([a-z]\\w*)", RegexOption.MULTILINE).findAll(BASE).map { it.groupValues[1] } + "exit"
 
     private val WORDS = "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield await fl window document arguments eval undefined".split(' ').toSet()
