@@ -36,7 +36,7 @@ def audit(name,dp,t=None):
         if (h<47.5 or w<47.5) and not cut and y1<H-2 and h>4: bad.append(f'{name}: {w:.0f}x{h:.0f} dp "{who[:40]}"')
         if nav and nav[3]-nav[1]<nav[2]-nav[0] and y0<nav[1]<y1-4 and not cut and not any(s[1]<=y0 and s[3]>=nav[1] and s[0]<=x0 and s[2]>=x1 for s in scrolls): bad.append(f'{name}: under the navigation bar "{who[:40]}" {n.get("bounds")} bar {nav}')
     return bad
-def page(p,wait=1.2): sh(f'am start -n {P}/{C}.ui.MainActivity --es page {p}'); time.sleep(wait)
+def page(p,wait=1.2): sh(f'cmd statusbar collapse; am start -n {P}/{C}.ui.MainActivity --es page {p}'); time.sleep(wait)
 def find(k,t=None,nth=0):
     l=[n for n in (tree() if t is None else t).iter('node') if k in (n.get('text'),n.get('content-desc'))]; return box(l[nth]) if len(l)>nth else None
 def tap(k,wait=1.0,nth=0,ms=0):

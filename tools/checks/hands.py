@@ -1,5 +1,5 @@
 """Every kind of picker, nested conditions, import review, sharing, search, Health check, recipes, one action, folding: used by hand, then read back.
-Run seed.py first. Usage: hands.py <port> <token file> <serial> [pick,cond,import,share,search,health,recipes,one,fold,split,order]   Pictures: shots/hd-*"""
+Run seed.py first. Usage: hands.py <port> <token file> <serial> [mix,pick,cond,import,share,search,health,recipes,one,fold]   Pictures: shots/hd-*"""
 from ui import *
 W=lambda: api('/api/workspace')
 def args(t,i=0): return [x for x in W()['tasks'] if x['id']==t][0]['steps'][i].get('args',{})
@@ -22,12 +22,15 @@ if on('pick'):
         if not find('aa-note.txt'): tap('Show roots') and tap('Downloads',1.5)
         tap('aa-note.txt',2)
     def folder():
-        if not find('aa-folder'): tap('Show roots') and tap('Downloads',1.5)
+        if not find('aa-folder'): tap('Download',1.5)
         tap('aa-folder',1.5); (tap('USE THIS FOLDER',1.5) or tap('Use this folder',1.5)); (tap('ALLOW',1.5) or tap('Allow',1.5))
+    def sound():
+        if tap('Pixel Sounds',2): t=texts(); shot('hd-sound2'); tap(t[4] if len(t)>4 else t[-1],1.5); tap('Save',1.5) or tap('Done',1.5) or sh('input keyevent 4')
+        else: tap(texts()[4],1); tap('OK',1.5)
     field('APP',None,lambda: tap('Search apps',.6) and typ('Chrome') is None and tap('Chrome',1.5,nth=0 if not find('Chrome',nth=1) else 1),lambda v: 'chrome' in v)
     field('ICON',None,lambda: tap('moon',1.5) or tap('star',1.5),lambda v: v in ('moon','star')); field('COLOR','Pick a colour',lambda: tap('Purple') and tap('OK',1.2),lambda v: v.upper()=='#8E24AA')
     field('TIME','Pick a time',lambda: tap('Type it') and tap('OK',1.2),lambda v: re.match(r'\d\d:\d\d',v)) if first('TIME')[0] else None
-    field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder')); field('SOUND','Choose a sound',lambda: (tap([t for t in texts() if t not in ('Ringtones','None','Cancel','OK','Default ringtone','Add ringtone')][3],1)) and tap('OK',1.5),lambda v: v.startswith('content:'))
+    field('FILE','Browse',doc,lambda v: v.endswith('aa-note.txt')); field('FOLDER','Browse',folder,lambda v: v.endswith('aa-folder')); field('SOUND','Choose a sound',sound,lambda v: v.startswith('content:'))
     field('CONTACT','Choose a contact',lambda: tap('Ada Tester',2),lambda v: '555' in v.replace('-','')); field('PLACE','Pick on a map',lambda: (time.sleep(2),sh('input tap 540 1300'),time.sleep(1.5),shot('hd-map'),tap('Done',1.5)),lambda v: ',' in v) if first('PLACE')[0] else None
     trig('hw','net.wifi'); tap(title('net.wifi',True),1.5); shot('hd-wifi'); u=[t for t in texts() if t.startswith('Use "')]; tap(u[0]) if u else print('note: no Wi-Fi name to offer here'); tap('Done',1); print('     wifi',targs('hw'))
     trig('hb','net.bt_connected'); tap(title('net.bt_connected',True),1.5); shot('hd-bluetooth'); tap('Back')
@@ -62,9 +65,11 @@ if on('recipes'):
         shot('hd-r-'+i); tap('Add and turn on',2); expect(f'recipe {i} makes a flow that is on',lambda: len(W()['flows'])==n+1 and [f for f in W()['flows'] if f.get('order')==max(x.get('order',0) for x in W()['flows'])][-1].get('enabled',True),5)
     add('shake'); add('charged'); add('morning'); add('webhook'); add('forward',[('To address','https://example.com/t')]); add('car',[("Car's Bluetooth",'MyCar')]); add('cleanup'); add('work',[('Work','23.8,90.4')])
 if on('one'):
-    n=len(W()['tasks']); page('tasks',1.5); tap('Sort and select'); shot('hd-menu'); tap('Run one action',1.5); [tap(x) for x in texts() if x.startswith('Search ')][:1]; typ('Set variable'); sh('input keyevent 111'); time.sleep(.8); tap('Set variable',1.5,nth=1) or tap('Set variable',1.5); tap('Variable'); typ('OneShot'); tap('To'); typ('42'); sh('input keyevent 111'); time.sleep(.5); shot('hd-one'); tap('Run it',2); expect('one action runs without a task',lambda: api('/api/variables').get('OneShot')=='42' and len(W()['tasks'])==n,5); expect('and says so',lambda: 'Worked the last time' in words(tree()),5); shot('hd-one2'); tap('Make it a task',2); expect('and can be kept',lambda: len(W()['tasks'])==n+1,4)
+    n=len(W()['tasks']); page('tasks',1.5); tap('Sort and select'); shot('hd-menu'); tap('Run one action',1.5); [tap(x) for x in texts() if x.startswith('Search ')][:1]; typ('Set variable'); sh('input keyevent 111'); time.sleep(.8); tap('Set variable',1.5,nth=1) or tap('Set variable',1.5); tap('Variable'); typ('OneShot'); tap('Value'); typ('42'); sh('input keyevent 111'); time.sleep(.5); shot('hd-one'); tap('Run it',2); expect('one action runs without a task',lambda: api('/api/variables').get('OneShot')=='42' and len(W()['tasks'])==n,5); expect('and says so',lambda: 'Worked the last time' in words(tree()),5); shot('hd-one2'); tap('Make it a task',2); expect('and can be kept',lambda: len(W()['tasks'])==n+1,4)
 if on('fold'):
-    page('task/tnight',2); hold('Do Not Disturb'); tap('More'); shot('hd-stepmenu'); expect('a step can run on its own',lambda: says('Run only this'),3); sh('input keyevent 4'); sh('input keyevent 4'); time.sleep(.6); page('task/tnight',1); l=[t for t in ('Fold If','Fold For each') if tap(t,1)]; shot('hd-fold'); expect('folding hides what is inside',lambda: not says('Notification') and says('folded'),4)
+    page('task/tnight',2); hold('Do Not Disturb'); tap('More'); shot('hd-stepmenu'); expect('a step can run on its own',lambda: says('Run only this'),3); sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); l=[t for t in ('Fold If','Fold For each') if tap(t,1)]; shot('hd-fold'); expect('folding hides what is inside',lambda: not says('Notification') and says('folded'),4)
     b=find('Drag to move If'); c=find('Drag to move For each'); before=[s['type'] for s in [t for t in W()['tasks'] if t['id']=='tnight'][0]['steps']]
     if b and c: x=(b[0]+b[2])//2; y=(b[1]+b[3])//2; z=(c[1]+c[3])//2; sh(f'input motionevent DOWN {x} {y}'); [sh(f'input motionevent MOVE {x} {y+(z-y+50)*i//8}') for i in range(1,9)]; sh(f'input motionevent UP {x} {z+50}'); time.sleep(1.2)
     k=lambda: [s['type'] for s in [t for t in W()['tasks'] if t['id']=='tnight'][0]['steps']]; expect('a folded If moves with everything in it',lambda: k().index('flow.for')<k().index('flow.if')<k().index('flow.endif') and sorted(k())==sorted(before) and k()[-1]=='flow.endif',4); tap('More'); tap('Unfold everything',1); expect('and unfolds',lambda: says('Notification'),3); tap('Set variable',1.2); sh('input swipe 500 1700 500 700 300'); time.sleep(.6); shot('hd-label'); tap('Pick a colour'); tap('Red'); tap('OK',1); expect('a label takes a colour',lambda: 'E53935' in json.dumps(W()['tasks']),4); tap('Done',1); shot('hd-labelled')
+if on('mix'):
+    page('task/tnight',2); hold('Do Not Disturb'); page('task/tday',2); expect('another task opens without the first one\'s ticks',lambda: not says('1 selected') and says('Back to normal'),4); page('flow/fnight',1.5); page('flow/fcar',1.5); page('home',1); expect('and no name was changed',lambda: {'Wind down','Back to normal'}<={t['name'] for t in W()['tasks']} and {'Quiet nights','In the car'}<={f['name'] for f in W()['flows']},3)
