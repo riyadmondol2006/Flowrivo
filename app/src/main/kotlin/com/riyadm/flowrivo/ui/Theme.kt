@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -76,3 +77,6 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
 fun lightBars(w: android.view.Window, v: android.view.View, light: Boolean) = androidx.core.view.WindowCompat.getInsetsController(w, v).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
 /** Tells Android which theme was chosen, so the splash screen matches it too. */
 fun chooseNight(c: android.content.Context, theme: String) { if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (theme) { "dark" -> android.app.UiModeManager.MODE_NIGHT_YES; "light" -> android.app.UiModeManager.MODE_NIGHT_NO; else -> android.app.UiModeManager.MODE_NIGHT_AUTO }) }
+
+/** [c] nudged towards [ink] until it reads well on [back]. People pick colours for their meaning, not for how they look in both themes. */
+fun readable(c: Color, back: Color, ink: Color): Color { fun ok(x: Color): Boolean { val a = x.luminance() + .05f; val b = back.luminance() + .05f; return maxOf(a, b) / minOf(a, b) >= 4.5f }; for (i in 0..10) { val x = lerp(c.copy(alpha = 1f), ink, i / 10f); if (ok(x)) return x }; return ink }
