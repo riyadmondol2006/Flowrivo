@@ -87,8 +87,9 @@ def publish(topic,text):
         if subs: d=len(topic).to_bytes(2,'big')+topic.encode()+text.encode(); c.sendall(bytes([0x30,len(d)])+d)
 def curl(path,*a): return subprocess.run(['curl','-s','-m','12',*a,f'localhost:{HTTP}{path}'],capture_output=True,text=True).stdout
 def read_all():
-    """Marks every text as read. Only the texting app may, or the shell once it's let in."""
-    q="content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'"; root(q) if sdk>=29 else sh('appops set com.android.shell WRITE_SMS allow; '+q)
+    """Marks every text as read. Before Android 10 only the texting app may, so there it goes straight into the database, and another text makes the phone look."""
+    if sdk>=29: return root("content update --uri content://sms/inbox --bind read:i:1 --where 'read=0'")
+    root("sqlite3 /data/user_de/0/com.android.providers.telephony/databases/mmssms.db 'update sms set read=1'"); con('sms send 5550009 nothing')
 def step(kind,args={}): return run('w '+kind,[[kind,args]],t=30)
 def data_sms(port,text):
     d=text.encode(); ud=bytes([6,5,4])+port.to_bytes(2,'big')+b'\0\0'+d; con('sms pdu '+(b'\x00\x44\x04\x81\x55\x55\x00\x04'+bytes([0x62,0x21,0x32,0x01,0x01,0x01,0x00])+bytes([len(ud)])+ud).hex())
