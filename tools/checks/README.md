@@ -9,6 +9,10 @@ T="18735 $HOME/.cache/flowrivo-build/token-emulator-5582 emulator-5582"
 python3 tools/checks/flows.py $T                      # the engine
 python3 tools/checks/doors.py $T web,share,gate       # everything outsiders could use
 python3 tools/checks/elements.py $T                   # every screen element in every window style
+python3 tools/checks/seed.py $T                       # a few flows and tasks to look at, for the next two
+python3 tools/checks/ui.py $T phone,tiny,big,land     # every page at every size: names, target sizes, system bars
+python3 tools/checks/state.py $T                      # edits survive a turn, a theme change and the app being killed
+python3 tools/checks/panels.py $T                     # web pages, videos and typing in pages, dialogs and floating panels
 python3 tools/device_test.py tools/cases.json ${T% *} # actions
 ```
 
