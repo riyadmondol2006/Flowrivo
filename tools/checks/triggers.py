@@ -269,6 +269,8 @@ if __name__=='__main__':
     if which is None: print('not covered:',{t['id'] for t in specs}-{c.id for c in CASES} or 'none')
     print('kinds without an ending check:',[t['id'] for t in specs if t['kind']=='STATE' and any(c.id==t['id'] for c in todo) and not any(c.off or c.why for c in todo if c.id==t['id'])])
     t0=time.time(); setup()
+    # What the setup chose for the phone goes back too: our keyboard and assistant change what other steps do.
+    atexit.register(lambda:sh(f'k=$(ime list -s | grep -v {P} | head -1); [ -n "$k" ] && ime set $k; '+(f'cmd role remove-role-holder android.app.role.ASSISTANT {P}; cmd role remove-role-holder android.app.role.CALL_SCREENING {P}' if sdk>=29 else 'settings delete secure voice_interaction_service; settings delete secure assistant')))
     atexit.register(lambda:(sh('dumpsys battery reset; dumpsys deviceidle unforce; settings put global low_power 0; svc wifi enable; svc data enable; settings put global overlay_display_devices ""; cmd uimode night no; wm dismiss-keyguard; locksettings set-disabled true'),access(),work(0),unevent(),air(0) if sh('settings get global airplane_mode_on')=='1' else None))
     api('/api/variables','PUT',{**{f'T{k}{c.i}':'0' for c in CASES for k in 'nx'},'Tdays':str(int(sh('date +%u'))%7+1),'Tcell':'none','Tssid':'nowhere','Tmb':'900000','Tnfc':'on','Tuser':'77','Tq':'1','Tset':'old','Tother':'0'})
     task('tlong',[('flow.wait',{'s':'3'})]); flow('tother',[leaf('var.is',{'name':'Tother','op':'EQ','value':'1'})]); run('screen',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':'scrcheckpanel','name':'Checkpanel','mode':'DIALOG','root':{'id':'r','type':'column','children':[{'id':'e','type':'text','name':'e','props':{'text':'hi'}}]}}]})}]])

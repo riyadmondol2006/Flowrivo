@@ -61,6 +61,9 @@ python3 tools/device_test.py tools/cases-all.json 18782 ~/.cache/flowrivo-build/
 - The device has to be awake, unlocked and online. Airplane mode left on by somebody else fails the network cases.
 - `fakes.py` stands in for web servers, MQTT, Home Assistant, AI services and Google Drive, on this computer only. It uses ports 18300 to 18302. `FAKES=18310` moves them, so two devices can run at the same time.
 - "Through a shell" talks to the device's own adbd at port 5555. If nothing listens there, run `adb -s $S tcpip 5555` first.
+  The Android 8.1 emulator never listens there itself. `adb -s emulator-5594 reverse tcp:5555 tcp:5595` leads its port back to it through this computer.
+- Run nothing beside checks that touch the screen. Everything that reads the screen with `uiautomator` switches accessibility services off for that moment, and the steps of another check then fail with "Turn on Flowrivo's accessibility service".
+- Up to Android 9, a window from an app in the background comes five seconds late after Home was pressed.
 - "Without permissions" takes every permission away and gives them back. If it's cut short, run `setup` again.
 - No case sends a text, places a call or signs in to a real account. The top of `device_test.py` explains the format.
 
