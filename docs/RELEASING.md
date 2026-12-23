@@ -2,6 +2,8 @@
 
 Every push to `main` becomes a release by itself. `.github/workflows/release.yml` runs the tests and lint, builds the app, signs it, and publishes it on the [releases page](https://github.com/riyadmondol2006/Flowrivo/releases). Phones that have Flowrivo find it there within a day, or at once with **More, About, Check for updates**.
 
+A release holds `Flowrivo.apk`, the same file with the version in its name, `SHA256SUMS.txt`, and `update.json`, which is what the app reads. Don't take that one away.
+
 ## The version
 
 `1.0.270` is `major.minor` from [version.properties](../version.properties), and the number of commits. The number of commits is also Android's version code, so it only ever goes up. Raise `major` or `minor` by hand when a release deserves it.

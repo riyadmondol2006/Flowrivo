@@ -38,6 +38,9 @@ $NEWS
 SHA-256 of the file: \`$SUM\`
 SHA-256 of the signing certificate: \`$CERT\`
 N
+# What the app reads to find out about this release, in the words of GitHub's own interface.
+jq -n --arg tag "$TAG" --rawfile body "$OUT/notes.md" --arg url "https://github.com/$REPO/releases/download/$TAG/Flowrivo.apk" --argjson size "$(stat -c %s "$APK")" --arg sum "sha256:$SUM" \
+  '{tag_name: $tag, body: $body, assets: [{name: "Flowrivo.apk", browser_download_url: $url, size: $size, digest: $sum}]}' > "$OUT/update.json"
 cat "$OUT/notes.md"; [ -n "${DRY:-}" ] && exit 0
-gh release create "$TAG" -R "$REPO" --target "$(git rev-parse HEAD)" --title "Flowrivo $NAME" --notes-file "$OUT/notes.md" --latest "$OUT/Flowrivo.apk" "$OUT/Flowrivo-$NAME.apk" "$OUT/SHA256SUMS.txt"
+gh release create "$TAG" -R "$REPO" --target "$(git rev-parse HEAD)" --title "Flowrivo $NAME" --notes-file "$OUT/notes.md" --latest "$OUT/Flowrivo.apk" "$OUT/Flowrivo-$NAME.apk" "$OUT/SHA256SUMS.txt" "$OUT/update.json"
 rm -rf "$OUT"

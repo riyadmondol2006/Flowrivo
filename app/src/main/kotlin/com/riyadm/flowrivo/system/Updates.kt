@@ -105,12 +105,17 @@ object Updates {
         if (!quiet) state.value = Checking
         try {
             val from = if (BuildConfig.DEBUG) hub.prefs.updateFrom.ifBlank { null } else null
-            val r = Release.read(get(from ?: "https://api.github.com/repos/${BuildConfig.REPO}/releases/latest")); hub.prefs.updateLast = System.currentTimeMillis()
+            val r = Release.read(from?.let(::get) ?: newest()); hub.prefs.updateLast = System.currentTimeMillis()
             val new = r?.takeIf { Release.newer(it.version, BuildConfig.VERSION_NAME) }; state.value = if (new == null) Idle else Found(new)
             if (quiet && new != null && hub.prefs.updateTold != new.version) { hub.prefs.updateTold = new.version; hub.notices.updateFound(new.version) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) state.value = Failed(words(e), null) }
     }
 
+    /**
+     * Each release describes itself in a small file. GitHub's own interface says the same, but answers only sixty times an hour per
+     * internet address, and on mobile networks thousands of phones share one.
+     */
+    private fun newest(): String = try { get("$HOME/releases/latest/download/update.json") } catch (e: StepFailure) { get("https://api.github.com/repos/${BuildConfig.REPO}/releases/latest") }
     private fun get(url: String): String = client(30).newCall(Request.Builder().url(url).header("Accept", "application/vnd.github+json").header("User-Agent", "Flowrivo").build()).execute().use { a ->
         when (a.code) { 200 -> a.body.string(); 404 -> throw StepFailure("There's no release to download yet"); 403, 429 -> throw StepFailure("GitHub is busy. Try again in an hour"); else -> throw StepFailure("GitHub answered with error ${a.code}. Try again later") }
     }
