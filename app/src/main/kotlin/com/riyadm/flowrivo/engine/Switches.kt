@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The switches Android keeps for itself, which a flow can put back when it ends: Wi-Fi, Bluetooth, mobile data, airplane mode,
- * dark theme, Battery Saver, location, NFC and the screen saver. Any app may read them. Changing one takes a shell, or for some
+ * dark theme, car mode, Battery Saver, location, NFC and the screen saver. Any app may read them. Changing one takes a shell, or for some
  * the secure settings permission. One that can't be read is never touched, and without a way to change them they stay as they are.
  */
 object Switches {
@@ -49,6 +49,8 @@ object Switches {
         AIRPLANE, WIFI, BLUETOOTH,
         Switch("data", "mobile data", { @Suppress("MissingPermission") getSystemService(TelephonyManager::class.java).let { if (it.simState == TelephonyManager.SIM_STATE_READY) (if (it.isDataEnabled) 1 else 0) else null } }, { "svc data ${word(it)}" }),
         DARK,
+        // Nobody needs a shell for this one.
+        Switch("car", "car mode", { if (night().currentModeType == android.content.res.Configuration.UI_MODE_TYPE_CAR) 1 else 0 }, { "cmd uimode car ${if (it == 1) "yes" else "no"}" }) { v -> night().run { if (v == 1) enableCarMode(0) else disableCarMode(0); true } },
         // The setting changes at once, the phone follows a moment later. While it charges, the phone may not follow at all, so that's what counts in the end.
         Switch("saver", "Battery Saver", { Settings.Global.getInt(contentResolver, "low_power", if (getSystemService(PowerManager::class.java).isPowerSaveMode) 1 else 0) }, { "settings put global low_power $it" }, holds = { v -> getSystemService(PowerManager::class.java).isPowerSaveMode == (v == 1) }) { v -> secret() && Settings.Global.putInt(contentResolver, "low_power", v) },
         Switch("loc", "location", { @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 28) (if (getSystemService(LocationManager::class.java).isLocationEnabled) 3 else 0) else Settings.Secure.getInt(contentResolver, Settings.Secure.LOCATION_MODE) }, { v ->

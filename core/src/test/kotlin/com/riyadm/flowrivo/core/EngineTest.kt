@@ -242,6 +242,7 @@ class ImportTest {
         assertTrue(read(file("", 37)).tasks.single().showRunning); assertFalse(read(file("", 37, "<showinnot>false</showinnot>")).tasks.single().showRunning); assertFalse(TaskDef(name = "New").showRunning)
         val without = read(file("", 425)); assertFalse(without.flows.single().restoreOnExit); assertTrue(without.notes.any { "put Wi-Fi back" in it })
         val with = read(file("", 425), true); assertTrue(with.flows.single().restoreOnExit); assertTrue(with.notes.none { "back when it ended" in it })
+        val car = read(file("", 988)); assertTrue("car mode needs no shell", car.flows.single().restoreOnExit); assertTrue(car.notes.none { "back when it ended" in it })
         // No shell can put a hotspot back the way it was, so that one still gets its note.
         val spot = read(file("", 113), true); assertFalse(spot.flows.single().restoreOnExit); assertTrue(spot.notes.any { "the hotspot" in it })
     }
