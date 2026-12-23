@@ -207,9 +207,11 @@ private const val ALONE = "<meta http-equiv=\"Content-Security-Policy\" content=
                 gate.go(); return false
             }
             override fun onPageStarted(v: WebView?, u: String?, i: android.graphics.Bitmap?) { gate.here() }
+            /** Steps inside one page, such as back over a "#part", never start a page. */
+            override fun doUpdateVisitedHistory(v: WebView?, u: String?, again: Boolean) { gate.here() }
             override fun onPageFinished(v: WebView?, u: String?) = loaded(u.orEmpty()) }
         addJavascriptInterface(object { @Suppress("unused") @android.webkit.JavascriptInterface fun command(s: String) { if (gate.open) hub.signals.commands.tryEmit(s to "Web element") } }, "flowrivo"); webChromeClient = com.riyadm.flowrivo.actions.Scripts.dialogs(hub); if (runs != null && html.isNotBlank()) addJavascriptInterface(com.riyadm.flowrivo.actions.ScreenBridge(hub, runs) { gate.open }, "__f") } }, m, onRelease = { gate.view = null; it.destroy() }) { v ->
         val k = url + html; if (gate.shown != k) { gate.shown = k; if (html.isNotBlank() || url.isNotBlank()) gate.go(); if (html.isNotBlank()) v.loadDataWithBaseURL(OWN_PAGE, if (runs != null) "$ALONE<script>${ScriptLibrary.js}var tk=window;function exit(){}</script>$html" else html, "text/html", "utf-8", OWN_PAGE) else if (url.isNotBlank()) v.loadUrl(home) }
-        if (orders.isNotEmpty()) take().forEach { cmd -> val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); if (a == "back" && v.canGoBack() || a == "forward" && v.canGoForward() || a !in setOf("back", "forward", "reload", "stop", "find", "js")) gate.go(); when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> v.stopLoading(); "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
+        if (orders.isNotEmpty()) take().forEach { cmd -> val a = cmd.substringBefore('|'); val q = cmd.substringAfter('|').substringBeforeLast('|'); if (a == "back" && v.canGoBack() || a == "forward" && v.canGoForward() || a !in setOf("back", "forward", "reload", "stop", "find", "js")) gate.go(); when (a) { "back" -> v.goBack(); "forward" -> v.goForward(); "reload" -> v.reload(); "stop" -> { v.stopLoading(); gate.here() }; "find" -> v.findAllAsync(q); "js" -> v.evaluateJavascript(q, null); else -> v.loadUrl(q) } }
     }
 }

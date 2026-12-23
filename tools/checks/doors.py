@@ -42,7 +42,7 @@ if on('ask'):
 if on('gate'):
     import http.server,threading
     class H(http.server.BaseHTTPRequestHandler):
-        def do_GET(s): b=b"<html><body>stranger<script>flowrivo.command('stranger '+location.hash)</script></body></html>"; s.send_response(200); s.send_header('Content-Type','text/html'); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)
+        def do_GET(s): b=b"<html><body>stranger<script>let say=()=>flowrivo.command('stranger '+location.hash);say();addEventListener('hashchange',say)</script></body></html>"; s.send_response(200); s.send_header('Content-Type','text/html'); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)
         def log_message(s,*a): seen.append(s.path)
     seen=[]; srv=http.server.HTTPServer(('127.0.0.1',18099),H); threading.Thread(target=srv.serve_forever,daemon=True).start(); subprocess.run(A+['reverse','tcp:18099','tcp:18099'],capture_output=True); U='http://localhost:18099/'
     task('tcmd',[('var.set',{'name':'Tcmd','to':'%Tcmd [%command]'})]); setv(Tcmd=''); flow('fcmd',[leaf('fl.command',{'command':'*'})],'tcmd')
@@ -54,6 +54,8 @@ if on('gate'):
         run('hide',[['scr.hide',{'screen':'Gate'+n}]],t=15); time.sleep(1); print('    ',n,r.get('status'),r.get('message'),'page loads:',len(seen)-k)
     v=var('Tcmd') or ''; print('     commands:',v); same=lambda n,c: print('ok  ' if c else 'FAIL',n,flush=True)
     same('only chosen pages can send commands','[own]' in v and '[hop]' in v and '#open' in v and '#shut' not in v and '#hop' not in v); setv(Tcmd='')
+    # A step inside one page starts no page, and the page may still speak afterwards.
+    run('show',[['scr.show',{'screen':'GateOpen'}]],t=15); time.sleep(3); run('step',[['scr.web',{'screen':'GateOpen','element':'web','do':'url','value':U+'#step'}]],t=15); time.sleep(2); v=var('Tcmd') or ''; same('a page may speak after a step inside itself','#step' in v); run('hide',[['scr.hide',{'screen':'GateOpen'}]],t=15); setv(Tcmd='')
     # Which script runs first is a matter of luck, so luck gets several tries.
     for n in range(6): run('show',[['scr.show',{'screen':'GateHop'}]],t=15); time.sleep(2.5); run('hide',[['scr.hide',{'screen':'GateHop'}]],t=15); time.sleep(.5)
     v=var('Tcmd') or ''; same(f"a stranger's page never gets through, {v.count('[hop]')} of 6 of our own did",'stranger' not in v and v.count('[hop]')==6); setv(Tcmd='',Tpow='-')
