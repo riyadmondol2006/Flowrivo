@@ -42,6 +42,8 @@ if on('switches'):
     c=cycle('without a shell',[('loc.mode',{'mode':'off'}),('sys.saver',{'mode':'on'})]); ok('location and Battery Saver needed no shell',set(c)=={'loc','saver'},c)
     pref('adbEnabled','true'); r=run('ga',[['code.shell',{'cmd':'id','as':'shell'}]]); print('     shell:',msg(r)[:120],r.get('status'))
     c=cycle('with a shell',[('net.wifi',{'set':'off'}),('net.bluetooth',{'set':'toggle'}),('net.mobile',{'set':'off'}),('disp.dark',{'mode':'yes'}),('loc.mode',{'mode':'off'}),('sys.saver',{'mode':'on'}),('code.shell',{'cmd':'settings put secure screensaver_enabled 0','as':'shell'})]); ok('every switch was in it',{'wifi','bt','data','dark','loc','saver','dream'}<=set(c),c)
+    # Nothing comes after these two in the task, so Android has had no time to follow when it ends.
+    for i in range(3): c=cycle(f'the slow ones, {i+1}',[('net.mobile',{'set':'off'}),('sys.saver',{'mode':'on'})],settle=2); ok('both were in it',set(c)=={'data','saver'},c)
     c=cycle('airplane mode on',[('net.airplane',{'set':'on'})]); ok('airplane mode changed','air' in c,c)
     # Wi-Fi switched on again inside airplane mode has to come back as well.
     sh('cmd connectivity airplane-mode enable; sleep 3; svc wifi enable; sleep 4'); c=cycle('airplane mode off',[('net.airplane',{'set':'off'})]); ok('airplane mode changed back','air' in c,c); sh('cmd connectivity airplane-mode disable'); time.sleep(3)

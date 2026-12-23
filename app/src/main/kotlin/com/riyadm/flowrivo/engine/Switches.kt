@@ -25,8 +25,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object Switches {
     private const val P = "sw."
-    /** [direct] changes it without a shell and says whether Android agreed. [shell] is the command that does the same. */
-    private class Switch(val key: String, val label: String, val read: Context.() -> Int?, val shell: (Int) -> String, val same: (Int, Int) -> Boolean = { a, b -> a == b }, val direct: Context.(Int) -> Boolean = { false })
+    /** [direct] changes it without a shell and says whether Android agreed. [shell] is the command that does the same. [holds] tells whether the phone really followed. */
+    private class Switch(val key: String, val label: String, val read: Context.() -> Int?, val shell: (Int) -> String, val same: (Int, Int) -> Boolean = { a, b -> a == b }, val holds: Context.(Int) -> Boolean = { true }, val direct: Context.(Int) -> Boolean = { false })
 
     private fun word(v: Int) = if (v == 1) "enable" else "disable"
     private fun Context.secret() = has("android.permission.WRITE_SECURE_SETTINGS")
@@ -49,7 +49,8 @@ object Switches {
         AIRPLANE, WIFI, BLUETOOTH,
         Switch("data", "mobile data", { @Suppress("MissingPermission") getSystemService(TelephonyManager::class.java).let { if (it.simState == TelephonyManager.SIM_STATE_READY) (if (it.isDataEnabled) 1 else 0) else null } }, { "svc data ${word(it)}" }),
         DARK,
-        Switch("saver", "Battery Saver", { if (getSystemService(PowerManager::class.java).isPowerSaveMode) 1 else 0 }, { "settings put global low_power $it" }) { v -> secret() && Settings.Global.putInt(contentResolver, "low_power", v) },
+        // The setting changes at once, the phone follows a moment later. While it charges, the phone may not follow at all, so that's what counts in the end.
+        Switch("saver", "Battery Saver", { Settings.Global.getInt(contentResolver, "low_power", if (getSystemService(PowerManager::class.java).isPowerSaveMode) 1 else 0) }, { "settings put global low_power $it" }, holds = { v -> getSystemService(PowerManager::class.java).isPowerSaveMode == (v == 1) }) { v -> secret() && Settings.Global.putInt(contentResolver, "low_power", v) },
         Switch("loc", "location", { @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 28) (if (getSystemService(LocationManager::class.java).isLocationEnabled) 3 else 0) else Settings.Secure.getInt(contentResolver, Settings.Secure.LOCATION_MODE) }, { v ->
             if (Build.VERSION.SDK_INT >= 28) "settings put secure location_mode $v" else "settings put secure location_providers_allowed ${if (v == 1 || v == 3) "+" else "-"}gps; settings put secure location_providers_allowed ${if (v >= 2) "+" else "-"}network"
         }) { v -> @Suppress("DEPRECATION") (secret() && Settings.Secure.putInt(contentResolver, Settings.Secure.LOCATION_MODE, v)) },
@@ -61,6 +62,9 @@ object Switches {
     /** Everything a flow can put back, as it is now. */
     fun take(hub: Hub): Map<String, Int> = DeviceSnapshot.take(hub.app) + SWITCHES.mapNotNull { s -> s.now(hub.app)?.let { P + s.key to it } }
 
+    /** The same once a task is done. Android takes some switches, such as mobile data, on a detour, so a look right away could still see the old state. */
+    suspend fun after(hub: Hub): Map<String, Int> { delay(400); return take(hub) }
+
     /** Puts [values] back. Returns a line for the flow when Android didn't go along with a switch, or null when all is well. */
     suspend fun restore(hub: Hub, values: Map<String, Int>): String? {
         DeviceSnapshot.restore(hub.app, values.filterKeys { !it.startsWith(P) })
@@ -69,7 +73,7 @@ object Switches {
         suspend fun put(s: Switch, v: Int): Boolean {
             val was = s.now(hub.app) ?: return false; if (s.same(was, v)) return false
             if (!runCatching { s.direct(hub.app, v) }.getOrDefault(false)) { if (!shell) return false; try { hub.shell.run(s.shell(v)) } catch (e: CancellationException) { throw e } catch (e: Exception) { refused += s.label; return false } }
-            if (withTimeoutOrNull(6_000) { while (s.now(hub.app)?.let { s.same(it, v) } != true) delay(200) } == null) refused += s.label
+            if (withTimeoutOrNull(6_000) { while (s.now(hub.app)?.let { s.same(it, v) } != true || !runCatching { s.holds(hub.app, v) }.getOrDefault(true)) delay(200) } == null) refused += s.label
             return true
         }
         want.remove(AIRPLANE)?.let { v -> if (put(AIRPLANE, v)) { delay(2_500); if (v and 1 == 1) { want.putIfAbsent(WIFI, v shr 1 and 1); want.putIfAbsent(BLUETOOTH, v shr 2 and 1) } } }

@@ -239,7 +239,7 @@ class Engine(private val hub: Hub) {
             val before = if (f.restoreOnExit && on) Switches.take(hub).also { putBack.begin(f.id, it); if (!isOn(f.id)) putBack.end(f.id) } else null
             try { hub.execute(RunRequest(task, vars + mapOf("flowname" to f.name), f.name, f.id)) } finally {
                 if (before != null) {
-                    val back = putBack.finish(f.id, before, Switches.take(hub))
+                    val back = putBack.finish(f.id, before, Switches.after(hub))
                     if (back != null) Switches.restore(hub, back)?.let { note(f.id, it) } else if (isOn(f.id)) sp.edit().putString("keep.${f.id}", DeviceSnapshot.write(putBack.kept(f.id))).apply()
                 }
             }
