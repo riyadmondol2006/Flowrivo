@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
@@ -41,8 +43,11 @@ private val Dark = darkColorScheme(
 private val Onest = FontFamily(listOf(400, 500, 600, 700).map { Font(R.font.onest, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
 val Mono = FontFamily.Monospace
 
-private val Type = Typography().run {
-    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp)
+private val Type = type(androidx.compose.ui.text.style.TextAlign.Unspecified)
+/** The words are English whichever way the page runs, so in a right-to-left layout they keep their own direction but still line up on the right. */
+private val TypeRtl = type(androidx.compose.ui.text.style.TextAlign.Right)
+private fun type(align: androidx.compose.ui.text.style.TextAlign) = Typography().run {
+    fun TextStyle.o(w: FontWeight, size: Int, line: Int, track: Double = 0.0) = copy(textAlign = align, fontFamily = Onest, fontWeight = w, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val m = FontWeight.Medium; val s = FontWeight.SemiBold; val r = FontWeight.Normal
     Typography(displayLarge.o(s, 52, 58, -1.0), displayMedium.o(s, 42, 48, -.8), displaySmall.o(s, 34, 40, -.6), headlineLarge.o(s, 30, 36, -.5), headlineMedium.o(s, 26, 32, -.4), headlineSmall.o(s, 22, 28, -.2), titleLarge.o(s, 20, 26, -.1), titleMedium.o(m, 16, 22), titleSmall.o(m, 14, 20), bodyLarge.o(r, 16, 24), bodyMedium.o(r, 14, 20), bodySmall.o(r, 13, 18), labelLarge.o(m, 14, 20), labelMedium.o(m, 12, 16, .1), labelSmall.o(m, 11, 16, .2))
 }
@@ -59,5 +64,15 @@ fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable
     val f = FlowColors(s.tertiary, s.tertiaryContainer, s.primary, s.primaryContainer, if (dark) Color(0xFFBCC4FF) else Color(0xFF4B57A9), if (dark) Color(0xFF2B3470) else Color(0xFFDFE1FF), if (dark) Color(0xFFDFE1FF) else Color(0xFF141A4D), s.primary, s.error)
     // Focus has to be easy to see from across a room on a TV, so it's stronger than the default.
     val ripple = RippleConfiguration(rippleAlpha = androidx.compose.material.ripple.RippleAlpha(.16f, .24f, .08f, .1f))
-    CompositionLocalProvider(LocalFlow provides f, LocalRippleConfiguration provides ripple) { MaterialTheme(s, Shapes(RoundedCornerShape(6.dp), RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp)), Type, content) }
+    if (!forceDark) Dress(dark, s.background)
+    CompositionLocalProvider(LocalFlow provides f, LocalRippleConfiguration provides ripple) { MaterialTheme(s, Shapes(RoundedCornerShape(6.dp), RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp)), if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) TypeRtl else Type, content) }
 }
+
+/** Status bar icons and the window's own colour follow the theme chosen in Settings, which may not be the phone's. See-through windows are left alone, because another app shows behind them. */
+@Composable private fun Dress(dark: Boolean, back: Color) { val v = LocalView.current; val a = remember(v) { generateSequence(v.context) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity } ?: return
+    val solid = remember(a) { a.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent)).let { t -> !t.getBoolean(0, false).also { t.recycle() } } }
+    if (solid) SideEffect { a.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(back.toArgb())); lightBars(a.window, v, !dark) }
+}
+fun lightBars(w: android.view.Window, v: android.view.View, light: Boolean) = androidx.core.view.WindowCompat.getInsetsController(w, v).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+/** Tells Android which theme was chosen, so the splash screen matches it too. */
+fun chooseNight(c: android.content.Context, theme: String) { if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (theme) { "dark" -> android.app.UiModeManager.MODE_NIGHT_YES; "light" -> android.app.UiModeManager.MODE_NIGHT_NO; else -> android.app.UiModeManager.MODE_NIGHT_AUTO }) }
