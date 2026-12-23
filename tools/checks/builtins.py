@@ -11,7 +11,9 @@ emu('sms','send','5553333','built in'); time.sleep(8)
 # The emulator's thermometer makes up a reading whenever it's switched on, which Flowrivo throws away, and tells the truth only when it changes. So a flow keeps it on until all is read.
 flow('fbt',[leaf('sensor.temp',{'from':'0','to':'50'})]); time.sleep(3); emu('sensor','set','temperature','20'); time.sleep(1)
 for n,v in (('light','123'),('temperature','21'),('pressure','1001'),('humidity','44'),('magnetic-field','30:0:40')): emu('sensor','set',n,v)
-if len(emu('geo','fix','20.5','10.25'))==0: pass
+# Right after a restart no app has asked where the phone is, and there's no last place to tell.
+task('wh',[('loc.get',{'source':'gps','timeout':'20'})]); api('/api/run/wh','POST',{},1)
+for i in range(6): emu('geo','fix','20.5','10.25'); time.sleep(1)
 time.sleep(1); sh('am start -W -a android.settings.SETTINGS'); time.sleep(2)
 vol=lambda s:r'\d+'
 import zoneinfo,datetime
