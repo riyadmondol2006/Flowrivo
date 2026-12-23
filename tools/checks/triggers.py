@@ -99,8 +99,9 @@ def data_sms(port,text):
 # Airplane mode ends a call and stops the next one, and both happen in lanes of their own.
 RADIO=threading.Lock(); HELD=set()
 def hold(): RADIO.acquire(); HELD.add(threading.get_ident()) # until this check is over, see check()
+def talking(): return sh("dumpsys telephony.registry | grep -m1 -o 'mCallState=.'")[-1:]
 def alone(*f):
-    with RADIO: [x() for x in f]; until(lambda:'(IN_SERVICE)' in sh("dumpsys telephony.registry | grep -m1 -o 'mVoiceRegState=[^,]*'"),25)
+    with RADIO: until(lambda:talking()=='0',40); [x() for x in f]; until(lambda:'(IN_SERVICE)' in sh("dumpsys telephony.registry | grep -m1 -o 'mVoiceRegState=[^,]*'"),25)
 PLUG=lambda who:f'{H}/.Helper${who}|Check|'+json.dumps({'v':{'say':'hello'},'t':{'say':'s'}})
 D='/sdcard/flowcheck'
 
@@ -139,7 +140,9 @@ C('net.mqtt','net',lambda:publish('home/a/state','on fire'),want={'mqtt_topic':'
 for i in ('net.ethernet','net.bt_connected','net.bt_event','net.bt_near'): C(i,'none',why={'net.ethernet':'no cable network'}.get(i,'needs a real Bluetooth device'))
 C('net.nfc_tag','none',why='needs a tag',problem='This phone has no NFC')
 # --- calls, screen, apps and keys share one screen, so they take turns ---
-call=lambda s,n='5551234':con(f'gsm {s} {n}')
+def call(s,n='5551234'):
+    if s!='call': return con(f'gsm {s} {n}')
+    with RADIO: con(f'gsm call {n}'); until(lambda:talking()!='0',5) # From here on airplane mode waits for it to end.
 C('call.ringing','ui',lambda:call('call'),want={'call_number':'5551234'},number='555*'); C('call.active','ui',None,want={'call_type':'in','call_number':'5551234'},off=lambda:(call('accept'),time.sleep(3),call('cancel')),type='in',wait=5)
 C('call.started','ui',None,wait=3); C('call.ended','ui',None,wait=3); C('call.missed','ui',lambda:(call('call','5557777'),time.sleep(3),call('cancel','5557777')),want={'call_number':'5557777'})
 C('call.missed_unseen','ui',None,off=lambda:root("content update --uri content://call_log/calls --bind new:i:0 --where 'type=3'"),number='5557777'); C('call.active','ui',lambda:(hold(),root('am start -a android.intent.action.CALL -d tel:5550000')),off=lambda:sh('input keyevent 6'),want={'call_type':'out'},label='out',type='out')
