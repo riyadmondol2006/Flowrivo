@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -128,7 +129,7 @@ internal object PopupPage {
 }
 @Composable private fun WebPopup(html: String, close: () -> Unit) = Box(Modifier.fillMaxSize(), Alignment.Center) {
     // Beside the page and not around it, or a screen reader would take the page for one big button.
-    Box(Modifier.fillMaxSize().clickable(null, null, onClickLabel = "Close") { close() })
+    Box(Modifier.fillMaxSize().semantics { contentDescription = "Close" }.clickable(null, null, onClickLabel = "Close") { close() })
     val plain = PopupPage.plain(html); val page = PopupPage.dress(html, MaterialTheme.colorScheme.onSurface.toArgb(), MaterialTheme.colorScheme.primary.toArgb())
     Surface(Modifier.safeDrawingPadding().padding(24.dp).semantics { paneTitle = "Web page" }, shape = MaterialTheme.shapes.extraLarge, color = if (plain) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White, shadowElevation = 6.dp) {
         AndroidView({ c -> /* A short page fills the card, so its own colour reaches the edges. */ object : WebView(c) { override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, h); val least = (160 * resources.displayMetrics.density).toInt(); if (measuredHeight < least) setMeasuredDimension(measuredWidth, least) } }.apply { webViewClient = CalmWebClient(); if (plain) setBackgroundColor(0); settings.javaScriptEnabled = true; settings.allowFileAccess = false; loadDataWithBaseURL("https://screen.flowrivo.local/", page, "text/html", "utf-8", null) } }, Modifier.fillMaxWidth().heightIn(160.dp, 560.dp), onRelease = { it.destroy() })

@@ -41,6 +41,9 @@ def audit(name,dp,t=None):
         if n.get('clickable')!='true' and n.get('checkable')!='true': continue
         x0,y0,x1,y1=box(n); w=(x1-x0)/dp; h=(y1-y0)/dp; who=words(n)
         if w<=0 or h<=0: continue
+        if x0<=0 and y0<=0 and x1>=W and y1>=H: # What closes a pop-up lies behind it and fills the window.
+            if not who.strip(): bad.append(f'{name}: nothing says what a tap beside it does')
+            continue
         cut=any(y1>=s[3]-2 or y0<=s[1]+2 or x1>=s[2]-2 and s[0]>0 for s in scrolls)
         if not who.strip() and not cut and h>47 and w>47 and not any(c is not n and box(c)[0]<=(x0+x1)//2<=box(c)[2] and box(c)[1]<=(y0+y1)//2<=box(c)[3] and words(c).strip() and c not in list(n.iter('node')) and n not in list(c.iter('node')) for c in taps): bad.append(f'{name}: no name {n.get("class","").split(".")[-1]} at {n.get("bounds")}')
         if (h<47.5 or w<47.5) and not cut and y1<H-2 and h>4: bad.append(f'{name}: {w:.0f}x{h:.0f} dp "{who[:40]}"')
