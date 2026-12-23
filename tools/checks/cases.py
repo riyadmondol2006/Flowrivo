@@ -71,6 +71,7 @@ class Runner:
             want='STOPPED' if 'stop' in c else 'FAILED' if 'fails' in c else 'DONE'
             if st!=want: why.append(f'{st}, not {want}: {msg}')
             elif 'fails' in c and not re.search(c['fails'],msg,re.I|re.S): why.append(f'said "{msg}", not "{c["fails"]}"')
+            if 'need' in c and st=='FAILED' and (steps[-1].get('need') if steps else None)!=c['need']: why.append(f'it points to {steps[-1].get("need")}, not {c["need"]}: {msg}')
             if st==want:
                 for k,v in c.get('is',{}).items():
                     h=ch.get(k)
@@ -113,9 +114,11 @@ def main(data,dt,serial,only):
         if not l: continue
         s.say(f'\n{cat}'); ran+=len(l)
         for x in g.get('before',[]): s.sh(fill(x))
+        if g.get('restart'): s.died([]); s.sh('input keyevent 3'); time.sleep(2)
         if g.get('parallel'):
-            with cf.ThreadPoolExecutor(3) as ex: list(ex.map(show,l))
+            with cf.ThreadPoolExecutor(2) as ex: list(ex.map(show,l))
         else: [show(c) for c in l]
         for x in g.get('after',[]): s.sh(fill(x))
+        if g.get('restart'): s.died([])
     if ids-used: print('\nNo case for:',', '.join(sorted(ids-used)))
     print(f'\n{s.ok} ok, {len(s.bad)} failed, {s.skipped} skipped, {s.crashes} crashes, {len(ids&used)} of {len(ids)} actions have a case'+(f'\nFailed: {", ".join(s.bad)}' if s.bad else '')); return 1 if s.bad else 0
