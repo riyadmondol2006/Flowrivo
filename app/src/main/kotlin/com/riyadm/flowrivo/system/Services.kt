@@ -229,7 +229,11 @@ object Logs {
     data class Line(val tag: String, val text: String, val pid: String, val level: String)
     private val rx = Regex("^\\S+ \\S+\\s+(\\d+)\\s+\\d+ ([VDIWEF]) (.*?)\\s*: (.*)$")
     /** Since Android 13 having the permission isn't enough: until someone says yes on screen, all we get is our own lines. */
-    private fun shut() = Build.VERSION.SDK_INT >= 33 && runCatching { val mine = "${Process.myPid()}"; ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { rx.matchEntire(it)?.groupValues?.get(1) }.none { it != mine } } }.getOrDefault(true)
+    private fun shut(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val uid = Process.myUid(); val mine = setOf("$uid", "u${uid / 100_000}_a${uid % 100_000 - 10_000}"); val line = Regex("^\\d\\S* \\S+\\s+(\\S+)\\s+\\d+\\s+\\d+ [VDIWEF] .*")
+        return runCatching { ProcessBuilder("logcat", "-d", "-v", "threadtime", "-v", "uid", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { line.matchEntire(it)?.groupValues?.get(1) }.none { it !in mine } } }.getOrDefault(true)
+    }
     fun watch(hub: Hub, tag: String?): Flow<Line> = flow {
         val root = shut(); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
         emitAll(read(tag, root))
@@ -306,5 +310,11 @@ object MediaKeys {
                 val n = name(e.keyCode) ?: return false
                 hub.signals.mediaButtons.tryEmit(KeyPress(e.keyCode, n, e.action == KeyEvent.ACTION_DOWN, false)); return true } }, Handler(Looper.getMainLooper())); isActive = true
         }
+        // Android hands the buttons to whichever app last made a sound, so make one nobody can hear.
+        hub.scope.launch(Dispatchers.IO) { runCatching {
+            val n = 4410; val t = android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(44_100).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
+            try { t.write(ShortArray(n), 0, n); t.play(); delay(400) } finally { t.release() }
+        } }
     }
 }

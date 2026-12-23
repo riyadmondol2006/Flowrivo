@@ -19,8 +19,8 @@ public class Helper {
         String what = String.valueOf(i.getStringExtra("do")), a = i.getStringExtra("a"), b = i.getStringExtra("b");
         switch (what) {
             case "note": {
-                nm.createNotificationChannel(new NotificationChannel("c1", "Checks", NotificationManager.IMPORTANCE_LOW));
-                Notification.Builder n = new Notification.Builder(c, "c1").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(a).setContentText(b).setAutoCancel(true)
+                nm.createNotificationChannel(new NotificationChannel("c2", "Checks", NotificationManager.IMPORTANCE_DEFAULT));
+                Notification.Builder n = new Notification.Builder(c, "c2").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(a).setContentText(b).setAutoCancel(true)
                     .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, Main.class), PendingIntent.FLAG_IMMUTABLE))
                     .addAction(new Notification.Action.Builder(null, "Archive", PendingIntent.getActivity(c, 0, new Intent(c, Main.class), PendingIntent.FLAG_IMMUTABLE)).build());
                 if (i.getStringExtra("cat") != null) n.setCategory(i.getStringExtra("cat"));

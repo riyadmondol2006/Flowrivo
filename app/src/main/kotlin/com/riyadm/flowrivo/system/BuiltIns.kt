@@ -117,7 +117,7 @@ class BuiltIns(private val ctx: Context, private val hub: Hub) {
     private fun reading(name: String, type: Int): String {
         val old = last[name].orEmpty(); if (Looper.myLooper() == Looper.getMainLooper()) return old
         val sm = sys(android.hardware.SensorManager::class.java); val s = sm.getDefaultSensor(type) ?: return ""
-        val got = java.util.concurrent.CompletableFuture<FloatArray>(); val l = object : android.hardware.SensorEventListener { override fun onSensorChanged(e: android.hardware.SensorEvent) { got.complete(e.values.clone()) } override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {} }
+        val got = java.util.concurrent.CompletableFuture<FloatArray>(); val l = object : android.hardware.SensorEventListener { override fun onSensorChanged(e: android.hardware.SensorEvent) { if (e.values[0].isFinite() && kotlin.math.abs(e.values[0]) < 1e8f) got.complete(e.values.clone()) } override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {} }
         sm.registerListener(l, s, android.hardware.SensorManager.SENSOR_DELAY_FASTEST, Handler(Looper.getMainLooper()))
         val v = try { got.get(800, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: java.util.concurrent.TimeoutException) { return old } finally { sm.unregisterListener(l) }
         val x = if (type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) else v[0]
