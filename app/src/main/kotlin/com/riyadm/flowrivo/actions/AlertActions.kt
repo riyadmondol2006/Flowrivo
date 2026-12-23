@@ -9,6 +9,7 @@ import android.speech.tts.Voice
 import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.system.*
 import com.riyadm.flowrivo.ui.IconArt
+import com.riyadm.flowrivo.ui.widgets.many
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.Locale
@@ -127,7 +128,7 @@ object AlertActions {
                 "button" -> (s.notification.actions.orEmpty().firstOrNull { Matching.accepts(str("button"), it.title?.toString()) } ?: fail("It has no button like \"${str("button")}\"")).actionIntent.send()
                 "reply" -> { val a = s.notification.actions.orEmpty().firstOrNull { !it.remoteInputs.isNullOrEmpty() } ?: fail("You can't reply to that notification"); val i = android.content.Intent(); android.app.RemoteInput.addResultsToIntent(a.remoteInputs, i, Bundle().apply { a.remoteInputs.forEach { putCharSequence(it.resultKey, str("reply")) } }); a.actionIntent.send(ctx, 0, i) }
                 else -> l.cancelNotification(n.key) } }
-            log("${m.size} notifications")
+            log(many(m.size, "notification"))
         }
         action("alert.category", "Notification category info", "How one of Flowrivo's own categories is set up", 338, keywords = "channel notification settings", note = "Android doesn't let apps look at each other's categories", form = { text("category", "Category", "General", legacy = 1); out("cat_name", "Name"); out("cat_enabled", "true when allowed"); out("cat_importance", "Importance, 0 to 5"); out("cat_sound", "Sound"); out("cat_vibrates", "Vibrates"); out("cat_lights", "Blinks the light"); out("cat_dnd", "Gets through Do Not Disturb"); out("cat_all", "Every category", true) }) {
             val nm = sys<NotificationManager>(); val l = nm.notificationChannels; setList("cat_all", l.map { it.name.toString() }); val want = str("category"); if (want.isBlank()) return@action

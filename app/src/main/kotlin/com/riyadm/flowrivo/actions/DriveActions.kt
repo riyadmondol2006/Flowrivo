@@ -5,6 +5,7 @@ import com.riyadm.flowrivo.core.*
 import com.riyadm.flowrivo.net.OAuth
 import com.riyadm.flowrivo.system.Files
 import com.riyadm.flowrivo.ui.prompt.*
+import com.riyadm.flowrivo.ui.widgets.many
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -90,7 +91,7 @@ object DriveActions {
             suspend fun get(j: JSONObject, f: File) { val m = j.getString("mimeType"); val e = if (m.startsWith("application/vnd.google-apps.")) EXPORT[m.substringAfterLast('.')] ?: return log("${j.getString("name")} can't be downloaded") else null; val o = if (e != null && !f.name.endsWith("." + e.second)) File(f.path + "." + e.second) else f; withContext(Dispatchers.IO) { o.parentFile?.mkdirs() }
                 val part = File(o.path + ".part"); send("GET", "$API/${j.getString("id")}" + if (e == null) "?alt=media" else "/export?mimeType=${Uri.encode(e.first)}", sec = 3600) { r -> r.body.byteStream().use { i -> part.outputStream().use { i.copyTo(it) } } }; if (!part.renameTo(o)) fail("Couldn't save ${o.path}"); saved += o.path }
             suspend fun all(j: JSONObject, d: File, depth: Int) { if (depth > 30) fail("The folders are nested too deep"); withContext(Dispatchers.IO) { d.mkdirs() }; search("'${j.getString("id")}' in parents and trashed = false", 10_000).forEach { c -> val f = File(d, safe(c.getString("name"))); if (c.getString("mimeType") == FOLDER) all(c, f, depth + 1) else get(c, f) } }
-            if (x.getString("mimeType") == FOLDER) all(x, File(dst, safe(x.getString("name"))), 0) else get(x, if (dst.isDirectory || str("to").endsWith("/")) File(dst, safe(x.getString("name"))) else dst); setList("gd_files", saved); log("${saved.size} files")
+            if (x.getString("mimeType") == FOLDER) all(x, File(dst, safe(x.getString("name"))), 0) else get(x, if (dst.isDirectory || str("to").endsWith("/")) File(dst, safe(x.getString("name"))) else dst); setList("gd_files", saved); log(many(saved.size, "file"))
         }
         action("drive.trash", "Google Drive bin", "Put a file or folder in the bin, or take it out", 325, needs = setOf(Need.API_KEY), keywords = "gd cloud delete restore trash", form = { choice("do", "Do", "trash" to "Move to the bin", "restore" to "Take out of the bin"); where(); found() }) { val on = choice("do") == "trash"; val x = find(!on); show(listOf(json("PATCH", "$API/${x.getString("id")}?fields=$FIELDS", JSONObject().put("trashed", on)))) }
     }
