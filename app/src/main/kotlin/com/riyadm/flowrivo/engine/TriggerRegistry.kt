@@ -37,6 +37,8 @@ internal fun Flow<Signal>.extras(args: Map<String, String>, expander: (MemoryVar
     }
 }
 
+/** Stops with [message] while something this trigger can't do without is missing. Otherwise it would sit there and never fire. */
+internal fun TriggerScope.must(n: Need, message: String) { if (!com.riyadm.flowrivo.system.Needs.ok(hub, n)) fail(message, n) }
 internal fun on(b: Boolean, vars: Map<String, String> = emptyMap()): Signal = Signal.State(b, vars)
 internal fun hit(vararg v: Pair<String, Any?>): Signal = Signal.Event(v.associate { it.first to it.second?.toString().orEmpty() })
 /** Emits whenever the answer changes, checking on a timer. */

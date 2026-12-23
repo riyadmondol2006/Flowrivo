@@ -20,7 +20,7 @@ data class NoteEvent(val kind: Kind, val key: String, val pkg: String, val title
     fun vars() = mapOf("nkey" to key, "napp" to pkg, "ntitle" to title, "ntext" to text, "nsub" to sub, "nbig" to big, "nchannel" to channel, "ncategory" to category, "nongoing" to "$ongoing", "ntime" to "${at / 1000}", "nactions" to actions.joinToString(","))
 }
 data class WindowEvent(val pkg: String, val label: String, val cls: String, val dialog: Boolean, val fullScreen: Boolean)
-data class ClickEvent(val pkg: String, val text: String, val cls: String, val id: String, val long: Boolean)
+data class ClickEvent(val pkg: String, val text: String, val cls: String, val id: String, val long: Boolean, val on: Boolean = false)
 data class KeyPress(val code: Int, val name: String, val down: Boolean, val long: Boolean)
 data class TileEvent(val slot: Int, val kind: String)
 data class HttpHit(val id: String, val port: Int, val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: String, val file: String, val reply: CompletableDeferred<HttpReply>)
@@ -54,6 +54,7 @@ class Signals {
     val timers = bus<String>()
     val extra = bus<Map<String, String>>()
     val started = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Kept for a moment, because the engine may only be getting ready when the phone says it has started. */
     val booted = MutableSharedFlow<Long>(replay = 1, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val keyboardOpen = MutableStateFlow(false)
     val dreaming = MutableStateFlow(false)
@@ -80,32 +81,34 @@ fun Context.sticky(action: String): Intent? = ContextCompat.registerReceiver(thi
 class Alarms(private val ctx: Context, private val hub: Hub) {
     private val am = ctx.getSystemService(AlarmManager::class.java)
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
-    private val missed = ConcurrentHashMap<String, Long>()
+    private val missed = ConcurrentHashMap<String, Pair<Long, Long>>()
 
     fun canBeExact() = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-    private fun intent(key: String) = PendingIntent.getBroadcast(ctx, key.hashCode(), Intent(ctx, AlarmReceiver::class.java).setAction("alarm:$key").putExtra("key", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun intent(key: String, at: Long = 0) = PendingIntent.getBroadcast(ctx, key.hashCode(), Intent(ctx, AlarmReceiver::class.java).setAction("alarm:$key").putExtra("key", key).putExtra("at", at), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    suspend fun until(key: String, at: Long) {
-        missed.remove(key)?.let { if (System.currentTimeMillis() - it < 180_000) return }
-        if (at <= System.currentTimeMillis()) return
+    /** Returns the moment it was set for. That isn't always [at]: after a kill it can be the alarm that woke us up again. */
+    suspend fun until(key: String, at: Long): Long {
+        missed.remove(key)?.let { (due, heard) -> if (System.currentTimeMillis() - heard < 180_000) return if (due > 0) due else at }
+        if (at <= System.currentTimeMillis()) return at
         val d = CompletableDeferred<Unit>()
         waiting.put(key, d)?.cancel()
         try {
             set(key, at)
             d.await()
         } finally { if (waiting.remove(key, d)) am.cancel(intent(key)) }
+        return at
     }
     private fun set(key: String, at: Long) {
-        val pi = intent(key)
+        val pi = intent(key, at)
         when {
             hub.prefs.reliableAlarms && canBeExact() -> am.setAlarmClock(AlarmManager.AlarmClockInfo(at, PendingIntent.getActivity(ctx, 0, ctx.packageManager.getLaunchIntentForPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE)), pi)
             canBeExact() -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
-    fun fire(key: String) { hub.awake("alarm", 10_000); waiting[key]?.complete(Unit) ?: run { missed[key] = System.currentTimeMillis() } }
+    fun fire(key: String, at: Long) { hub.awake("alarm", 10_000); waiting[key]?.complete(Unit) ?: run { missed[key] = at to System.currentTimeMillis() } }
 }
 
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { val hub = Hub.orNull ?: return; i.getStringExtra("key")?.let { hub.alarms.fire(it) }; MonitorService.resume(hub) }
+    override fun onReceive(c: Context, i: Intent) { val hub = Hub.orNull ?: return; i.getStringExtra("key")?.let { hub.alarms.fire(it, i.getLongExtra("at", 0)) }; MonitorService.resume(hub) }
 }

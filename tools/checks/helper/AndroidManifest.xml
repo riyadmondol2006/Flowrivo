@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.riyadm.flowcheck" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="27" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <queries><package android:name="com.riyadm.Flowrivo" /></queries>
+    <application android:label="Flowcheck" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <activity android:name=".Helper$Main" android:label="Check page" android:exported="true" android:launchMode="singleTop"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
+        <activity android:name=".Helper$Edit" android:label="Flowcheck condition" android:exported="true"><intent-filter><action android:name="com.twofortyfouram.locale.intent.action.EDIT_CONDITION" /></intent-filter><intent-filter><action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" /></intent-filter></activity>
+        <activity android:name=".Helper$EditEvent" android:label="Flowcheck event" android:exported="true"><intent-filter><action android:name="net.dinglisch.android.tasker.ACTION_EDIT_EVENT" /></intent-filter></activity>
+        <receiver android:name=".Helper$Orders" android:exported="true"><intent-filter><action android:name="com.riyadm.flowcheck.DO" /></intent-filter></receiver>
+        <receiver android:name=".Helper$Query" android:exported="true"><intent-filter><action android:name="com.twofortyfouram.locale.intent.action.QUERY_CONDITION" /></intent-filter></receiver>
+        <receiver android:name=".Helper$Fire" android:exported="true"><intent-filter><action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" /></intent-filter></receiver>
+    </application>
+</manifest>

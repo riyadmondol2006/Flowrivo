@@ -57,7 +57,9 @@ class MonitorService : Service() {
     override fun onTaskRemoved(i: Intent?) { if (Hub.get.prefs.engineOn) start(this) }
     override fun onDestroy() { job?.cancel(); super.onDestroy() }
     companion object {
-        fun start(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.let { h -> if (h.prefs.engineOn) h.engine.start() } } }
+        /** A foreground start gives us five seconds on Android 8, and a slow phone that's still drawing our first page misses that. A plain start has no deadline. */
+        private fun plain(c: Context) = (Build.VERSION.SDK_INT < 31 || AppState.visible) && runCatching { c.startService(Intent(c, MonitorService::class.java)) != null }.getOrDefault(false)
+        fun start(c: Context) { if (!plain(c)) runCatching { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) }.onFailure { android.util.Log.w("Flowrivo", "engine start refused", it); Hub.orNull?.let { h -> if (h.prefs.engineOn) h.engine.start() } } }
         fun setOn(hub: Hub, on: Boolean) { hub.prefs.engineOn = on; if (!on) hub.engine.stop(); start(hub.app) }
 
         private fun boots(hub: Hub) = hub.app.getSharedPreferences("engine", Context.MODE_PRIVATE)
@@ -71,7 +73,7 @@ class MonitorService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val hub = Hub.orNull ?: return
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) hub.signals.booted.tryEmit(System.currentTimeMillis())
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { hub.signals.booted.tryEmit(System.currentTimeMillis()); hub.scope.launch { delay(30_000); hub.signals.booted.resetReplayCache() } }
         MonitorService.resume(hub)
     }
 }
@@ -96,11 +98,11 @@ class Access : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val label = e.text.joinToString(" ")
                 val activity = cls.isNotEmpty() && !cls.startsWith("android.") && runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess
-                if (activity || e.isFullScreen && pkg != "com.android.systemui") s.frontApp.value = FrontApp(pkg, if (activity) cls else "").also { FrontApps.note(this, it) }
+                if ((activity || e.isFullScreen && pkg != "com.android.systemui") && pkg != Settings.Secure.getString(contentResolver, "default_input_method").orEmpty().substringBefore('/')) s.frontApp.value = FrontApp(pkg, if (activity) cls else "").also { FrontApps.note(this, it) }
                 if (label.isNotBlank()) Hub.orNull?.builtins?.last?.put("WIN", label)
                 s.windows.tryEmit(WindowEvent(pkg, label, cls, "Dialog" in cls || !e.isFullScreen, e.isFullScreen))
             }
-            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> s.clicks.tryEmit(ClickEvent(pkg, e.text.joinToString(" ").ifEmpty { e.contentDescription?.toString().orEmpty() }, cls, runCatching { e.source?.viewIdResourceName }.getOrNull().orEmpty(), e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED))
+            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> s.clicks.tryEmit(ClickEvent(pkg, e.text.joinToString(" ").ifEmpty { e.contentDescription?.toString().orEmpty() }, cls, runCatching { e.source?.viewIdResourceName }.getOrNull().orEmpty(), e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED, e.isChecked))
         }
     }
     data class KeyRule(val name: String, val code: Int?, val long: Boolean, val consume: Boolean)
@@ -226,8 +228,19 @@ object VolumeKeys {
 object Logs {
     data class Line(val tag: String, val text: String, val pid: String, val level: String)
     private val rx = Regex("^\\S+ \\S+\\s+(\\d+)\\s+\\d+ ([VDIWEF]) (.*?)\\s*: (.*)$")
-    fun watch(tag: String?): Flow<Line> = callbackFlow {
-        val p = ProcessBuilder(listOf("logcat", "-v", "threadtime", "-T", "1") + if (tag != null) listOf("-s", "$tag:V") else emptyList()).redirectErrorStream(true).start()
+    /** Since Android 13 having the permission isn't enough: until someone says yes on screen, all we get is our own lines. */
+    private fun shut(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val uid = Process.myUid(); val mine = setOf("$uid", "u${uid / 100_000}_a${uid % 100_000 - 10_000}"); val line = Regex("^\\d\\S* \\S+\\s+(\\S+)\\s+\\d+\\s+\\d+ [VDIWEF] .*")
+        return runCatching { ProcessBuilder("logcat", "-d", "-v", "threadtime", "-v", "uid", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { line.matchEntire(it)?.groupValues?.get(1) }.none { it !in mine } } }.getOrDefault(true)
+    }
+    fun watch(hub: Hub, tag: String?): Flow<Line> = flow {
+        val root = shut(); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
+        emitAll(read(tag, root))
+    }.flowOn(Dispatchers.IO)
+    private fun read(tag: String?, root: Boolean): Flow<Line> = callbackFlow {
+        val cmd = listOf("logcat", "-v", "threadtime", "-T", java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date())) + if (tag != null) listOf("-s", "$tag:V") else emptyList()
+        val p = ProcessBuilder(if (root) listOf("su", "-c", cmd.joinToString(" ") { "'$it'" }) else cmd).redirectErrorStream(true).start()
         val t = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { l -> rx.matchEntire(l)?.destructured?.let { (pid, lv, tg, tx) -> trySend(Line(tg.trim(), tx, pid, lv)) } } }; channel.close() }.apply { isDaemon = true; start() }
         awaitClose { p.destroy(); t.interrupt() }
     }.buffer(1024, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
@@ -245,6 +258,9 @@ class Keyboard : InputMethodService() {
     companion object { @Volatile var live: Keyboard? = null; fun id(c: Context) = ComponentName(c, Keyboard::class.java).flattenToShortString()
  fun active(c: Context) = Settings.Secure.getString(c.contentResolver, "default_input_method") == id(c) }
 }
+
+/** Google's assistant opens this for "search for good night in Flowrivo", with what was said. */
+class PhraseActivity : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); val said = runCatching { intent.getStringExtra(SearchManager.QUERY) }.getOrNull().orEmpty().take(1000); if (said.isNotBlank()) Hub.orNull?.signals?.extra?.tryEmit(mapOf("type" to "assistant", "phrase" to said)); finish() } }
 
 class Assistant : VoiceInteractionService()
 class AssistantSessions : VoiceInteractionSessionService() { override fun onNewSession(b: Bundle?): VoiceInteractionSession = Session(this) }
@@ -273,15 +289,32 @@ class ScreenDream : DreamService() {
 
 /** Physical headset buttons, held while a task asks for them. */
 object MediaKeys {
-    private var session: android.media.session.MediaSession? = null
+    @Volatile private var session: android.media.session.MediaSession? = null
+    val on get() = session != null
+    fun name(code: Int) = when (code) { KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> "play"; KeyEvent.KEYCODE_MEDIA_NEXT -> "next"; KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "previous"; KeyEvent.KEYCODE_MEDIA_REWIND -> "rewind"; KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "forward"; KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> "pause"; else -> null }
     fun grab(hub: Hub, on: Boolean) {
+        byTask = on; settle(hub)
+    }
+    /** Flows that want the buttons for as long as they're switched on, whatever a task does meanwhile. */
+    private val holders = HashSet<String>()
+    private var byTask = false
+    fun hold(hub: Hub, id: String) = Handler(Looper.getMainLooper()).post { holders += id; settle(hub) }
+    fun letGo(id: String) = Handler(Looper.getMainLooper()).post { if (holders.remove(id)) Hub.orNull?.let { settle(it) } }
+    private fun settle(hub: Hub) {
+        val want = byTask || holders.isNotEmpty(); if (want == on) return
         session?.release(); session = null
-        if (!on) return
+        if (!want) return
         session = android.media.session.MediaSession(hub.app, "Flowrivo buttons").apply {
             setPlaybackState(android.media.session.PlaybackState.Builder().setActions(0x3FF).setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 0f).build())
             setCallback(object : android.media.session.MediaSession.Callback() { override fun onMediaButtonEvent(i: Intent): Boolean { @Suppress("DEPRECATION") val e = i.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
-                val n = when (e.keyCode) { KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> "play"; KeyEvent.KEYCODE_MEDIA_NEXT -> "next"; KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "previous"; KeyEvent.KEYCODE_MEDIA_REWIND -> "rewind"; KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "forward"; else -> "pause" }
+                val n = name(e.keyCode) ?: return false
                 hub.signals.mediaButtons.tryEmit(KeyPress(e.keyCode, n, e.action == KeyEvent.ACTION_DOWN, false)); return true } }, Handler(Looper.getMainLooper())); isActive = true
         }
+        // Android hands the buttons to whichever app last made a sound, so make one nobody can hear.
+        hub.scope.launch(Dispatchers.IO) { runCatching {
+            val n = 4410; val t = android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(44_100).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
+            try { t.write(ShortArray(n), 0, n); t.play(); delay(400) } finally { t.release() }
+        } }
     }
 }

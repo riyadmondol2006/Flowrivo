@@ -42,7 +42,7 @@ object WebUi {
         return try { when {
             p[0] == "mcp" && r.method == "POST" -> mcp(hub, JSONObject(r.text))
             p == listOf("api", "workspace") && r.method == "GET" -> json(FlowrivoJson.encodeToString(Workspace.serializer(), w))
-            p == listOf("api", "status") -> json(JSONObject().put("engine", hub.engine.running.value).put("active", JSONArray(hub.engine.status.value.filterValues { it.active }.keys)).put("running", JSONArray(hub.runner.running().map { it.task.id })).toString())
+            p == listOf("api", "status") -> json(JSONObject().put("engine", hub.engine.running.value).put("active", JSONArray(hub.engine.status.value.filterValues { it.active }.keys)).put("running", JSONArray(hub.runner.running().map { it.task.id })).put("flows", JSONObject(hub.engine.status.value.mapValues { (_, s) -> JSONObject().put("active", s.active).put("runs", s.runs).put("note", s.note).put("triggers", JSONObject(s.leaves.mapValues { (_, l) -> JSONObject().put("on", l.on ?: JSONObject.NULL).put("problem", l.problem) })) })).toString())
             p == listOf("api", "specs") -> json(specs(hub))
             p == listOf("api", "runs") -> json(FlowrivoJson.encodeToString(ListSerializer(RunTrace.serializer()), hub.log.runs.value.take(50)))
             p.size == 3 && p[1] == "runs" -> hub.log.full(p[2].toLongOrNull() ?: 0)?.let { json(FlowrivoJson.encodeToString(RunTrace.serializer(), it)) } ?: json("{}", 404)

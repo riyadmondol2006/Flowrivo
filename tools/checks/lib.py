@@ -16,7 +16,9 @@ def setv(**k): api('/api/variables','PUT',k)
 def off(i):
     for f in api('/api/workspace')['flows']:
         if f['id']==i: f['enabled']=False; api(f'/api/flow/{i}','PUT',f)
+PATIENCE=float(os.environ.get('PATIENCE','1'))
 def expect(name,cond,wait=8):
+    wait*=PATIENCE
     t=time.time()
     while time.time()-t<wait:
         try:
@@ -67,3 +69,6 @@ def made(to):
         if l and 'Working' not in texts(): open(to,'wb').write(subprocess.run(A+['exec-out','run-as',P,'cat','files/exports/'+l[0]],capture_output=True).stdout); return to
         time.sleep(1.5)
     raise SystemExit('FAIL no app was made. On the page: '+str(texts()[:40]))
+def emulator_only():
+    """These checks place calls, send texts and use root, none of which belongs on somebody's phone."""
+    if not S.startswith('emulator-') : sys.exit(f'{S} is a real phone. This check only runs on an emulator')
