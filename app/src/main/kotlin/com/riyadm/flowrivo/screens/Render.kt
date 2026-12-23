@@ -59,13 +59,16 @@ import com.riyadm.flowrivo.ui.widgets.OsmMap
 
 /** Element kinds the designer offers, with the properties each one understands. */
 object Elements {
-    data class Kind(val id: String, val label: String, val icon: String, val group: String, val props: List<Field>, val events: List<String> = emptyList(), val container: Boolean = false, val start: Map<String, String> = emptyMap())
+    data class Kind(val id: String, val label: String, val icon: String, val group: String, val props: List<Field>, val events: List<String> = emptyList(), val container: Boolean = false, val start: Map<String, String> = emptyMap()) {
+        /** A new one, filled in with everything its form says from the start. */
+        fun fresh() = UiNode(type = id, props = props.filter { it.default.isNotEmpty() && it.default != "false" }.associate { it.key to it.default } + start)
+    }
     private fun f(b: Fields.() -> Unit) = formOf(b).first
     private val size = f { text("width", "Width", hint = "fill, 120 or 50%"); text("height", "Height", hint = "fill or 120"); text("flex", "Share of free space", hint = "1", advanced = true) }
     val style = f { color("background", "Background"); text("padding", "Inner space", hint = "16 or 16,8"); text("margin", "Outer space", hint = "8", advanced = true); text("corner", "Corner radius", hint = "16", advanced = true); text("border", "Border", hint = "1,#808080", advanced = true); text("visible", "Show when", hint = "%Mode = home", advanced = true); text("alpha", "Opacity", hint = "0 to 100", advanced = true); text("rotate", "Rotation", hint = "45", advanced = true); text("scale", "Scale", hint = "1.2", advanced = true); text("shadow", "Shadow", hint = "6", advanced = true); text("x", "From left", hint = "In a canvas", advanced = true); text("y", "From top", advanced = true); text("w", "Canvas width", advanced = true); text("h", "Canvas height", advanced = true); text("z", "Layer", advanced = true) }
     private val type = f { text("size", "Text size", hint = "16"); choice("weight", "Weight", "" to "Normal", "medium" to "Medium", "bold" to "Bold"); color("color", "Text colour"); choice("align", "Align", "" to "Start", "center" to "Centre", "end" to "End") }
     private val lay = f { text("gap", "Space between", "8"); choice("arrange", "Along", "" to "Start", "center" to "Centre", "end" to "End", "between" to "Spread out", "around" to "Even space"); choice("cross", "Across", "" to "Start", "center" to "Centre", "end" to "End"); switch("scroll", "Scroll when it doesn't fit", advanced = true) }
-    private val rowLay = f { text("gap", "Space between", "8"); choice("arrange", "Along", "" to "Start", "center" to "Centre", "end" to "End", "between" to "Spread out", "around" to "Even space"); choice("cross", "Across", "top" to "Top", "" to "Middle", "end" to "Bottom"); switch("scroll", "Scroll when it doesn't fit", advanced = true) }
+    private val rowLay = f { text("gap", "Space between", "8"); choice("arrange", "Along", "" to "Start", "center" to "Centre", "end" to "End", "between" to "Spread out", "around" to "Even space"); choice("cross", "Across", "top" to "Top", "" to "Middle", "end" to "Bottom", default = ""); switch("scroll", "Scroll when it doesn't fit", advanced = true) }
     private fun said() = f { text("text", "Description", hint = "What a screen reader says") }
     private fun v() = f { variable("var", "Linked variable") }
     private val tap = listOf("tap", "long")

@@ -41,5 +41,9 @@ class ListsTest {
         assertNull(numberProblem(keep, "10")); assertNull(numberProblem(keep, " 250 ")); listOf("", "2", "x", "1.5").forEach { assertEquals(it, "Use 10 or more", numberProblem(keep, it)) }
         assertNull(numberProblem(port, "1883")); assertEquals("Use a number from 1 to 65535", numberProblem(port, "70000")); assertNull(numberProblem(Field("h", "Server"), ""))
     }
+    @Test fun `a new element shows what its form says`() {
+        fun new(k: String) = com.riyadm.flowrivo.screens.Elements.find(k).fresh().props
+        assertEquals("50", new("slider")["value"]); assertEquals("Off,Auto,On", new("segments")["items"]); assertEquals("Home,Settings", new("tabs")["items"]); assertEquals("32", new("countdown")["size"]); assertEquals("fill", new("list")["width"]); assertFalse("color" in new("text")); assertFalse("cross" in new("row"))
+    }
     @Test fun `time left reads like a clock`() { assertEquals("05:00", Timers.clock(300_000)); assertEquals("00:01", Timers.clock(1)); assertEquals("00:00", Timers.clock(0)); assertEquals("1:01:05", Timers.clock(3_664_200)) }
 }
