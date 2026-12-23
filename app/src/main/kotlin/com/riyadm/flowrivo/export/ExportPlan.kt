@@ -55,7 +55,7 @@ object ExportPlan {
     private val never = setOf("moe.shizuku.manager.permission.API_V23")
 
     /** Doors that let other apps in, or let the person edit. None of them exist in an exported app. */
-    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
+    val closed = parts("ui.OpenFileActivity", "ui.ShareActivity", "system.PickTaskActivity", "system.ExternalReceiver") + "rikka.shizuku.ShizukuProvider"
     private val widget = parts("system.FlowWidgetReceiver", "system.WidgetPinned", "ui.WidgetSetupActivity"); private val dream = parts("system.ScreenDream"); private val controls = parts("system.ControlsHost"); private val nfc = parts("ui.NfcActivity"); private val second = parts("Go", "ui.GoActivity")
     fun tile(slot: Int) = "$SPACE.system.Tile$slot"
     private const val SLOTS = 40
@@ -68,7 +68,7 @@ object ExportPlan {
 
     /** What a project uses. [grants] maps each permission group to the tasks and flows that want it. */
     class Use(val ids: Set<String>, val grants: Map<String, List<String>>, val shell: List<String>, val pack: Pack) {
-        val scripts get() = ids.any { it.startsWith("code.") || it == "fl.plugin" || it.startsWith("plugin.") }
+        val scripts get() = ids.any { it.startsWith("code.") || it == "fl.plugin" || it.startsWith("plugin.") } || pack.screens.any { s -> s.root.walk().any { it.props["actions"] == "true" } }
     }
 
     fun read(p: Pack, actions: (String) -> ActionSpec?, triggers: (String) -> TriggerSpec?): Use {
