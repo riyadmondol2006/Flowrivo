@@ -228,8 +228,15 @@ object VolumeKeys {
 object Logs {
     data class Line(val tag: String, val text: String, val pid: String, val level: String)
     private val rx = Regex("^\\S+ \\S+\\s+(\\d+)\\s+\\d+ ([VDIWEF]) (.*?)\\s*: (.*)$")
-    fun watch(tag: String?): Flow<Line> = callbackFlow {
-        val p = ProcessBuilder(listOf("logcat", "-v", "threadtime", "-T", java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date())) + if (tag != null) listOf("-s", "$tag:V") else emptyList()).redirectErrorStream(true).start()
+    /** Since Android 13 having the permission isn't enough: until someone says yes on screen, all we get is our own lines. */
+    private fun shut() = Build.VERSION.SDK_INT >= 33 && runCatching { val mine = "${Process.myPid()}"; ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { rx.matchEntire(it)?.groupValues?.get(1) }.none { it != mine } } }.getOrDefault(true)
+    fun watch(hub: Hub, tag: String?): Flow<Line> = flow {
+        val root = shut(); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
+        emitAll(read(tag, root))
+    }.flowOn(Dispatchers.IO)
+    private fun read(tag: String?, root: Boolean): Flow<Line> = callbackFlow {
+        val cmd = listOf("logcat", "-v", "threadtime", "-T", java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date())) + if (tag != null) listOf("-s", "$tag:V") else emptyList()
+        val p = ProcessBuilder(if (root) listOf("su", "-c", cmd.joinToString(" ") { "'$it'" }) else cmd).redirectErrorStream(true).start()
         val t = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { l -> rx.matchEntire(l)?.destructured?.let { (pid, lv, tg, tx) -> trySend(Line(tg.trim(), tx, pid, lv)) } } }; channel.close() }.apply { isDaemon = true; start() }
         awaitClose { p.destroy(); t.interrupt() }
     }.buffer(1024, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)

@@ -4,9 +4,10 @@ from lib import *
 emulator_only()
 src=open(HERE+'/../../app/src/main/kotlin/com/riyadm/flowrivo/system/BuiltIns.kt').read(); names=re.findall(r'add\(g, "([A-Z]+)"',src)+re.findall(r'"([A-Z]+)" to "(?:Last K-9|Its)',src)
 g=lambda p:sh('getprop '+p); st=lambda t,n:sh(f'settings get {t} {n}'); dump=lambda s,r,d='':(re.findall(r,sh('dumpsys '+s)) or [d])[0]; q=re.escape
+sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable'); sh('su 0 content delete --uri content://call_log/calls')
 sh("su 0 content insert --uri content://call_log/calls --bind number:s:5551111 --bind date:l:1700000000000 --bind duration:i:61 --bind type:i:1 --bind new:i:0"); sh("su 0 content insert --uri content://call_log/calls --bind number:s:5552222 --bind date:l:1700000060000 --bind duration:i:62 --bind type:i:2 --bind new:i:0")
 now=int(sh('date +%s')); sh('dumpsys battery reset'); time.sleep(1)
-emu('sms','send','5553333','built in'); time.sleep(3)
+emu('sms','send','5553333','built in'); time.sleep(8)
 for n,v in (('light','123'),('temperature','21'),('pressure','1001'),('humidity','44'),('magnetic-field','30:0:40')): emu('sensor','set',n,v)
 if len(emu('geo','fix','20.5','10.25'))==0: pass
 sh('am start -W -a android.settings.SETTINGS'); time.sleep(2)

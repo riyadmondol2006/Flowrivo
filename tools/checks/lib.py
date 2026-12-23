@@ -16,7 +16,9 @@ def setv(**k): api('/api/variables','PUT',k)
 def off(i):
     for f in api('/api/workspace')['flows']:
         if f['id']==i: f['enabled']=False; api(f'/api/flow/{i}','PUT',f)
+PATIENCE=float(os.environ.get('PATIENCE','1'))
 def expect(name,cond,wait=8):
+    wait*=PATIENCE
     t=time.time()
     while time.time()-t<wait:
         try:

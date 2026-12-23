@@ -96,7 +96,8 @@ object Places {
     fun last(ctx: Context): Location? = if (!allowed(ctx)) null else runCatching { lm(ctx).let { m -> m.getProviders(true).mapNotNull { m.getLastKnownLocation(it) }.maxByOrNull { it.time } } }.getOrNull()
     fun provider(ctx: Context, precise: Boolean): String {
         val on = lm(ctx).getProviders(true)
-        val want = if (precise) listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        // Without a network provider the shared one stays silent unless it's asked to be precise, so go to the satellites.
+        val want = if (precise || LocationManager.NETWORK_PROVIDER !in on) listOf(*(if (precise) arrayOf("fused", LocationManager.GPS_PROVIDER) else arrayOf(LocationManager.GPS_PROVIDER, "fused")), LocationManager.NETWORK_PROVIDER) else listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
         return want.firstOrNull { it in on } ?: throw StepFailure("Location is switched off", Need.LOCATION)
     }
     fun need(ctx: Context) { if (!allowed(ctx)) throw StepFailure("Flowrivo doesn't have permission to use your location", Need.LOCATION) }

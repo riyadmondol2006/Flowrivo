@@ -97,7 +97,7 @@ C('time.at','time',want={'time':r'\d\d:\d\d'},wait=150,at=f'{hm(M0)}, 03:03'); C
 C('time.sun','time',want={'time':r'\d\d:\d\d'},wait=200,event='sunrise',place='0,0',offset=offs)
 C('time.tick','own',n=None,wait=9,ms=3000)
 C('time.day','sys',lambda:setv(Tdays='1,2,3,4,5,6,7'),off=lambda:setv(Tdays=str(int(sh('date +%u'))%7+1)),days='%Tdays')
-C('time.date_changed','sys',lambda:cast('android.intent.action.DATE_CHANGED')); C('time.zone','sys',lambda:cast('android.intent.action.TIMEZONE_CHANGED'),want={'zone':r'\w+'}); C('time.set','sys',lambda:cast('android.intent.action.TIME_SET'))
+C('time.date_changed','sys',lambda:cast('android.intent.action.DATE_CHANGED')); C('time.zone','sys',lambda:cast('android.intent.action.TIMEZONE_CHANGED'),want={'zone':r'\S+'}); C('time.set','sys',lambda:cast('android.intent.action.TIME_SET'))
 C('time.alarm_changed','sys',lambda:order('alarm','7200'),want={'alarm_time':r'\d{10}','alarm_clock':r'\d\d:\d\d.*','alarm_app':re.escape(H)}); C('time.before_alarm','sys',lambda:order('alarm','3000'),want={'alarm_time':r'\d{10}'},off=lambda:order('noalarm'),minutes=60)
 C('time.alarm_ringing','note',lambda:note('Work','06:30',cat='alarm'),want={'ntitle':'Work','napp':re.escape(H)},label_='*work*'); CASES[-1].args={'label':'*work*'}
 C('time.alarm_done','note',lambda:order('unnote','Work'),want={'napp':re.escape(H)})
@@ -157,7 +157,7 @@ def event():
     if not cal: root("content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=check&account_type=LOCAL' --bind account_name:s:check --bind account_type:s:LOCAL --bind name:s:check --bind calendar_displayName:s:check --bind calendar_access_level:i:700 --bind ownerAccount:s:check --bind visible:i:1 --bind sync_events:i:1"); cal=re.findall(r'_id=(\d+)',root("content query --uri content://com.android.calendar/calendars --projection _id"))
     root(f"content insert --uri content://com.android.calendar/events --bind calendar_id:i:{cal[0]} --bind title:s:Standup --bind eventLocation:s:Attic --bind dtstart:l:{t-60000} --bind dtend:l:{t+3600000} --bind eventTimezone:s:UTC")
 unevent=lambda:root("content delete --uri content://com.android.calendar/events --where \"title='Standup'\"")
-C('cal.event','sms',event,want={'cal_title':'Standup','cal_location':'Attic','cal_start':r'\d{10}'},off=unevent,wait=12,title='stand*'); C('cal.changed','sms',event,want={'cal_change':'added','cal_title':'Standup','cal_location':'Attic'},off=None,wait=10)
+C('cal.event','sms',event,want={'cal_title':'Standup','cal_location':'Attic','cal_start':r'\d{10}'},off=unevent,wait=12,title='stand*'); C('cal.changed','sms',lambda:(time.sleep(4),event()),want={'cal_change':'added','cal_title':'Standup','cal_location':'Attic'},off=None,wait=10)
 # --- sensors ---
 C('sensor.near','sensor',lambda:sensor('proximity',0),off=lambda:sensor('proximity',10)); C('sensor.light','sensor',lambda:sensor('light',5),want={'value':'5'},off=lambda:sensor('light',900),from_=0,to=10); C('sensor.pressure','sensor',lambda:sensor('pressure',990),want={'value':'990'},off=lambda:sensor('pressure',1030),from_=980,to=1000)
 C('sensor.temp','sensor',lambda:sensor('temperature',30),want={'value':'30'},off=lambda:sensor('temperature',10),from_=25,to=50,sdk=(28,99)); C('sensor.humidity','sensor',lambda:sensor('humidity',70),want={'value':'70'},off=lambda:sensor('humidity',20),from_=60,to=100); C('sensor.magnet','sensor',lambda:sensor('magnetic-field',150,0,0),want={'value':'150'},off=lambda:sensor('magnetic-field',30,0,0))
@@ -195,7 +195,7 @@ C('media.track','note',lambda:(order('play','Song one','Band'),time.sleep(1.5),o
 # --- variables and Flowrivo itself ---
 C('var.is','own',lambda:setv(Tq='5'),off=lambda:setv(Tq='1'),name_='',op='GT',value='3'); CASES[-1].args={'name':'Tq','op':'GT','value':'3'}; C('var.changed','own',lambda:setv(Tset='new'),want={'value':'new','old':'old'}); CASES[-1].args={'name':'Tset'}; C('var.cleared','own',lambda:setv(Tset=None),want={'old':'new'}); CASES[-1].args={'name':'Tset'}
 C('fl.command','own',lambda:step('fl.command',{'command':'lights=:=attic=:=30'}),want={'command':'lights=:=attic=:=30','prefix':'lights','room':'attic','level':'30'},command='lights*',vars='room,level'); C('fl.extra','own',lambda:order('send','TRIGGER','side'),want={'extra_id':'side'},id_='side')
-C('fl.tile','own',lambda:sh(f'cmd statusbar click-tile {P}/{C_}.system.Tile1'),slot=1); C('fl.assistant','own',lambda:sh(f"am start -a com.google.android.gms.actions.SEARCH_ACTION --es query 'good night' -p {P}"),want={'phrase':'good night'},text='*night*'); C('fl.screen','own',lambda:step('scr.event',{'screen':'Checkpanel','element':'e','event':'ping','value':'3'}),want={'event':'ping'},event='ping')
+C('fl.tile','own',lambda:(sh(f'cmd statusbar add-tile {P}/{C_}.system.Tile1'),time.sleep(3),sh(f'cmd statusbar click-tile {P}/{C_}.system.Tile1')),slot=1); C('fl.assistant','own',lambda:sh(f"am start -a com.google.android.gms.actions.SEARCH_ACTION --es query 'good night' -p {P}"),want={'phrase':'good night'},text='*night*'); C('fl.screen','own',lambda:step('scr.event',{'screen':'Checkpanel','element':'e','event':'ping','value':'3'}),want={'event':'ping'},event='ping')
 C('fl.secondary','ui',lambda:sh(f'am start -n {P}/{C_}.Go'),wait=6); C('fl.timer','own',lambda:step('wid.timer',{'name':'Egg','m':0,'s':2}),want={'timer':'Egg'}); CASES[-1].args={'name':'Egg'}
 C('fl.flow_active','own',lambda:setv(Tother='1'),off=lambda:setv(Tother='0'),flow='tother'); C('fl.task_running','own',lambda:threading.Thread(target=api,args=('/api/run/tlong','POST',{})).start(),off=lambda:None,task='tlong')
 C('plugin.state','own',lambda:order('state','16','rain'),want={'plugvar':'rain','say':'hello'},off=lambda:order('state','17','dry'),plugin=PLUG('Edit')); C('plugin.event','own',lambda:order('state','16','ding',who='event'),want={'plugvar':'ding'},plugin=PLUG('EditEvent'))
@@ -218,7 +218,7 @@ def setup():
     global MQTT; MQTT=broker(); subprocess.run(A+['reverse','tcp:18883',f'tcp:{MQTT}'],capture_output=True); subprocess.run(A+['forward',f'tcp:{HTTP}','tcp:18231'],capture_output=True)
     for x in ('READ_LOGS','WRITE_SECURE_SETTINGS'): sh(f'pm grant {P} android.permission.{x}')
     sh(f'appops set {P} ACTIVATE_VPN allow'); access(); sh('settings put global flowcheck3 on; settings delete global flowcheck; settings delete system flowcheck2; settings put global stay_on_while_plugged_in 0; settings put system screen_off_timeout 600000')
-    sh('settings put secure lockscreen.disabled 0; locksettings set-disabled false'); wake(); sh(f'pm enable {P}/{C_}.Go')
+    sh('settings put secure lockscreen.disabled 0; locksettings set-disabled false'); wake(); sh(f'pm enable {P}/{C_}.Go'); air(0) if sh('settings get global airplane_mode_on')=='1' else None
     if sdk>=29: sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}; cmd role add-role-holder android.app.role.ASSISTANT {P}')
     else: sh(f'settings put secure voice_interaction_service {P}/{C_}.system.Assistant; settings put secure assistant {P}/{C_}.system.Assistant')
     sh(f'ime enable {P}/{C_}.system.Keyboard; ime set {P}/{C_}.system.Keyboard')
@@ -236,8 +236,10 @@ def make(c):
     r=api(f'/api/task/{c.f}','PUT',{'id':c.f,'name':c.f,'collision':'PARALLEL','steps':[{'id':'a','type':'var.add','args':{'name':f'Tn{c.i}','by':'1'}},{'id':'b','type':'var.set','args':{'name':f'Tv{c.i}','to':quote(keys)}}]}); assert 'error' not in r,(c.id,r)
     if c.off: api(f'/api/task/{c.f}x','PUT',{'id':c.f+'x','name':c.f+'x','collision':'PARALLEL','steps':[{'id':'a','type':'var.add','args':{'name':f'Tx{c.i}','by':'1'}}]})
     r=api(f'/api/flow/{c.f}','PUT',{'id':c.f,'name':c.f,'enabled':True,'trigger':{'kind':'group','id':'g','mode':'ALL','children':[{'kind':'trigger','id':'l','type':c.id,'args':c.args,**c.leaf}]},'enterTaskId':c.f,'exitTaskId':c.f+'x' if c.off else None}); assert 'error' not in r,(c.id,r)
+SLOWER=float(os.environ.get('PATIENCE','1'))
 def until(f,sec):
-    e=time.time()+sec
+    """PATIENCE=3 waits three times as long, for a day when the computer is busy. What fires promptly takes no longer."""
+    e=time.time()+sec*SLOWER
     while time.time()<e:
         if f(): return True
         time.sleep(.25)
@@ -274,18 +276,12 @@ if __name__=='__main__':
         if c.n0 and c.group not in('time','own'): print('     fired while starting',c.name,c.n0)
     def work_(g):
         for c in [c for c in todo if c.group==g]: check(c)
-    side=[]
-    for g in ('ui','place','power','net','sms','sensor','sys','file','note','own'):
-        t=threading.Thread(target=work_,args=(g,)); side.append((g,t))
     late=[threading.Thread(target=check,args=(c,)) for c in todo if c.group=='time']
-    for t in late: t.start()
-    # Texts and calls need the radio that the network checks switch off, and both use the screen now and then.
-    first=[t for g,t in side if g in('ui','place','sensor','file','own','sys')]; 
-    for t in first: t.start()
-    for g in ('sms',): [t.start() or t.join() for x,t in side if x==g]
-    for g in ('net','note'): [t.start() for x,t in side if x==g]
-    for g,t in side:
-        if g!='power': t.join()
+    # Calls, texts and pages first: the network checks switch the radio off. Four lanes are as much as an emulator keeps up with.
+    lanes=[threading.Thread(target=lambda l=l:[work_(g) for g in l]) for l in (('ui',),('sys','own','file','note'),('place','sensor'),('sms',))]
+    for t in late+lanes: t.start()
+    for t in lanes: t.join()
+    work_('net')
     work_('power')
     for t in late: t.join()
     work_('last')

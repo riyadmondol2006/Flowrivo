@@ -37,7 +37,7 @@ public class Helper {
                 c.sendBroadcast(new Intent("com.twofortyfouram.locale.intent.action.REQUEST_QUERY").putExtra("com.twofortyfouram.locale.intent.extra.ACTIVITY", "event".equals(i.getStringExtra("who")) ? EditEvent.class.getName() : Edit.class.getName())); return "asked";
             case "send": c.sendBroadcast(new Intent("com.riyadm.flowrivo." + a).setComponent(new ComponentName(F, "com.riyadm.flowrivo.system.ExternalReceiver")).putExtra("task", b).putExtra("command", b).putExtra("id", b).putExtra("room", "attic")); return "sent";
             case "run": try { c.startActivity(new Intent().setComponent(new ComponentName(F, "com.riyadm.flowrivo.system.RunActivity")).putExtra("task", b).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return "started"; } catch (Exception e) { return e.toString(); }
-            case "alarm": c.getSystemService(AlarmManager.class).setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis() + Long.parseLong(a) * 1000, null), ring(c)); return "set";
+            case "alarm": c.getSystemService(AlarmManager.class).setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis() + Long.parseLong(a) * 1000, ring(c)), ring(c)); return "set";
             case "noalarm": c.getSystemService(AlarmManager.class).cancel(ring(c)); return "cleared";
             case "clip": c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("x", a)); return "copied";
             case "fired": return c.getSharedPreferences("p", 0).getString("fired", "");
