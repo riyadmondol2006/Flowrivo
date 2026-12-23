@@ -4,6 +4,7 @@ import android.content.*
 import android.net.Uri
 import android.os.*
 import android.provider.CalendarContract
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -25,6 +26,13 @@ object Files {
     fun check(c: Context, f: File) { if (!own(c, f) && !canAll(c)) throw StepFailure("Flowrivo can only reach its own folder until you allow all files access", Need.ALL_FILES) }
     fun mime(f: File) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
     fun uri(c: Context, f: File): Uri = try { FileProvider.getUriForFile(c, "${c.packageName}.files", f) } catch (e: IllegalArgumentException) { throw StepFailure("${f.name} is in Flowrivo's private storage. Copy it to a shared folder first") }
+    /** The path behind a link from Android's file picker. Downloads, Images, Videos and Audio hand out numbers from the media index, the rest say where the file is. */
+    fun path(c: Context, u: Uri): String? = runCatching {
+        val id = if (DocumentsContract.isTreeUri(u) && "document" !in u.pathSegments) DocumentsContract.getTreeDocumentId(u) else DocumentsContract.getDocumentId(u)
+        indexed(u.authority, id)?.let { n -> c.contentResolver.query(MediaStore.Files.getContentUri("external", n), arrayOf("_data"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } } ?: located(id, home.path)
+    }.getOrNull()
+    fun indexed(authority: String?, id: String): Long? = when (authority) { "com.android.providers.downloads.documents" -> Regex("ms[fd]:(\\d+)"); "com.android.providers.media.documents" -> Regex("(?:image|video|audio|document):(\\d+)"); else -> null }?.matchEntire(id)?.groupValues?.get(1)?.toLongOrNull()
+    fun located(id: String, home: String): String? = when { id.startsWith("primary:") -> "$home/${id.drop(8)}".trimEnd('/'); id.startsWith("raw:") -> id.drop(4); Regex("^[0-9A-F]{4}-[0-9A-F]{4}:.*").matches(id) -> "/storage/" + id.replaceFirst(":", "/").trimEnd('/'); else -> null }
     fun open(c: Context, ref: String): java.io.InputStream = if (ref.startsWith("content:")) c.contentResolver.openInputStream(Uri.parse(ref)) ?: throw StepFailure("Couldn't open $ref") else resolve(ref).also { check(c, it); if (!it.isFile) throw StepFailure("${it.path} doesn't exist") }.inputStream()
     /** Saves something into the shared Pictures, Movies or Music folders without needing storage permission. */
     fun publish(c: Context, f: File, kind: String): Uri? {

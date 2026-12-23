@@ -24,6 +24,13 @@ class StorageTest {
 
     /** Backups and made apps are offered to other apps. Everything else in the private folder must stay out of reach. */
     @Test fun onlyWhatIsMeantToBeSharedCanBe() = assertEquals(setOf("backups/", "exports/"), Regex("<files-path [^>]*path=\"([^\"]*)\"").findAll(File("src/main/res/xml/files.xml").readText()).map { it.groupValues[1] }.toSet())
+    /** Android's file picker names the same file differently in Downloads, Images and the phone's storage. */
+    @Test fun aPickedFileIsKnownByItsPath() {
+        val f = com.riyadm.flowrivo.system.Files; val down = "com.android.providers.downloads.documents"; val media = "com.android.providers.media.documents"
+        assertEquals(71L, f.indexed(down, "msf:71")); assertEquals(62L, f.indexed(down, "msd:62")); assertEquals(9L, f.indexed(media, "image:9")); assertEquals(9L, f.indexed(media, "document:9"))
+        assertNull(f.indexed(down, "71")); assertNull(f.indexed("org.example.cloud", "msf:71")); assertNull(f.indexed("org.example.cloud", "image:9")); assertNull(f.indexed(media, "images_root"))
+        assertEquals("/s/Download/a.txt", f.located("primary:Download/a.txt", "/s")); assertEquals("/s", f.located("primary:", "/s")); assertEquals("/s/x/a.txt", f.located("raw:/s/x/a.txt", "/s")); assertEquals("/storage/1A2B-3C4D/Music", f.located("1A2B-3C4D:Music", "/s")); assertNull(f.located("msf:71", "/s"))
+    }
     @Test fun anUntouchedSettingKeepsItsType() {
         val p = Prefs(ctx); assertTrue(p.put("notifyErrors", "false")); assertFalse(p.notifyErrors); assertTrue(p.put("keepRuns", "50")); assertEquals(50, p.keepRuns); assertTrue(p.put("lastBackup", "9")); assertEquals(9L, p.lastBackup)
         assertFalse(p.put("keepRuns", "lots")); assertFalse(p.put("notifyErrors", "maybe")); assertFalse(p.put("noSuchSetting", "1")); assertFalse(p.put("webUiToken", "x")); assertEquals(50, p.keepRuns)

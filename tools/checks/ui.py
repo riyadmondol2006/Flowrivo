@@ -2,7 +2,7 @@
 Pictures land in shots/. Usage: ui.py <port> <token file> <serial> [sizes,…] [pages,…]   A size ending in ! only takes pictures.   Sizes are listed below; seed.py first gives it something to show.
 The pages that start with + take a few taps to reach. "+" alone means all of those. A page ending in ~ is looked at all the way down."""
 from lib import *
-import xml.etree.ElementTree as ET
+import threading,xml.etree.ElementTree as ET
 SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x1280',320,1.0),'big':('1080x2400',420,2.0),'land':('2400x1080',420,1.0),'fold':('1768x2208',420,1.0),'tablet':('1600x2560',320,1.0),'wide':('2560x1600',320,1.0),
  'rtl':('1080x2400',420,1.0,f'cmd locale set-app-locales {P} --locales ar'),'bold':('1080x2400',420,1.3,'settings put secure font_weight_adjustment 300'),'buttons':('1080x2400',420,1.0,'cmd overlay enable com.android.internal.systemui.navbar.threebutton'),'dark':('1080x2400',420,1.0,'cmd uimode night yes'),
  'half':('1080x1160',420,1.0),'third':('1080x780',420,1.0)}
@@ -92,9 +92,9 @@ if __name__=='__main__':
                 down=p.endswith('~'); p=p.rstrip('~'); TAPS[p]() if p in TAPS else page(p); last=''; seen=set(); name=f'ui-{k}-{p.replace("/","-").replace("+","x-")}'
                 if down: W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1])
                 for i in range(12 if down else 1):
-                    t=tree() if down or not fast else None; now=words(t) if down else ''
+                    pic=threading.Thread(target=shot,args=(name+(f'-{i}' if i else ''),)); pic.start(); t=tree() if down or not fast else None; pic.join(); now=words(t) if down else ''
                     if down and now==last: break
-                    last=now; shot(name+(f'-{i}' if i else ''))
+                    last=now
                     for l in [] if fast or p=='+widget' else audit(f'{k} {p}',dp,t):
                         if l not in seen: print(l,flush=True); n+=1; seen.add(l)
                     if down: sh(f'input swipe {W//2} {H*3//4} {W//2} {H*3//10} 300'); time.sleep(.8)

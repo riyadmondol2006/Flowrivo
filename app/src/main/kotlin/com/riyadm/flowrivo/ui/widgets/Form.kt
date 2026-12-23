@@ -132,7 +132,7 @@ private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<P
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { if (cur != null) PickRow(Apps.label(c, cur.activity.packageName), cur.blurb.ifBlank { "Set up" }, { AppIcon(cur.activity.packageName, 32.dp) }, { edit(cur.activity) }); if (l.isEmpty()) Text("No installed app offers plugins of this kind. Apps made for Tasker or Locale show up here.", color = MaterialTheme.colorScheme.onSurfaceVariant) else { FilledTonalButton({ open = true }) { Text(if (cur == null) "Choose a plugin" else "Use another") }; DropdownMenu(open, { open = false }) { l.forEach { (n, a, b) -> DropdownMenuItem({ Text(if (a == b) a else "$b: $a") }, { open = false; edit(n) }, leadingIcon = { AppIcon(n.packageName, 24.dp) }) } } } }
 }
 
-fun realPath(u: Uri): String? = runCatching { val id = if (android.provider.DocumentsContract.isTreeUri(u) && !u.path.orEmpty().contains("/document/")) android.provider.DocumentsContract.getTreeDocumentId(u) else android.provider.DocumentsContract.getDocumentId(u); when { id.startsWith("primary:") -> "${Files.home.path}/${id.drop(8)}"; id.startsWith("raw:") -> id.drop(4); Regex("^[0-9A-F]{4}-[0-9A-F]{4}:").containsMatchIn(id) -> "/storage/" + id.replaceFirst(":", "/"); else -> null } }.getOrNull()?.takeIf { Files.canAll(Hub.get.app) }
+fun realPath(u: Uri): String? = Hub.get.app.let { c -> if (Files.canAll(c)) Files.path(c, u) else null }
 
 /** Edits a condition as a small tree of tests. */
 @Composable fun CondEditor(c: Cond, locals: List<Pair<String, String>>, depth: Int = 0, remove: (() -> Unit)? = null, set: (Cond) -> Unit) { when (c) {
