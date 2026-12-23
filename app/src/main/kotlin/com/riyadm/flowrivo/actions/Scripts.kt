@@ -23,7 +23,10 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Everything [ScriptLibrary] calls on the Kotlin side. Its methods run on the web view's own thread, so they may wait. */
+/**
+ * Everything [ScriptLibrary] calls on the Kotlin side. Its methods run on the web view's own thread, so they may wait.
+ * Overriding one loses its mark, and then scripts can't see it, so it needs `@JavascriptInterface` again.
+ */
 abstract class ScriptBridge(protected val hub: Hub, private val who: String) {
     protected abstract val vars: VarStore
     protected abstract suspend fun step(id: String, args: Map<String, String>): Pair<RunTrace, Map<String, String>>
@@ -99,12 +102,12 @@ object Scripts {
         val single = java.util.Collections.synchronizedMap(LinkedHashMap<String, String?>()); val many = java.util.Collections.synchronizedMap(LinkedHashMap<String, List<String>>()); val logs = java.util.Collections.synchronizedList(ArrayList<String>())
         val bridge = object : ScriptBridge(hub, "Script in ${s.run.task.name}") {
             override val vars: VarStore = s.vars
-            override fun local(n: String): String? { val k = cleanName(n); return if (single.containsKey(k)) single[k] else s.vars.get(k) }
-            override fun setGlobal(n: String, v: String?) { val k = cleanName(n); if (!VAR_NAME.matches(k)) return log("\"$n\" isn't a valid variable name"); if (isGlobalName(k)) s.set(k, v) else single[k] = v }
-            override fun setList(n: String, json: String) { many[cleanName(n)] = list(json) }
-            override fun log(t: String) { logs += t }
-            override fun exit() { done.complete(Unit) }
-            override fun stop(error: Boolean) { stop = error }
+            @JavascriptInterface override fun local(n: String): String? { val k = cleanName(n); return if (single.containsKey(k)) single[k] else s.vars.get(k) }
+            @JavascriptInterface override fun setGlobal(n: String, v: String?) { val k = cleanName(n); if (!VAR_NAME.matches(k)) return log("\"$n\" isn't a valid variable name"); if (isGlobalName(k)) s.set(k, v) else single[k] = v }
+            @JavascriptInterface override fun setList(n: String, json: String) { many[cleanName(n)] = list(json) }
+            @JavascriptInterface override fun log(t: String) { logs += t }
+            @JavascriptInterface override fun exit() { done.complete(Unit) }
+            @JavascriptInterface override fun stop(error: Boolean) { stop = error }
             override suspend fun step(id: String, args: Map<String, String>): Pair<RunTrace, Map<String, String>> { val (t, extra) = single(id, args); val (r, l) = s.run.runner.runChild(s.run, RunRequest(t, extra, "Script in ${s.run.task.name}"), s.vars.locals.snapshot()); return r to l.snapshot() }
         }
         val pre = StringBuilder()
