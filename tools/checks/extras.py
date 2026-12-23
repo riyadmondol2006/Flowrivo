@@ -27,7 +27,8 @@ if on('lock'):
     try:
         # The switch sits in the project's own dialog.
         tap('Switch project',1); tap('Edit Private',1); time.sleep(1); ok('it can be locked',tap('Lock this project',1),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'lock-dialog-{S}','30%']); tap('Done'); ok('and stays open while you are here',there(),texts())
-        sh('input keyevent 3'); time.sleep(2); page('home'); ok('after leaving it is shut',not there(),texts())
+        # Android tells a page that it was left only once the next app has settled. Coming back before that isn't leaving.
+        sh('input keyevent 3'); expect('     the page has stopped',lambda:'mStopped=true' in sh(f'dumpsys activity {P}') and 'mStopped=false' not in sh(f'dumpsys activity {P}'),20); page('home'); ok('after leaving it is shut',not there(),texts())
         page('tasks'); ok('its tasks too','Secret task' not in texts(),texts()); page('task/tprv'); ok('a link into it is stopped','Private is locked' in texts(),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'locked-{S}','30%'])
         page('search'); typein('Secret'); ok('search keeps quiet about it',not any(t in('Secret flow','Secret task') for t in texts()),texts())
         r=run('still',[['flow.run_task',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
