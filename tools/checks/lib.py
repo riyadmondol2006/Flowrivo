@@ -1,6 +1,6 @@
 """Shared by the live checks. Usage of each: <check>.py <port> <token file> <serial> [names,…]. tools/device.sh <serial> setup PORT prints the first two."""
 import sys,time,subprocess,json,re,os
-HERE=os.path.dirname(os.path.abspath(__file__)); SHOTS=os.path.expanduser('~/.cache/flowrivo-build/shots')
+HERE=os.path.dirname(os.path.abspath(__file__)); SHOTS=os.path.expanduser('~/.cache/flowrivo-build/shots'); TMP=os.path.expanduser('~/.cache/flowrivo-build/tmp'); os.makedirs(TMP,exist_ok=True)
 sys.argv=[sys.argv[0],'-',sys.argv[1],sys.argv[2],sys.argv[3]]+sys.argv[4:]
 exec(open(HERE+'/../device_test.py').read().split("if __name__")[0])
 S=sys.argv[4]; A=['adb','-s',S]; P='com.riyadm.Flowrivo'; C='com.riyadm.flowrivo'
