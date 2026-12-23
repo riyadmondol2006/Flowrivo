@@ -1,7 +1,7 @@
 """Every built-in variable, read on the phone and compared with what adb says. Usage: builtins.py <port> <token file> <serial>.
 A pattern is what the value must look like. None means it may be empty here, and the reason is printed."""
 from lib import *
-emulator_only()
+emulator_only(); locate()
 src=open(HERE+'/../../app/src/main/kotlin/com/riyadm/flowrivo/system/BuiltIns.kt').read(); names=re.findall(r'add\(g, "([A-Z]+)"',src)+re.findall(r'"([A-Z]+)" to "(?:Last K-9|Its)',src)
 g=lambda p:sh('getprop '+p); st=lambda t,n:sh(f'settings get {t} {n}'); dump=lambda s,r,d='':(re.findall(r,sh('dumpsys '+s)) or [d])[0]; q=re.escape
 sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable'); sh('su 0 content delete --uri content://call_log/calls')

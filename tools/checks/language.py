@@ -51,7 +51,11 @@ if on('order'):
     sh(f'run-as {P} kill -9 {pid()}'); time.sleep(2); sh(f'am start -n {P}/{C}.ui.MainActivity'); back(); expect('tidies up once Flowrivo starts',lambda:var('TTidy')=='1',25); off('ftidy')
 if on('outside'):
     task('tcli',[('flow.wait',{'s':'1'}),('flow.return',{'value':'%par1 and %num from %caller1'})]); cli=lambda x:sh(f'am broadcast -n {P}/{C}.system.ExternalReceiver -a {C}.RUN_TASK {x}').split('\n')[-1]
-    r=cli('--es task tcli'); ok('refused until it\'s allowed','result=2' in r and 'Allow other apps' in r,r); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page settings'); time.sleep(3); tap('Allow other apps',12)  # tasks may not change this one
+    r=cli('--es task tcli'); ok('refused until it\'s allowed','result=2' in r and 'Allow other apps' in r,r); sh(f'am start -W -n {P}/{C}.ui.MainActivity --es page settings'); time.sleep(3)
+    for i in range(12):
+        if at('Allow other apps'): break
+        sh('input swipe 500 1500 500 600 300'); time.sleep(.8)
+    q=at('Allow other apps'); sh(f'input tap {q[0]} {q[1]}') if q else print('FAIL the switch was not found'); time.sleep(.3)  # tasks may not change this one
     r=cli('--es task tcli --es par1 hi --ei num 5'); ok('a computer gets the answer','result=1' in r and 'hi and 5 from external' in r,r); r=cli('--es task nope'); ok('and the reason when it can\'t','result=2' in r and 'no task called' in r,r)
     task('tslow',[('flow.wait',{'s':'20'})]); r=cli('--es task tslow'); ok('long tasks carry on by themselves','result=3' in r,r)
     sh(f"am start -a android.intent.action.CREATE_SHORTCUT -n {P}/{C}.system.PickTaskActivity"); time.sleep(3); t=[a.get('text') for a in nodes()]; ok('launchers can offer tasks','Choose a task' in t and 'tcli' in t,str(t)[:200]); sh('input keyevent 4')

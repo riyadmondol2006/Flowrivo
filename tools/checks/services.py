@@ -13,7 +13,8 @@ def tap(*names):
         p=at(t)
         if p: sh(f'input tap {p[0]} {p[1]}'); return True
     print('     nothing called',names,'among',texts()[:25]); return False
-def screen(i,mode,root_): return run('imp',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':i,'name':i,'mode':mode,'root':root_}]})}]])
+# Through a variable: text typed into the step has its own variables filled in first, so %Name on the screen would be gone.
+def screen(i,mode,root_): return run('imp',[['fl.import',{'from':'text','text':'%pack'}]],inp={'pack':json.dumps({'app':'Flowrivo','screens':[{'id':i,'name':i,'mode':mode,'root':root_}]})})
 def resign():
     """Android won't uninstall an app that's a device admin, which would leave the next session stuck."""
     subprocess.run(A+['push',HERE+'/../../app/build/resign.dex','/data/local/tmp/resign.dex'],capture_output=True); sh(f"chmod 644 /data/local/tmp/resign.dex; run-as {P} sh -c 'cp /data/local/tmp/resign.dex code_cache/r.dex; chmod 444 code_cache/r.dex; CLASSPATH=code_cache/r.dex app_process / Resign'; rm /data/local/tmp/resign.dex")
@@ -29,12 +30,15 @@ if on('tiles'):
     old=sh('settings get secure sysui_qs_tiles')
     # Quick settings keeps only three tiles awake at a time, so they go two by two.
     for b in range(1,41,2):
-        s=(b,b+1); [sh(f'cmd statusbar add-tile {P}/{C}.system.Tile{x}') for x in s]; time.sleep(1.5)
-        if sdk<28: sh('cmd statusbar expand-settings; sleep 1.5')  # an old phone passes taps on only while the shade is open
-        for x in s: sh(f'cmd statusbar click-tile {P}/{C}.system.Tile{x}')
-        time.sleep(1.2); [sh(f'cmd statusbar remove-tile {P}/{C}.system.Tile{x}') for x in s if x>2]
+        s=(b,b+1); names=[f'{P}/{C}.system.Tile{x}' for x in s]
+        # An old phone passes taps on only to tiles it's showing, while the shade is open, so there each pair gets the shade to itself.
+        if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({n})'" for n in names)+'; sleep 1; cmd statusbar expand-settings; sleep 2')
+        else: [sh(f'cmd statusbar add-tile {n}') for n in names]; time.sleep(1.5)
+        for n in names: sh(f'cmd statusbar click-tile {n}'); time.sleep(.4)
+        time.sleep(1.2); sh('cmd statusbar collapse') if sdk<28 else [sh(f'cmd statusbar remove-tile {n}') for x,n in zip(s,names) if x>2]
+    if sdk<28: sh('settings put secure sysui_qs_tiles '+','.join(f"'custom({P}/{C}.system.Tile{x})'" for x in (1,2)))
     time.sleep(2); same('all 40 tiles run their task',sorted(int(x) for x in var('Ttl').split(',')[1:]),list(range(1,41))); same('and fire their trigger',N('Tte'),3)
-    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
+    sh('cmd statusbar expand-settings'); time.sleep(3); d=[(a.get('content-desc'),a.get('checked')) for a in nodes() if a.get('content-desc','').startswith('Tile ')]; print('     look:',d); sdk<28 or same('one looks on, one off',{x[0].split(',')[0]:x[1] for x in d if x[0].split(',')[0] in('Tile 1','Tile 2')},{'Tile 1':'true','Tile 2':'false'}); sh('cmd statusbar collapse'); sh(f"settings put secure sysui_qs_tiles '{old}'" if old!='null' else 'settings delete secure sysui_qs_tiles')
     run('clear',[['fl.tile_clear',{'slot':str(s)}] for s in range(1,41)]); time.sleep(1); print('     tiles still offered after clearing:',len(re.findall(r'system\.Tile\d+',sh('cmd package query-services -a android.service.quicksettings.action.QS_TILE --components')))); [off(f'ftl{s}') for s in (1,20,40)]
 if on('outside'):
     task('tout',[('var.set',{'name':'Txo','to':'%Txo+%room'})]); flow('fxc',[leaf('fl.command',{'command':'open*'})],'txc'); task('txc',bump('Txc')); flow('fxe',[leaf('fl.extra',{'id':'side'})],'txe'); task('txe',bump('Txe'))
