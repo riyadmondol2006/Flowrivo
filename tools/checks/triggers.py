@@ -295,6 +295,7 @@ if __name__=='__main__':
     if which is None: print('not covered:',{t['id'] for t in specs}-{c.id for c in CASES} or 'none')
     print('kinds without an ending check:',[t['id'] for t in specs if t['kind']=='STATE' and any(c.id==t['id'] for c in todo) and not any(c.off or c.why for c in todo if c.id==t['id'])])
     t0=time.time(); setup()
+    atexit.register(lambda:root('content delete --uri content://call_log/calls --where "number like \'555%\' and number<>\'5550199\'"')) # Or "Call history" finds our calls first.
     # What the setup chose for the phone goes back too: our keyboard and assistant change what other steps do.
     atexit.register(lambda:sh(f'k=$(ime list -s | grep -v {P} | head -1); [ -n "$k" ] && ime set $k; '+(f'cmd role remove-role-holder android.app.role.ASSISTANT {P}; cmd role remove-role-holder android.app.role.CALL_SCREENING {P}' if sdk>=29 else 'settings delete secure voice_interaction_service; settings delete secure assistant')))
     atexit.register(lambda:(sh('dumpsys battery reset; dumpsys deviceidle unforce; settings put global low_power 0; svc wifi enable; svc data enable; settings put global overlay_display_devices ""; cmd uimode night no; wm dismiss-keyguard; locksettings set-disabled true'),access(),work(0),unevent(),air(0) if sh('settings get global airplane_mode_on')=='1' else None))

@@ -66,6 +66,8 @@ python3 tools/device_test.py tools/cases-all.json 18782 ~/.cache/flowrivo-build/
   The Android 8.1 emulator never listens there itself. `adb -s emulator-5594 reverse tcp:5555 tcp:5595` leads its port back to it through this computer.
 - Run nothing beside checks that touch the screen. Everything that reads the screen with `uiautomator` switches accessibility services off for that moment, and the steps of another check then fail with "Turn on Flowrivo's accessibility service".
 - Up to Android 9, a window from an app in the background comes five seconds late after Home was pressed.
+- Start `seed.py`, `editors.py`, `hands.py`, `state.py` and `extras.py lock` on a fresh `setup`. They look for things in lists, and `triggers.py` leaves 160 flows behind.
+- After several kills in a row Android waits longer each time before it restarts an app, up to many minutes. Run `survive.py kill` first or after `survive.py boot`, or "back after a kill" fails with nothing wrong.
 - "Without permissions" takes every permission away and gives them back. If it's cut short, run `setup` again.
 - No case sends a text, places a call or signs in to a real account. The top of `device_test.py` explains the format.
 
