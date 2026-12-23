@@ -52,7 +52,14 @@ if on('gate'):
     for n in pages:
         k=len(seen); r=run('show',[['scr.show',{'screen':'Gate'+n}]],t=15); time.sleep(4); 
         run('hide',[['scr.hide',{'screen':'Gate'+n}]],t=15); time.sleep(1); print('    ',n,r.get('status'),r.get('message'),'page loads:',len(seen)-k)
-    v=var('Tcmd') or ''; print('     commands:',v); print('ok  ' if '[own]' in v and '[hop]' in v and '#open' in v and '#shut' not in v and '#hop' not in v else 'FAIL','only chosen pages can send commands'); off('fcmd'); srv.shutdown()
+    v=var('Tcmd') or ''; print('     commands:',v); same=lambda n,c: print('ok  ' if c else 'FAIL',n,flush=True)
+    same('only chosen pages can send commands','[own]' in v and '[hop]' in v and '#open' in v and '#shut' not in v and '#hop' not in v); setv(Tcmd='')
+    # Which script runs first is a matter of luck, so luck gets several tries.
+    for n in range(6): run('show',[['scr.show',{'screen':'GateHop'}]],t=15); time.sleep(2.5); run('hide',[['scr.hide',{'screen':'GateHop'}]],t=15); time.sleep(.5)
+    v=var('Tcmd') or ''; same(f"a stranger's page never gets through, {v.count('[hop]')} of 6 of our own did",'stranger' not in v and v.count('[hop]')==6); setv(Tcmd='',Tpow='-')
+    # A page that may run tasks: works itself, but takes no frames and no strangers along.
+    run('imp',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo','screens':[{'id':'scrgatepow','name':'GatePow','mode':'DIALOG','root':{'id':'rP','type':'column','children':[{'id':'wP','type':'web','name':'web','props':{'height':'240','width':'fill','actions':'true','html':f"<p>pow</p><script>setGlobal('Tpow','mine')</script><iframe src='{U}#frame'></iframe>"+(f"<script>setTimeout(()=>{{location.href='{U}#pow'}},900)</script>" if S.startswith('emulator-') else '')}}]}}]})}]])
+    k=len(seen); run('show',[['scr.show',{'screen':'GatePow'}]],t=15); time.sleep(4); same('a page with actions can use them',var('Tpow')=='mine'); same('and holds no frames',not any('frame' in x for x in seen[k:]) and 'stranger' not in (var('Tcmd') or '')); run('hide',[['scr.hide',{'screen':'GatePow'}]],t=15); sh('input keyevent 3'); off('fcmd'); srv.shutdown()
 if on('share'):
     setv(Tsh='-'); task('tsh',[('var.set',{'name':'Tsh','to':'files=%share_files text=%share_text'})]); flow('fsh',[leaf('sys.share')],'tsh'); time.sleep(3)
     sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT hello -n {P}/{C}.ui.ShareActivity"); expect('shared text arrives',lambda:'text=hello' in var('Tsh')); setv(Tsh='-')
