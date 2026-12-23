@@ -77,7 +77,7 @@ jobs:
             echo "::warning title=Nothing was released::Add these repository secrets under Settings, Secrets and variables, Actions: ${missing[*]}. See docs/RELEASING.md."
             exit 0
           fi
-          (umask 077; printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE") || { echo "::error title=KEYSTORE_BASE64 can't be read::Make it with: base64 -w0 flowrivo-release.jks"; exit 1; }
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE") || { echo "::error title=KEYSTORE_BASE64 can't be read::Make it with: base64 -w0 your-key.jks"; exit 1; }
           # Signs a scrap file first, so a wrong password shows up now and not after a long build.
           cd "$(mktemp -d)"; echo test > test.txt; jar --create --file test.jar test.txt
           jarsigner -keystore "$KEYSTORE_FILE" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD test.jar "$KEY_ALIAS" > /dev/null 2>&1 || { echo "::error title=The key doesn't open::Check KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. See docs/RELEASING.md."; exit 1; }

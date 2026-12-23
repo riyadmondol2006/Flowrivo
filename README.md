@@ -88,7 +88,7 @@ adb shell pm grant com.riyadm.Flowrivo android.permission.WRITE_SECURE_SETTINGS
 Each release lists the SHA-256 of the file. The signing certificate is always this one:
 
 ```
-bdf3f2f3d1208d486bd0b7825ad07c6cafbfb94a870f5fc717d63cb2bf8c63f8
+e443c869aacc205d6c41c917f94a6a83be4c0053c24b0d246cc774ff75135197
 ```
 
 `apksigner verify --print-certs Flowrivo.apk` shows it.
