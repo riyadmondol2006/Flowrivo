@@ -20,10 +20,15 @@ a=make(1); v=subprocess.run([T+'/apksigner','verify','--verbose','--min-sdk-vers
 import zipfile; q=zipfile.ZipFile(a); ok('own icon inside',any(n.startswith('res/app_') and n.endswith('.png') for n in q.namelist()),q.namelist()[-12:]); j=json.loads(q.read('assets/app/project.json')); ok('values copied',j['variables'].get('CheckCity')=='Dhaka',j.get('variables'))
 r=subprocess.run(A+['install','-r',a],capture_output=True,text=True).stdout; ok('installs','Success' in r,r); sh('logcat -c; logcat -b crash -c')
 go=lambda *x:sh(f'cmd statusbar collapse; am start -W -n {APP}/{C}.ui.MainActivity '+' '.join(x)); go(); time.sleep(5); t=texts()
-if 'Panel for Dhaka' not in t: print('     first:',t[:20],sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"')); subprocess.run(f'adb -s {S} exec-out screencap -p > {SHOTS}/export-first.png',shell=True); tap('Open Check app',3); time.sleep(3); t=texts()
+if 'Panel for Dhaka' not in t: print('     first:',t[:20],sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"'));  tap('Open Check app',3); time.sleep(3); t=texts()
 ok('opens the chosen screen with my value','Panel for Dhaka' in t,t); sh(f'screencap -p /sdcard/c.png'); subprocess.run(A+['pull','/sdcard/c.png',f'{O}/panel.png'],capture_output=True)
 sh('input keyevent 3'); go('--es page settings'); time.sleep(3)
-def switch(): return next((a.get('checked') for a in nodes() if a.get('content-desc')=='cflow on or off'),None)
+def switch():
+    """The label and the switch are two things on the screen. The state belongs to the one that can be checked."""
+    l=nodes(); box=lambda a:list(map(int,re.findall(r'\d+',a['bounds']))); d=next((box(a) for a in l if a.get('content-desc')=='cflow on or off'),None)
+    if not d: return None
+    x,y=(d[0]+d[2])//2,(d[1]+d[3])//2; c=[a for a in l if a.get('checkable')=='true' and box(a)[0]<=x<=box(a)[2] and box(a)[1]<=y<=box(a)[3]]
+    return min(c,key=lambda a:(box(a)[2]-box(a)[0])*(box(a)[3]-box(a)[1]))['checked'] if c else 'no switch found'
 for i in range(5):
     if switch() is not None: break
     sh('input swipe 500 1400 500 700 300'); time.sleep(1)
@@ -32,7 +37,7 @@ a=make(2); r=subprocess.run(A+['install','-r',a],capture_output=True,text=True).
 for i in range(5):
     if switch() is not None: break
     sh('input swipe 500 1400 500 700 300'); time.sleep(1)
-ok('the flow is still off after the update',switch()=='false',texts()); ok('no crashes',APP not in sh('logcat -d -b crash'),sh('logcat -d -b crash')[-600:])
+ok('the flow is still off after the update',switch()=='false',(switch(),texts())); subprocess.run(f'adb -s {S} exec-out screencap -p > {SHOTS}/export-after.png',shell=True); ok('no crashes',APP not in sh('logcat -d -b crash'),sh('logcat -d -b crash')[-600:])
 sh(f'pm uninstall {APP}; rm -f /sdcard/Download/s.json /sdcard/c.png')
 for f in ('check-1.apk','check-2.apk','s.json'):
     try: os.remove(f'{O}/{f}')
