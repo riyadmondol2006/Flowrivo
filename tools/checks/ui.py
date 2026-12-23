@@ -78,8 +78,8 @@ def fill():
     slide('Your room')
 def shown(): run('tea',[['wid.timer',{'name':'Tea','m':'4'}],['scr.show',{'screen':'Tea clock'}]]); time.sleep(1.5)
 def widget():
-    """The countdown on the home screen, which is put there once."""
-    run('hide',[['scr.hide',{'screen':'Tea clock'}]]); run('tea',[['wid.timer',{'name':'Tea','m':'4'}]]); there=lambda: find('Tea is ready in') is not None
+    """The countdown on the home screen, which is put there once. It stands still, because a home screen that keeps moving can't be read."""
+    run('hide',[['scr.hide',{'screen':'Tea clock'}]]); run('tea',[['wid.timer',{'name':'Tea','m':'4'}],['wid.timer',{'name':'Tea','do':'pause'}]]); there=lambda: find('Tea is ready in') is not None
     if run('wd',[['wid.update',{'widget':'Tea widget','add':'false'}]]).get('status')!='DONE':
         page('home'); run('wa',[['wid.update',{'widget':'Tea widget','add':'true'}]]); time.sleep(3); [tap(k,2) for k in ('Add automatically','Add to home screen','Add to Home screen','Add') if find(k)]; time.sleep(2)
     sh('input keyevent 3'); time.sleep(1.5)
