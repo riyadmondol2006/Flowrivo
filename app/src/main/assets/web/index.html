@@ -21,7 +21,7 @@ dialog{border:0;border-radius:24px;background:var(--bg);color:var(--ink);padding
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s,filter .15s}}
 </style></head><body><header><button id="back" class="x" aria-label="Back to the list">←</button><b>Flowrivo</b><span id="st" role="status">Connecting</span></header><main><nav id="n" aria-label="Your flows and tasks"></nav><section id="p"></section></main><dialog id="d"></dialog>
 <script>
-const $=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x.startsWith('on')||x=='value'||x=='checked'||x=='disabled'?e[x]=v:v!=null&&v!==false&&e.setAttribute(x,v);e.append(...k.flat().filter(x=>x!=null&&x!==false));return e},id=x=>document.getElementById(x);
+const $=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x.startsWith('on')||x=='value'||x=='checked'||x=='disabled'?e[x]=v:v!=null&&v!==false&&e.setAttribute(x,v);e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e},id=x=>document.getElementById(x);
 const T=location.hash.slice(1)||sessionStorage.t||'';if(T){sessionStorage.t=T;history.replaceState(null,'',location.pathname)}
 const st=id('st'),nav=id('n'),pg=id('p'),dl=id('d'),WORD={DONE:'Finished',FAILED:'Failed',STOPPED:'Stopped',SKIPPED:'Skipped',OK:'done',DRY:'not really run'},word=s=>WORD[s]||'Running',nid=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let W,S,cur='',D=null,kind='',dirty=false,shown=null;

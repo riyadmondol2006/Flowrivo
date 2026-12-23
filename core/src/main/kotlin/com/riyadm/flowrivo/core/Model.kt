@@ -172,6 +172,8 @@ data class Step(
     val args: Map<String, String> = emptyMap(),
     val cond: Cond? = null,
     val label: String = "",
+    /** A colour for the label, or empty for the usual one. */
+    val labelColor: String = "",
     val enabled: Boolean = true,
     val onError: OnError = OnError(),
     val breakpoint: Boolean = false,

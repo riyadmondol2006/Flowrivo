@@ -43,7 +43,6 @@ class Prefs(ctx: Context) {
     /** How the lists are sorted: order, name or recent. */
     var sortBy by P("order")
     var lockApp by P(false)
-    var haptics by P(true)
 
     // Notification
     var notifyActiveFlows by P(true)
@@ -58,8 +57,6 @@ class Prefs(ctx: Context) {
     var btScanSec by P(120)
     var cellCheckSec by P(120)
     var locationSec by P(120)
-    var sensorsWhenOff by P(false)
-    var shakeLevel by P(3)
 
     // Runs
     var logRuns by P(true)

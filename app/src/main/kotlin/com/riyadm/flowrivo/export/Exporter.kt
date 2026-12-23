@@ -113,7 +113,7 @@ object Exporter {
         @Suppress("DEPRECATION") val i = c.packageManager.getPackageArchiveInfo(out.path, 0); if (i == null || i.packageName != s.id) { out.delete(); throw PackException("Android can't read the finished app. This is a fault in Flowrivo, not in your project") }
         return out
     }
-    private val PLAIN = setOf("appCheck", "appCheckMs", "reliableAlarms", "wifiScanSec", "btScanSec", "cellCheckSec", "locationSec", "sensorsWhenOff", "shakeLevel", "theme", "dynamicColor", "amoled"); private val PERSONAL = setOf("aiProvider", "aiModel", "aiBaseUrl", "mqttHost", "mqttPort", "mqttUser", "mqttTls")
+    private val PLAIN = setOf("appCheck", "appCheckMs", "reliableAlarms", "wifiScanSec", "btScanSec", "cellCheckSec", "locationSec", "theme", "dynamicColor", "amoled"); private val PERSONAL = setOf("aiProvider", "aiModel", "aiBaseUrl", "mqttHost", "mqttPort", "mqttUser", "mqttTls")
     /** Each value carries its kind, because the app that reads it has no settings yet to compare with. */
     private fun settings(h: Hub, personal: Boolean) = h.prefs.raw().filterKeys { it in PLAIN || personal && it in PERSONAL }.mapNotNull { (k, v) -> when (v) { is Boolean -> k to "b:$v"; is Int -> k to "i:$v"; is String -> k to "s:$v"; else -> null } }.toMap()
 }
