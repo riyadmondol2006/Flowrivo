@@ -59,7 +59,7 @@ python3 tools/device_test.py tools/cases-all.json 18782 ~/.cache/flowrivo-build/
 ```
 
 - The device has to be awake, unlocked and online. Airplane mode left on by somebody else fails the network cases.
-- `fakes.py` stands in for web servers, MQTT, Home Assistant, AI services and Google Drive, on this computer only. It uses ports 18300 to 18302, so run one device at a time.
+- `fakes.py` stands in for web servers, MQTT, Home Assistant, AI services and Google Drive, on this computer only. It uses ports 18300 to 18302. `FAKES=18310` moves them, so two devices can run at the same time.
 - "Through a shell" talks to the device's own adbd at port 5555. If nothing listens there, run `adb -s $S tcpip 5555` first.
 - "Without permissions" takes every permission away and gives them back. If it's cut short, run `setup` again.
 - No case sends a text, places a call or signs in to a real account. The top of `device_test.py` explains the format.

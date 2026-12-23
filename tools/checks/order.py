@@ -1,6 +1,7 @@
 """The order a screen reader meets things in, for the main pages, the editors and a dialog. Lists every stop and marks any that jumps back up the page.
 Run seed.py first. Usage: order.py <port> <token file> <serial>"""
 from ui import *
+tall()
 def stops(t):
     """What gets read as one: a control with everything in it, or a piece of text on its own."""
     r=[]

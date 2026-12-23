@@ -1,6 +1,7 @@
 """Uses what hangs off the main pages: first start to a working flow, testing tasks, earlier versions, tiles, backups, projects, wallpaper colours, splash.
 Run it on a fresh setup, before seed.py for "first". Usage: pages.py <port> <token file> <serial> [first,test,history,tiles,backup,look]"""
 from ui import *
+tall()
 W=lambda: api('/api/workspace')
 if on('first'):
     page('home',2); shot('pg-first'); tap('Flip to hush',2); shot('pg-recipe'); b=find('Add and turn on')

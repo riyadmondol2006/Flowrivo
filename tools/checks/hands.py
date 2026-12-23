@@ -1,6 +1,7 @@
 """Every kind of picker, nested conditions, import review, sharing, search, Health check, recipes, one action, folding: used by hand, then read back.
 Run seed.py first. Usage: hands.py <port> <token file> <serial> [mix,pick,sound,cond,import,share,search,health,recipes,one,fold,settings,quick]   Pictures: shots/hd-*"""
 from ui import *
+tall()
 W=lambda: api('/api/workspace')
 def args(t,i=0): return [x for x in W()['tasks'] if x['id']==t][0]['steps'][i].get('args',{})
 def targs(f): return [x for x in W()['flows'] if x['id']==f][0]['trigger']['children'][0].get('args',{})
@@ -52,12 +53,12 @@ if on('import'):
             sh('input swipe 500 1900 500 500 200'); time.sleep(.6)
         l=sorted((box(x) for x in tree().iter('node') if x.get('text')=='Import'),key=lambda b:b[1]); l and sh('input tap %d %d'%((l[-1][0]+l[-1][2])//2,(l[-1][1]+l[-1][3])//2)); expect(f'{f} is imported',lambda: len(W()['tasks'])>n,10); time.sleep(1); shot('hd-imported-'+f[:4])
 if on('share'):
-    page('flow/fnight',2); tap('More'); tap('Share',3); shot('hd-share'); expect('the share sheet opens',lambda: 'chooser' in sh('dumpsys activity activities | grep -i topResumed').lower() or 'intentresolver' in sh('dumpsys activity activities | grep -i topResumed').lower(),5); sh('input keyevent 4'); time.sleep(1)
+    page('flow/fnight',2); tap('More'); tap('Share',3); shot('hd-share'); expect('the share sheet opens',lambda: 'chooser' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower() or 'intentresolver' in sh('dumpsys activity activities | grep -iE "topResumed|mResumed"').lower(),5); sh('input keyevent 4'); time.sleep(1)
 if on('search'):
     page('search',1.5); tap('Names, steps, notes, values'); typ('porch'); time.sleep(.8); shot('hd-search'); expect('search finds a value inside a step',lambda: says('Wind down'),4); tap('Wind down',1.5); expect('and opens it',lambda: says('For each'),4); page('search',1.2); tap('Names, steps, notes, values'); typ('zzzz'); expect('and says when nothing matches',lambda: says('Nothing matches'),4)
 if on('health'):
     sh(f'appops set {P} SYSTEM_ALERT_WINDOW ignore; cmd notification disallow_listener {P}/{C}.system.NoteListener'); api('/api/flow/hn','PUT',{'id':'hn','name':'Needs notifications','enabled':True,'trigger':{'id':'hng','children':[{'kind':'trigger','id':'hnt','type':'note.posted','args':{}}]},'enterTaskId':'tday'}); page('more',1.5); shot('hd-more'); page('health',2.5); shot('hd-health'); expect('it names what is missing and who needs it',lambda: says('Needs attention','Needs notifications'),5)
-    tap('Allow',2.5); shot('hd-health2'); print('     tapping Allow opens',sh('dumpsys activity activities | grep -m1 topResumed')[-90:]); sh('input keyevent 4'); sh(f'appops set {P} SYSTEM_ALERT_WINDOW allow; cmd notification allow_listener {P}/{C}.system.NoteListener'); time.sleep(1.5); page('health',2); expect('and is content again',lambda: says('Everything your flows need is in place'),6)
+    tap('Allow',2.5); shot('hd-health2'); print('     tapping Allow opens',sh('dumpsys activity activities | grep -m1 -iE "topResumed|mResumed"')[-90:]); sh('input keyevent 4'); sh(f'appops set {P} SYSTEM_ALERT_WINDOW allow; cmd notification allow_listener {P}/{C}.system.NoteListener'); time.sleep(1.5); page('health',2); expect('and is content again',lambda: says('Everything your flows need is in place'),6)
 if on('recipes'):
     def add(i,fill=()):
         page('recipe/'+i,1.5); [ (tap(l,.8), sh('input keyevent KEYCODE_MOVE_END'), typ(v), sh('input keyevent 111'), time.sleep(.4)) for l,v in fill ]; n=len(W()['flows'])
@@ -72,7 +73,7 @@ if on('one'):
 if on('fold'):
     page('task/tnight',2); hold('Do Not Disturb'); tap('More'); shot('hd-stepmenu'); expect('a step can run on its own',lambda: says('Run only this'),3); sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(1); l=[t for t in ('Fold If','Fold For each') if tap(t,1)]; shot('hd-fold'); expect('folding hides what is inside',lambda: not says('Notification') and says('folded'),4)
     b=find('Drag to move If'); c=find('Drag to move For each'); before=[s['type'] for s in [t for t in W()['tasks'] if t['id']=='tnight'][0]['steps']]
-    if b and c: x=(b[0]+b[2])//2; y=(b[1]+b[3])//2; z=(c[1]+c[3])//2; sh(f'input motionevent DOWN {x} {y}'); [sh(f'input motionevent MOVE {x} {y+(z-y+50)*i//8}') for i in range(1,9)]; sh(f'input motionevent UP {x} {z+50}'); time.sleep(1.2)
+    if b and c: x=(b[0]+b[2])//2; y=(b[1]+b[3])//2; z=(c[1]+c[3])//2; drag(x,y,z+50); time.sleep(1.2)
     k=lambda: [s['type'] for s in [t for t in W()['tasks'] if t['id']=='tnight'][0]['steps']]; expect('a folded If moves with everything in it',lambda: k().index('flow.for')<k().index('flow.if')<k().index('flow.endif') and sorted(k())==sorted(before) and k()[-1]=='flow.endif',4); tap('More'); tap('Unfold everything',1); expect('and unfolds',lambda: says('Notification'),3); tap('Set variable',1.2); sh('input swipe 500 1700 500 700 300'); time.sleep(.6); shot('hd-label'); tap('Pick a colour'); tap('Red'); tap('OK',1); expect('a label takes a colour',lambda: 'E53935' in json.dumps(W()['tasks']),4); tap('Done',1); shot('hd-labelled')
 if on('mix'):
     page('task/tnight',2); hold('Do Not Disturb'); page('task/tday',2); expect('another task opens without the first one\'s ticks',lambda: not says('1 selected') and says('Back to normal'),4); page('flow/fnight',1.5); page('flow/fcar',1.5); page('home',1); expect('and no name was changed',lambda: {'Wind down','Back to normal'}<={t['name'] for t in W()['tasks']} and {'Quiet nights','In the car'}<={f['name'] for f in W()['flows']},3)

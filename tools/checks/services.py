@@ -1,4 +1,4 @@
-"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening shortcuts timer admin.
+"""The parts Android itself talks to. Names: tiles outside plugin keyboard dream widget controls screening silence shortcuts timer admin.
 Usage: services.py <port> <token file> <serial> [names,…]. Run triggers.py first or build the helper with tools/checks/helper/build.sh: it plays the other app."""
 from lib import *
 emulator_only()
@@ -65,6 +65,12 @@ if on('controls') and sdk>=30:
 if on('screening') and sdk>=29:
     sh(f'cmd role add-role-holder android.app.role.CALL_SCREENING {P}'); setv(Tcs='0'); task('tcs',[('var.set',{'name':'Tcs','to':'%call_number %call_blocked'})]); flow('fcs',[leaf('call.screened')],'tcs'); r=run('scr',[['phone.screen',{'allow':'block','who':'555666*'}]]); print('    ',r.get('status'),r.get('message')); time.sleep(2)
     emu('gsm','call','5556661'); expect('a blocked caller is turned away',lambda:var('Tcs')=='5556661 true',8); time.sleep(1); same('and never rings',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=0'); emu('gsm','cancel','5556661'); emu('gsm','call','5557771'); expect('others get through',lambda:var('Tcs')=='5557771 false',8); same('and ring',sh('dumpsys telephony.registry | grep -m1 mCallState').strip(),'mCallState=1'); emu('gsm','cancel','5557771'); run('scr2',[['phone.screen_clear',{}]]); off('fcs')
+if on('silence'):
+    quiet=lambda:'Muted: true' in sh("dumpsys audio | sed -n '/STREAM_RING:/,/Devices/p'"); run('sl0',[['snd.dnd',{'mode':'all'}],['snd.mode',{'mode':'sound'}],['vol.ring',{'level':'4'}],['phone.silence']]); same('without a call the ringer stays on',quiet(),False)
+    for how in ('ends','ends while Flowrivo is closed'):
+        emu('gsm','call','5557777'); expect('     it rings',lambda:'mCallState=1' in sh('dumpsys telephony.registry | grep -m1 mCallState')); time.sleep(1); r=run('sl',[['phone.silence']]); same('a ringing call goes quiet',(r.get('status'),quiet()),('DONE',True)); killed='closed' in how and pid()
+        if killed: sh(f'run-as {P} kill -9 {killed}')
+        emu('gsm','cancel','5557777'); back(40) if killed else None; expect(f'the ringer is back once it {how}',lambda:not quiet(),12)
 if on('shortcuts'):
     setv(Tsc='0'); task('tsc',bump('Tsc')); run('sc',[['wid.shortcuts',{'a':'tsc'}]]); time.sleep(1); d=root(f'dumpsys shortcut'); same('the icon offers the task','task.tsc' in d,True); import hmac; k=re.findall(r'"shortcutSecret">(\w+)',sh(f'run-as {P} cat shared_prefs/engine.xml')); door=lambda t,own: sh(f'am start -n {P}/{C}.system.RunActivity -a com.riyadm.flowrivo.SHORTCUT --es task {t} --es key {hmac.new((k or ["-"])[0].encode(),own.encode(),"sha256").hexdigest()}'); door('tsc','tsc'); expect('and runs it',lambda:N('Tsc')==1,5)
     door('tsc','tout'); time.sleep(1.5); same("another task's key doesn't fit",N('Tsc'),1)

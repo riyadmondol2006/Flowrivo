@@ -4,11 +4,14 @@ from lib import *
 import xml.etree.ElementTree as ET
 SIZES={'phone':('1080x2400',420,1.0),'tiny':('640x960',320,1.0),'small':('720x1280',320,1.0),'big':('1080x2400',420,2.0),'land':('2400x1080',420,1.0),'fold':('1768x2208',420,1.0),'tablet':('1600x2560',320,1.0),'wide':('2560x1600',320,1.0),
  'rtl':('1080x2400',420,1.0,f'cmd locale set-app-locales {P} --locales ar'),'bold':('1080x2400',420,1.3,'settings put secure font_weight_adjustment 300'),'buttons':('1080x2400',420,1.0,'cmd overlay enable com.android.internal.systemui.navbar.threebutton'),'dark':('1080x2400',420,1.0,'cmd uimode night yes'),
- 'half':('1080x1160',420,1.0),'third':('1080x780',420,1.0)}
+ 'old':('1080x1920',480,1.0),'half':('1080x1160',420,1.0),'third':('1080x780',420,1.0)}
 PAGES=['home','tasks','screens','activity','more','variables','health','settings','recipes','backups','tiles','draft','import','search','stats','remote','about','recipe/night','export/home']
 def shot(n,scale='30%'): os.makedirs(SHOTS,exist_ok=True); subprocess.run(f"adb -s {S} exec-out screencap -p | magick - -resize {scale} -quality 80 {SHOTS}/{n}.jpg",shell=True)
 def size(k): px,d,f,*x=SIZES[k]; reset(); [sh(c) for c in x]; sh(f'wm size {px}; wm density {d}; settings put system font_scale {f}'); time.sleep(2.5); return d/160
 def reset(): sh('wm size reset; wm density reset; settings put system font_scale 1.0; settings put secure font_weight_adjustment 0; cmd uimode night no; cmd overlay disable com.android.internal.systemui.navbar.threebutton'); sh(f'cmd locale set-app-locales {P} --locales ""')
+def tall():
+    """The checks that work by hand expect a screen of 1080x2400. A shorter phone gets one until they're done."""
+    if int(re.findall(r'\d+',sh('wm size'))[1])<2200: import atexit; atexit.register(reset); size('phone')
 def tree():
     for _ in range(3):
         sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml')
@@ -17,6 +20,10 @@ def tree():
     return ET.Element('none')
 def box(n): return list(map(int,re.findall(r'-?\d+',n.get('bounds','[0,0][0,0]'))))
 def words(n): return ' '.join(filter(None,[x.get('text') or x.get('content-desc') for x in n.iter('node')]))
+def drag(x,y,to):
+    """Picks something up by its handle and puts it down again. Android 9 and older have no single movements to send, only a whole drag."""
+    if sdk<29: sh(f'input draganddrop {x} {y} {x} {to} 1200')
+    else: sh(f'input motionevent DOWN {x} {y}'); [sh(f'input motionevent MOVE {x} {y+(to-y)*i//8}') for i in range(1,9)]; sh(f'input motionevent UP {x} {to}')
 def bars():
     o=sh("dumpsys window | grep -E 'InsetsSource.*(statusBars|navigationBars)'"); r={}
     for k in ('statusBars','navigationBars'):

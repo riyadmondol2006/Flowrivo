@@ -1,5 +1,5 @@
 """Runs the full form of case files for tools/device_test.py, against the stand-ins in fakes.py."""
-import concurrent.futures as cf,json,re,subprocess,threading,time,zlib
+import concurrent.futures as cf,json,os,re,subprocess,threading,time,zlib
 import fakes
 P='com.riyadm.Flowrivo'
 WORDS={'{H}':f'http://localhost:{fakes.HTTP}','{HTTP}':str(fakes.HTTP),'{MQTT}':str(fakes.MQTT),'{TCP}':str(fakes.TCP),'{PC}':'10.0.2.2'}
@@ -117,12 +117,12 @@ def main(data,dt,serial,only):
         s.say({'ok':'ok   ','skip':'skip ','bad':'FAIL '}[k]+c['n'].ljust(34),f'{sec:4.1f}s' if sec else '',w)
     for cat,g in data.items():
         for c in g['cases']: used|={x[0] for x in c.get('do',[])}|{x[0] for t in c.get('tasks',{}).values() for x in t}|set(c.get('covers',[]))
-        l=g['cases'] if only is None or cat in only else [c for c in g['cases'] if c['n'] in only]
+        l=g['cases'] if only is None or cat in only else [c for c in g['cases'] if c['n'].replace(',','') in only]
         # Chosen cases still need the ones the rest of their category depends on.
         if l and len(l)<len(g['cases']): last=max(i for i,c in enumerate(g['cases']) if c in l); l=[c for i,c in enumerate(g['cases']) if c in l or c.get('must') and i<last]
         if not l: continue
         s.say(f'\n{cat}'); ran+=len(l); s.halt=False
-        s.sh('input keyevent 224; wm dismiss-keyguard; cmd statusbar collapse; input keyevent 3')
+        if 'BESIDE' not in os.environ: s.sh('input keyevent 224; wm dismiss-keyguard; cmd statusbar collapse; input keyevent 3')  # BESIDE=1 for categories that never touch the screen, while another check uses it
         for x in g.get('before',[]): s.sh(fill(x))
         if g.get('restart'): s.died([]); s.sh('input keyevent 3'); time.sleep(2)
         if 'pack' in g:
