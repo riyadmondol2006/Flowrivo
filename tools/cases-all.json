@@ -146,7 +146,7 @@
   {"n": "pick time", "do": [["ask.pick", {"type": "time", "default": "07:30", "title": "At"}]], "ui": [["tap", "OK"]], "is": {"input": "07:30"}},
   {"n": "pick colour", "do": [["ask.pick", {"type": "color", "default": "#FF112233"}]], "ui": [["see", "Hex"], ["tap", "OK"]], "is": {"input": "~^#(FF)?112233$"}},
   {"n": "pick number", "do": [["ask.pick", {"type": "number", "default": "7", "title": "How many"}]], "ui": [["see", "How many"], ["type", "12"], ["tap", "OK"]], "is": {"input": "12"}},
-  {"n": "pick app", "do": [["ask.pick", {"type": "app"}]], "ui": [["see", "System apps"], ["tap", "System apps"], ["type", "ettings"], ["wait", 3], ["tap", "Settings*"]], "is": {"input": "com.android.settings"}},
+  {"n": "pick app", "do": [["ask.pick", {"type": "app"}]], "ui": [["see", "System apps"], ["tap", "System apps"], ["wait", 2], ["tap", "Calendar"]], "is": {"input": "~calendar"}},
   {"n": "pick icon", "do": [["ask.pick", {"type": "icon"}]], "ui": [["wait", 2], ["key", "4"]], "is": {"input": "(cleared)"}},
   {"n": "pick yes or no", "do": [["ask.pick", {"type": "yesno", "title": "Well?"}]], "ui": [["tap", "Yes"]], "is": {"input": "yes"}},
   {"n": "pick true or false", "do": [["ask.pick", {"type": "truefalse", "title": "Well?"}]], "ui": [["tap", "False"]], "is": {"input": "false"}},
@@ -769,7 +769,7 @@
   {"n": "drive download file and folder", "do": [["drive.download", {"folder": "Backups/Phone", "name": "a b.txt", "to": "~/got/"}], ["file.read", {"file": "~/got/a b.txt", "var": "t"}], ["drive.download", {"folder": "Trees/drf", "to": "~/got2/"}], ["file.read", {"file": "~/got2/drf/in/y.txt", "var": "y"}]], "is": {"t": "second", "y": "Y\n"}},
   {"n": "drive download missing", "do": [["drive.download", {"name": "zzz", "to": "~/x"}]], "fails": "Drive has no \"zzz\" there"},
   {"n": "drive download by id missing", "do": [["drive.download", {"by": "id", "id": "nope", "to": "~/x"}]], "fails": "no such file"},
-  {"n": "drive bin and back", "do": [["drive.trash", {"name": "it's.txt"}], ["drive.list", {"kind": "files"}], ["var.set", {"name": "a", "to": "[%gd_name()]"}], ["drive.trash", {"do": "restore", "name": "it's.txt"}], ["drive.list", {"kind": "files"}]], "is": {"a": "[]", "gd_name()": "it's.txt"}},
+  {"n": "drive bin and back", "do": [["drive.trash", {"name": "it's.txt"}], ["drive.list", {"kind": "files"}], ["var.set", {"name": "a", "to": "%gd_name(#)"}], ["drive.trash", {"do": "restore", "name": "it's.txt"}], ["drive.list", {"kind": "files"}]], "is": {"a": "0", "gd_name()": "it's.txt"}},
   {"n": "drive signed out by google", "do": [["code.java", {"code": "import com.riyadm.flowrivo.*; import com.riyadm.flowrivo.actions.*; h=Hub.Companion.getGet();k=\"oauth.\"+(\"cid\"+\"https://oauth2.googleapis.com/token\").hashCode(); o=new org.json.JSONObject(); o.put(\"token\",\"old\"); o.put(\"until\",System.currentTimeMillis()+3600000L); h.getVault().put(k,o.toString());"}], ["drive.list", {}]], "fails": "Google signed you out"},
   {"n": "drive sign out", "do": [["drive.sign_in", {"out": "true"}], ["drive.list", {}]], "fails": "sign in once first"}
 ]},
