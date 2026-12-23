@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -56,12 +57,16 @@ private fun type(align: androidx.compose.ui.text.style.TextAlign) = Typography()
 /** Wallpaper schemes can bring mid-tone containers that no text reads well on, and any hue for "When". This keeps them pale or deep, and keeps When orange. */
 private fun ColorScheme.calm(own: ColorScheme, dark: Boolean): ColorScheme { val f = if (dark) .26f else .2f; val p = lerp(surfaceContainer, primary, f); return copy(primaryContainer = p, onPrimaryContainer = onSurface, secondaryContainer = lerp(surfaceContainerHigh, primary, f / 2), onSecondaryContainer = onSurface, tertiary = own.tertiary, onTertiary = own.onTertiary, tertiaryContainer = own.tertiaryContainer, onTertiaryContainer = own.onTertiaryContainer) }
 
+@Composable private fun scheme(prefs: Prefs, v: Any, dark: Boolean): ColorScheme { val c = LocalContext.current
+    val base = if (remember(v) { prefs.dynamicColor } && Build.VERSION.SDK_INT >= 31) (if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)).calm(if (dark) Dark else Light, dark) else if (dark) Dark else Light
+    return if (dark && remember(v) { prefs.amoled }) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0A0F0D), surfaceContainer = Color(0xFF101614)) else base
+}
+
 @Composable
 fun FlowrivoTheme(prefs: Prefs, forceDark: Boolean = false, content: @Composable () -> Unit) {
-    val v by prefs.version.collectAsState(); val c = LocalContext.current
+    val v by prefs.version.collectAsState()
     val dark = forceDark || when (remember(v) { prefs.theme }) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    val base = if (remember(v) { prefs.dynamicColor } && Build.VERSION.SDK_INT >= 31) (if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)).calm(if (dark) Dark else Light, dark) else if (dark) Dark else Light
-    val s = if (dark && remember(v) { prefs.amoled }) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0A0F0D), surfaceContainer = Color(0xFF101614)) else base
+    val s = scheme(prefs, v, dark)
     val own = if (dark) Dark else Light // When, Do and After look the same whatever the wallpaper, or a blue one would make Do look like After.
     val f = FlowColors(s.tertiary, s.tertiaryContainer, own.primary, own.primaryContainer, if (dark) Color(0xFFBCC4FF) else Color(0xFF4B57A9), if (dark) Color(0xFF2B3470) else Color(0xFFDFE1FF), if (dark) Color(0xFFDFE1FF) else Color(0xFF141A4D), own.primary, s.error)
     // Focus has to be easy to see from across a room on a TV, so it's stronger than the default.
@@ -80,4 +85,14 @@ fun lightBars(w: android.view.Window, v: android.view.View, light: Boolean) = an
 fun chooseNight(c: android.content.Context, theme: String) { if (Build.VERSION.SDK_INT >= 31) c.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (theme) { "dark" -> android.app.UiModeManager.MODE_NIGHT_YES; "light" -> android.app.UiModeManager.MODE_NIGHT_NO; else -> android.app.UiModeManager.MODE_NIGHT_AUTO }) }
 
 /** [c] nudged towards [ink] until it reads well on [back]. People pick colours for their meaning, not for how they look in both themes. */
-fun readable(c: Color, back: Color, ink: Color): Color { fun ok(x: Color): Boolean { val a = x.luminance() + .05f; val b = back.luminance() + .05f; return maxOf(a, b) / minOf(a, b) >= 4.5f }; for (i in 0..10) { val x = lerp(c.copy(alpha = 1f), ink, i / 10f); if (ok(x)) return x }; return ink }
+fun readable(c: Color, back: Color, ink: Color): Color { fun ok(x: Color): Boolean { return contrast(x, back) >= 4.5f }; for (i in 0..10) { val x = lerp(c.copy(alpha = 1f), ink, i / 10f); if (ok(x)) return x }; return ink }
+private fun contrast(x: Color, back: Color): Float { val a = x.luminance() + .05f; val b = back.luminance() + .05f; return maxOf(a, b) / minOf(a, b) }
+
+/** Whether words in [ink] get lost on a background somebody chose, and the other theme's would do better. */
+fun lost(ink: Color, back: Color, other: Color) = contrast(ink, back) < 4.5f && contrast(other, back) > contrast(ink, back)
+/** Draws [content] in the colours that read well on [fill], light ones on a dark background and the other way round. The way it's put together never changes, or what somebody typed would be gone when a task changes the background. */
+@Composable fun On(prefs: Prefs, fill: Color?, content: @Composable () -> Unit) {
+    val now = MaterialTheme.colorScheme; val v by prefs.version.collectAsState(); val back = fill?.takeIf { it.alpha > .5f }?.compositeOver(now.surface)
+    val other = if (back == null || contrast(now.onSurface, back) >= 4.5f) null else scheme(prefs, v, now.onSurface.luminance() < .5f).takeIf { lost(now.onSurface, back, it.onSurface) }
+    MaterialTheme(other ?: now) { CompositionLocalProvider(LocalContentColor provides (other?.onSurface ?: LocalContentColor.current), content = content) }
+}

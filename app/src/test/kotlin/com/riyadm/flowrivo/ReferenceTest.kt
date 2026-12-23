@@ -34,6 +34,7 @@ class ReferenceTest {
         val made = Regex("^declare function (\\w+)\\(", RegexOption.MULTILINE).findAll(t).map { it.groupValues[1] }.toList(); assertEquals(ScriptLibrary.names.sorted(), made.sorted())
         ScriptLibrary.functions.forEach { f -> val sign = Regex("^declare function ${f.name}\\((.*)\\): ", RegexOption.MULTILINE).find(t)!!.groupValues[1]; f.params.split(',').filter { it.isNotBlank() }.forEach { p -> assertTrue("${f.name}: $p in $sign", Regex("(^|, )${p.trim()}\\??: ").containsMatchIn(sign)) } }
         specs.forEach { assertTrue(it.id, "\n  '${it.id}': {" in t) }; assertFalse("null pointer" in t || "undefined;undefined" in t); assertEquals(t.count { it == '{' }, t.count { it == '}' })
-        assertTrue("declare function setWifi(on: boolean | 'on' | 'off'): boolean;" in t); assertTrue("declare function mediaVol(level: number | string, display?: boolean, sound?: boolean): boolean;" in t)
+        assertTrue("declare function setWifi(on: boolean | 'on' | 'off'): boolean;" in t); assertTrue("declare function mediaVol(level: string | number, display?: boolean, sound?: boolean): boolean;" in t)
+        listOf("rotateImage" to "degrees", "elemTextSize" to "size", "elemPosition" to "x", "call" to "number", "takePhoto" to "camera").forEach { (f, p) -> assertTrue("$f takes a number", Regex("^declare function $f\\(.*\\b$p\\??: [^,)]*\\bnumber\\b", RegexOption.MULTILINE).containsMatchIn(t)) }
     }
 }

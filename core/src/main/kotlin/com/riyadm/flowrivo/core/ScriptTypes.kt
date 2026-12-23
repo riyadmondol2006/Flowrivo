@@ -62,7 +62,7 @@ object ScriptTypes {
     private fun words(l: List<String>) = l.filter { it.isNotEmpty() }.joinToString(" | ") { "'${it.replace("\\", "\\\\").replace("'", "\\'")}'" }
     /** What a field takes. Everything ends up as text, so a variable fits anywhere. */
     private fun kind(f: Field): String = when (f.type) {
-        FieldType.CHOICE -> f.choices.map { it.id }.let { c -> words(c) + (if ("" in c) " | ''" else "") + " | $VAR" }
+        FieldType.CHOICE -> f.choices.map { it.id }.let { c -> words(c) + (if ("" in c) " | ''" else "") + (if (c.any { it.toIntOrNull() != null }) " | number" else "") + " | $VAR" }
         FieldType.SWITCH -> "boolean | 'true' | 'false' | $VAR"
         else -> "string | number"
     }
@@ -75,7 +75,9 @@ object ScriptTypes {
             val picks = Regex("\\(\\{([^}]*)\\}\\)\\[$p\\]").find(e)?.let { m -> Regex("(\\w+):").findAll(m.groupValues[1]).map { it.groupValues[1] }.toList() }
             val type = when {
                 e == "__on($p)" -> "boolean | 'on' | 'off'"; "!!$p" in e || Regex("(?<!\\w)$p\\?'").containsMatchIn(e) -> "boolean"; "concat($p" in e -> "string | string[]"
-                picks != null -> words(picks) + " | (string & {})"; e == p && d?.type == FieldType.CHOICE -> kind(d); d?.type == FieldType.NUMBER || d?.type == FieldType.SLIDER || Regex("$p\\|\\|\\d").containsMatchIn(e) -> "number | string"; else -> "string"
+                picks != null -> words(picks) + " | (string & {})"; e == p && d?.type == FieldType.CHOICE -> kind(d); d?.type == FieldType.NUMBER || d?.type == FieldType.SLIDER || Regex("$p(\\|\\||==)\\d").containsMatchIn(e) -> "number | string"
+                // Numbers are fine wherever any text is, such as a size, a phone number or the volume.
+                e == p && (d?.type == FieldType.TEXT || d?.type == FieldType.LONG_TEXT || d?.type == FieldType.CONTACT) -> "string | number"; else -> "string"
             }
             type to (e == "__on($p)" || e == p && d?.required == true)
         }
