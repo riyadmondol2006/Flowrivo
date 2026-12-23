@@ -108,7 +108,7 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
                 // Reading from the connection ignores interruption, so being stopped or out of time closes it instead.
                 var late = false
                 val closer = launch(start = CoroutineStart.UNDISPATCHED) { try { if (limit > 0) { delay(limit.toLong()); late = true } else awaitCancellation() } finally { runCatching { d.close() } } }
-                try { runInterruptible { d.shell(command) }.let { if (late) ShellResult(124, "", "Timed out") else ShellResult(it.exitCode, it.output.trimEnd('\n'), it.errorOutput.trimEnd('\n')) } } catch (e: java.io.IOException) { if (late) ShellResult(124, "", "Timed out") else throw e } finally { closer.cancel() }
+                try { runInterruptible { d.shell(command) }.let { if (late) ShellResult(124, "", "Timed out") else ShellResult(it.exitCode, it.output.trimEnd('\n'), it.errorOutput.trimEnd('\n')) } } catch (e: CancellationException) { throw e } catch (e: Exception) { if (late) ShellResult(124, "", "Timed out") else throw e } finally { closer.cancel() }
             }
         } catch (e: java.io.IOException) { throw StepFailure("Couldn't reach ADB at $host:$port. ${e.message.orEmpty()}", Need.SHELL) }
     }
