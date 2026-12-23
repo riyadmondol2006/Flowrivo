@@ -272,6 +272,7 @@ def check(c):
     try:
         n0=c.n0 if c.cause is None else count('n',c); x0=c.x0 if c.cause is None else count('x',c)
         if c.cause: c.cause()
+        elif c.id=='call.active' and which and not {'ui','call.ringing'}&set(which): call('call') # Otherwise call.ringing just before it has rung already.
         if c.n==0: time.sleep(c.wait); return say(c,count('n',c)==n0,'stays quiet' if count('n',c)==n0 else 'fired although "Only if" says no')
         if not until(lambda:count('n',c)>=n0+(c.n or 1),c.wait): f=status().get(c.f,{}); return say(c,False,f"didn't fire ({count('n',c)-n0} of {c.n or 1}). {f.get('note','')} {list(f.get('triggers',{}).values())}")
         time.sleep(c.quiet); n=count('n',c)-n0; v=dict(p.split('=',1) for p in (var(f'Tv{c.i}') or '').split('\u241f') if '=' in p); bad={k:v.get(k) for k,r in c.want.items() if not re.fullmatch(r,v.get(k,''),re.S)}
