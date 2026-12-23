@@ -51,7 +51,7 @@ class WorkspaceStore(private val ctx: Context, private val scope: CoroutineScope
     internal fun tidyHistory(at: Long) {
         val here = now.let { w -> (w.tasks.map { it.id } + w.flows.map { it.id } + w.screens.map { it.id }).mapTo(HashSet()) { dir(it).name } }; val day = 86_400_000L
         historyDir.listFiles().orEmpty().forEach { d ->
-            val keep = if (d.name in here) 90 else 30; val l = d.listFiles().orEmpty().sortedByDescending { it.name }
+            val keep = if (d.name in here) 90 else 30; val l = d.listFiles().orEmpty().filter { d.name !in here || it.name != "part" }.sortedByDescending { it.name }
             // The newest one of something that still exists stays, however old it is.
             l.drop(if (d.name in here) 1 else 0).filter { at - (it.name.substringBefore('.').toLongOrNull() ?: 0) > keep * day }.forEach { it.delete() }
             if (d.list().isNullOrEmpty()) d.delete()
@@ -107,10 +107,11 @@ class WorkspaceStore(private val ctx: Context, private val scope: CoroutineScope
     private fun dir(id: String) = File(historyDir, if (isPlainId(id)) id else "x" + id.hashCode().toUInt())
     @Synchronized private fun put(id: String, kind: String, json: String) {
         val dir = dir(id).apply { mkdirs() }
-        val files = dir.listFiles().orEmpty().sortedBy { it.name }
+        val files = dir.listFiles().orEmpty().filter { it.name != "part" }.sortedBy { it.name }
         // Typing makes many tiny edits; keep one version per half minute.
         if (files.lastOrNull()?.let { System.currentTimeMillis() - (it.name.substringBefore('.').toLongOrNull() ?: 0) in 0 until 30_000 } == true) return
-        File(dir, "${System.currentTimeMillis()}.$kind.json").writeText(json)
+        // Put in place whole, so nobody ever finds half a version.
+        val part = File(dir, "part"); part.writeText(json); part.renameTo(File(dir, "${System.currentTimeMillis()}.$kind.json"))
         files.dropLast(39).forEach { it.delete() }
     }
     fun versions(id: String): List<Version> = dir(id).listFiles().orEmpty().sortedByDescending { it.name }.mapNotNull { f ->

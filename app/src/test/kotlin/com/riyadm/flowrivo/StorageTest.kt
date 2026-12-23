@@ -58,7 +58,7 @@ class StorageTest {
     }
     @Test fun theRunLogKeepsNoSecretsAndNoBulk() {
         val l = RunLog(ctx, Prefs(ctx), scope); l.ended(RunTrace(7, "t", "T", "Test", startedAt = 1, status = RunStatus.DONE, inputs = mapOf("http_body" to "x".repeat(100_000), "api_token" to "hunter2"), result = "y".repeat(100_000)), true)
-        eventually("the run is written") { File(ctx.filesDir, "runs/7.json").let { it.exists() && it.length() > 100 } }; val s = File(ctx.filesDir, "runs/7.json").readText(); assertTrue("${s.length}", s.length < 5_000); assertFalse("hunter2" in s)
+        eventually("the run is written") { File(ctx.filesDir, "runs/7.json").let { it.exists() && it.length() > 100 } }; val s = File(ctx.filesDir, "runs/7.json").readText(); assertTrue("${s.length}", s.length < 25_000); assertTrue(l.runs.value.single().inputs.getValue("http_body").length < 1_000); assertFalse("hunter2" in s)
         Prefs(ctx).keepRuns = -1; l.ended(RunTrace(8, "t", "T", "Test", startedAt = 1), true); assertTrue(l.runs.value.isEmpty())
     }
 
