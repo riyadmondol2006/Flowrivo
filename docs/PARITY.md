@@ -10,7 +10,7 @@ This file is made from the code by `tools/parity.sh`, and a test fails when it's
 
 Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers have no counterpart in the original.
 
-"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 222 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
+"Limited" means Android, or a deliberate choice, makes it work differently. "Same" means the same job is covered, not that every option was tried on a phone. "Not carried over" lists the original's options that an import can't use. 203 of 1442 options are on that list. Obsolete items are deprecated actions, Zoom, and plugins for apps that are gone.
 
 ## Actions
 
@@ -20,16 +20,16 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 |---|---|---|---|---|
 | Beep | 171 | Beep | Same | Do At Time |
 | Flash | 548 | Flash | Same | Tasker Layout, Icon Size, Continue Task Immediately, Show Over Everything, ID |
-| HTML Popup | 941 | Web pop-up | Same | Layout, Show Over Keyguard |
-| Menu | 551 | Choose from a list | Same | Background Image, Layout, Show Over Keyguard |
+| HTML Popup | 941 | Web pop-up | Same | Layout |
+| Menu | 551 | Choose from a list | Same | Background Image, Layout |
 | Morse | 172 | Morse code | Same |  |
 | Notify | 523 | Notification | Better. Buttons, reply box, picture and progress in one step | Intensity Pattern |
 | Notify Cancel | 779 | Remove notification | Same |  |
 | Notify LED | 525 | Notification with light | Same |  |
 | Notify Sound | 538 | Notification with sound | Same |  |
 | Notify Vibrate | 536 | Notification with vibration | Same |  |
-| Popup | 550 | Message box | Same | Layout, Show Over Keyguard |
-| Popup Task Buttons | 552 | Pop-up with tasks | Same | Mode, Background Image, Layout, Show Over Keyguard |
+| Popup | 550 | Message box | Same | Layout |
+| Popup Task Buttons | 552 | Pop-up with tasks | Same | Mode, Background Image, Layout |
 | Say | 559 | Say | Same | Network |
 | Say To File | 699 | Say to file | Same | Network |
 | Say WaveNet | 334 | Say with Google voice | Limited. Your own Google Cloud key | Respect Audio Focus |
@@ -118,8 +118,8 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Original | Code | Flowrivo | Status | Not carried over |
 |---|---|---|---|---|
 | Calendar Insert | 567 | Add or change event | Same |  |
-| Edit Calendar Attendee | 467 | Change guest | Same | Relationship, Type |
-| Edit Calendar Event | 464 | Add or change event | Same | Organizer |
+| Edit Calendar Attendee | 467 | Change guest | Same |  |
+| Edit Calendar Event | 464 | Add or change event | Same |  |
 | Edit Calendar Reminder | 465 | Change reminder | Same |  |
 | Edit Calendar Via App | 463 | Edit event in calendar app | Same | Continue Task Immediately |
 | Get Calendar Attendees | 468 | Get guests | Same | Attendee ID, Calendar |
@@ -155,7 +155,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Keyguard | 150 | Lock screen | Same |  |
 | Lock | 15 | Lock with a code | Same | Full Screen, Background Image, Layout |
 | Night Mode | 989 | Dark theme | Same |  |
-| Screen Capture | 374 | Record screen | Better. No screen capture prompt once a shell is connected | Sound, Video Encoder, Resolution, Video Bitrate, Video Framerate |
+| Screen Capture | 374 | Record screen | Better. No screen capture prompt once a shell is connected | Sound, Video Encoder, Video Bitrate, Video Framerate |
 | Set Wallpaper | 109 | Wallpaper | Same | Scale, Crop, Center |
 | Status Bar | 512 | Notification shade | Same |  |
 | Status Bar Icons | 907 | Status bar icons | Same |  |
@@ -170,7 +170,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 
 | Original | Code | Flowrivo | Status | Not carried over |
 |---|---|---|---|---|
-| Browse Files | 900 | Browse files | Same | Directory, Match, Include Hidden Files |
+| Browse Files | 900 | Browse files | Same | Match, Include Hidden Files |
 | Copy Dir | 405 | Copy | Same | Use Global Namespace |
 | Copy File | 404 | Copy | Same | Use Global Namespace |
 | Create Directory | 409 | Create folder | Same | Use Global Namespace |
@@ -188,7 +188,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Read Paragraph | 416 | Read paragraph | Same |  |
 | Remount | 124 | Make system writable | Limited. Android 10 and later can't remount system partitions |  |
 | SQL Query | 667 | Query database | Same | Mode, Use Global Namespace |
-| Share File | 376 | Share | Same | Show Chooser Dialog |
+| Share File | 376 | Share | Same |  |
 | Test File | 342 | File details | Same | Use Root, Use Global Namespace |
 | UnZip | 422 | Unzip | Same |  |
 | Write Binary | 775 | Write from Base64 | Same |  |
@@ -213,7 +213,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Filter Image | 185 | Image filter | Same |  |
 | Flip Image | 190 | Flip image | Same |  |
 | Get Pixel Colors | 414 | Read colours | Same |  |
-| Load Image | 188 | Load image | Same | Respect EXIF Orientation |
+| Load Image | 188 | Load image | Same |  |
 | Resize Image | 193 | Resize image | Same |  |
 | Rotate Image | 191 | Rotate image | Same |  |
 | Save Image | 187 | Save image | Same |  |
@@ -226,7 +226,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Back Button | 245 | Press system button | Same |  |
 | Button | 703 | Send key | Same |  |
 | Close System Dialogs | 513 | Close system pop-ups | Same |  |
-| Device Control (Power Menu Action) | 384 | Device control | Same | Range Format |
+| Device Control (Power Menu Action) | 384 | Device control | Same |  |
 | Dpad | 701 | Send key | Same |  |
 | Get Voice | 903 | Listen | Same | Hide Dialog |
 | Input Dialog | 360 | Ask for text | Same |  |
@@ -270,7 +270,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 |---|---|---|---|---|
 | MIDI Play | 156 | Play notes | Same | Locality |
 | Media Button Events | 490 | Use headset buttons | Same | Use New API |
-| Media Control | 443 | Control playback | Same | Simulate Media Button, Use Notification If Available |
+| Media Control | 443 | Control playback | Same | Use Notification If Available |
 | Music Back | 453 | Skip back | Same |  |
 | Music Play | 445 | Play sound file | Same |  |
 | Music Play Dir | 447 | Play folder | Same | Audio Only, Flash |
@@ -299,12 +299,12 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Connect To WiFi | 398 | Connect to Wi-Fi | Limited. Android asks for the network's password |  |
 | Get Network Data Usage | 352 | Data usage | Same | SIM Card |
 | Get Network Info | 432 | Network info | Same | Get Cell Info |
-| HTTP Auth | 351 | Sign in to an API | Same | Timeout (Seconds) |
+| HTTP Auth | 351 | Sign in to an API | Same |  |
 | HTTP Get | 118 | HTTP GET | Same |  |
 | HTTP Head | 117 | HTTP HEAD | Same |  |
 | HTTP Post | 116 | HTTP POST | Same |  |
 | HTTP Request | 339 | HTTP request | Same |  |
-| HTTP Response | 380 | HTTP response | Same | File Inline |
+| HTTP Response | 380 | HTTP response | Same |  |
 | Mobile Data 2G/3G | 735 | Mobile network type | Same |  |
 | Mobile Network Type | 363 | Mobile network type | Same |  |
 | NFC Tag | 330 | Write NFC tag | Same |  |
@@ -374,7 +374,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Element Visibility | 65 | Element visibility | Same | Animation Time (MS), Continue Task Immediately |
 | Element Web Control | 53 | Control web element | Same |  |
 | Hide Scene | 48 | Close screen | Same | Animation |
-| Show Scene | 47 | Show screen | Same | Animation, Show Exit Button, Show Over Keyguard, Allow Outside Boundaries, Blocking Overlay +, Overlay + |
+| Show Scene | 47 | Show screen | Same | Animation, Show Exit Button, Allow Outside Boundaries, Blocking Overlay +, Overlay + |
 | Test Element | 195 | Read element | Same |  |
 | Test Scene | 194 | Check screen | Same |  |
 
@@ -467,7 +467,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Show Alarms | 166 | Show alarms | Same |  |
 | Start System Timer | 543 | Start clock timer | Same |  |
 | Test Next Alarm | 364 | Next alarm | Same |  |
-| Test Sensor | 373 | Read sensor | Same | Convert Orientation |
+| Test Sensor | 373 | Read sensor | Same |  |
 | Test System | 349 | Phone details | Same | Data |
 
 ### Task
@@ -497,7 +497,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Array Process | 369 | Sort or tidy list | Same |  |
 | Array Push | 355 | Add to list | Same |  |
 | Array Set | 354 | Set list | Same |  |
-| Arrays Merge | 393 | Combine lists | Same | Replace Variables In Arrays |
+| Arrays Merge | 393 | Combine lists | Same |  |
 | Format JSON | 488 | Format JSON | Same |  |
 | Multiple Variables Set | 389 | Set several variables | Same |  |
 | Parse/Format DateTime | 394 | Date and time | Better. Weeks, months and years too | Get All Details, Do Maths |
@@ -509,7 +509,7 @@ Flowrivo has 418 actions and 152 triggers in all. 74 actions and 18 triggers hav
 | Variable Convert | 596 | Convert | Same |  |
 | Variable Join | 592 | Join list | Same |  |
 | Variable Map | 399 | Scale number | Same |  |
-| Variable Query | 595 | Ask for text | Same | Background Image, Layout, Show Over Keyguard |
+| Variable Query | 595 | Ask for text | Same | Background Image, Layout |
 | Variable Randomize | 545 | Random number | Same |  |
 | Variable Search Replace | 598 | Find and replace | Same |  |
 | Variable Section | 597 | Part of text | Same |  |
