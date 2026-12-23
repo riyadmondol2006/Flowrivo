@@ -9,6 +9,7 @@ Full form, as in cases-all.json: {category: {"parallel": bool, "before": […], 
   before, after   shell commands                check  [[shell command, regex, "not"?]…]          got    [text the stand-in services received]
   ui      what a person does meanwhile: ["tap","OK"] ["hold","A"] ["see","text"] ["gone","text"] ["type","abc"] ["key","4"] ["sh","…"] ["wait",2]
   stop    seconds after which it's stopped: must end at once    sdk  [lowest, highest]    t  seconds allowed
+  must    true: if it fails, the rest of its category is skipped
   need    what the failure must point to, such as CAMERA
   skip    why it can't run on an emulator. With "do", what it says there is still checked
 {H} {MQTT} {TCP} {PC} in any text become the stand-ins' addresses."""

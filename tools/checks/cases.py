@@ -106,16 +106,20 @@ def main(data,dt,serial,only):
     s.sh('logcat -b crash -c'); ids={a['id'] for a in dt.api('/api/specs').get('actions',[])}; used=set(); ran=0
     if not ids: print('The app doesn\'t answer'); return 1
     def show(c):
-        k,w,sec=s.one(c)
+        k,w,sec=('skip','what it depends on failed',0) if s.halt else s.one(c)
         if k=='ok': s.ok+=1
         elif k=='skip': s.skipped+=1
-        else: s.bad.append(c['n'])
+        else:
+            s.bad.append(c['n'])
+            if c.get('must'): s.halt=True
         s.say({'ok':'ok   ','skip':'skip ','bad':'FAIL '}[k]+c['n'].ljust(34),f'{sec:4.1f}s' if sec else '',w)
     for cat,g in data.items():
         for c in g['cases']: used|={x[0] for x in c.get('do',[])}|{x[0] for t in c.get('tasks',{}).values() for x in t}|set(c.get('covers',[]))
         l=g['cases'] if only is None or cat in only else [c for c in g['cases'] if c['n'] in only]
+        # Chosen cases still need the ones the rest of their category depends on.
+        if l and len(l)<len(g['cases']): last=max(i for i,c in enumerate(g['cases']) if c in l); l=[c for i,c in enumerate(g['cases']) if c in l or c.get('must') and i<last]
         if not l: continue
-        s.say(f'\n{cat}'); ran+=len(l)
+        s.say(f'\n{cat}'); ran+=len(l); s.halt=False
         s.sh('input keyevent 224; wm dismiss-keyguard; cmd statusbar collapse; input keyevent 3')
         for x in g.get('before',[]): s.sh(fill(x))
         if g.get('restart'): s.died([]); s.sh('input keyevent 3'); time.sleep(2)

@@ -61,7 +61,8 @@ object Apps {
 
 /** Which app is in front: accessibility when it's on, usage history otherwise. */
 object FrontApps {
-    fun canUsage(ctx: Context) = ctx.getSystemService(android.app.AppOpsManager::class.java).let { @Suppress("DEPRECATION") it.checkOpNoThrow("android:get_usage_stats", android.os.Process.myUid(), ctx.packageName) } == android.app.AppOpsManager.MODE_ALLOWED || ctx.has(Manifest.permission.PACKAGE_USAGE_STATS)
+    /** The switch in Android settings decides. Holding the permission counts only while nobody has touched that switch. */
+    fun canUsage(ctx: Context) = when (ctx.getSystemService(android.app.AppOpsManager::class.java).let { @Suppress("DEPRECATION") it.checkOpNoThrow("android:get_usage_stats", android.os.Process.myUid(), ctx.packageName) }) { android.app.AppOpsManager.MODE_ALLOWED -> true; android.app.AppOpsManager.MODE_DEFAULT -> ctx.has(Manifest.permission.PACKAGE_USAGE_STATS); else -> false }
     private var seen: FrontApp? = null
     /** The app used before the one in front. Passing through the home screen doesn't count. */
     @Volatile var before = ""; private set
