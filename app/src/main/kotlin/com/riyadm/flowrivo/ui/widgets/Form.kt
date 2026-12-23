@@ -32,6 +32,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -75,6 +76,9 @@ fun FieldForm(fields: List<Field>, args: Map<String, String>, locals: List<Pair<
 @Composable internal fun longLabel(label: String) = label.length > 20 && LocalDensity.current.fontScale > 1.3f
 @Composable private fun Named(label: String, above: Boolean, box: @Composable (Modifier) -> Unit) = if (!above) box(Modifier.fillMaxWidth()) else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(label, Modifier.clearAndSetSemantics { }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge); box(Modifier.fillMaxWidth().semantics { contentDescription = label }) }
 
+/** Whether these labels fit next to each other as buttons. With large text or on a narrow phone they'd lose their last words, and a list shows them whole. */
+@Composable private fun sideBySide(labels: List<String>, width: Dp): Boolean { val m = rememberTextMeasurer(); val style = MaterialTheme.typography.labelLarge; val room = with(LocalDensity.current) { (width / labels.size - 26.dp).toPx() }; return labels.all { m.measure(it, style, maxLines = 1).size.width <= room } }
+
 /** Why a plain number can't be used, for places where it can't be a variable either. */
 internal fun numberProblem(f: Field, text: String): String? = if (f.type != FieldType.NUMBER || text.trim().toIntOrNull()?.let { it in f.min..f.max } == true) null else if (f.max == Int.MAX_VALUE) "Use ${f.min} or more" else "Use a number from ${f.min} to ${f.max}"
 
@@ -102,7 +106,7 @@ private fun FieldInput(f: Field, value: String, touched: Boolean, locals: List<P
 
     when (f.type) {
         FieldType.SWITCH -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(truthy(value), role = Role.Switch) { put("$it") }.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(f.label, style = MaterialTheme.typography.bodyLarge); if (f.hint.isNotBlank()) Text(f.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if ('%' in value) Text(value, color = LocalFlow.current.doInk) else Switch(truthy(value), null) }
-        FieldType.CHOICE -> if (f.choices.size <= 3 && f.choices.sumOf { it.label.length } < 30) Column { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(6.dp)); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { f.choices.forEachIndexed { i, o -> SegmentedButton(value == o.id, { put(o.id) }, SegmentedButtonDefaults.itemShape(i, f.choices.size), icon = {}) { Text(o.label, maxLines = 1) } } } } else choose(f.choices.map { it.id to it.label }, "")
+        FieldType.CHOICE -> if (f.choices.size > 3 || f.choices.sumOf { it.label.length } >= 30) choose(f.choices.map { it.id to it.label }, "") else BoxWithConstraints(Modifier.fillMaxWidth()) { if (!sideBySide(f.choices.map { it.label }, maxWidth)) choose(f.choices.map { it.id to it.label }, "") else Column { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(6.dp)); SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { f.choices.forEachIndexed { i, o -> SegmentedButton(value == o.id, { put(o.id) }, SegmentedButtonDefaults.itemShape(i, f.choices.size), icon = {}) { Text(o.label, maxLines = 1) } } } } }
         FieldType.SLIDER -> { val n = value.toFloatOrNull(); if (n == null) box() else Column { Row { Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge); Text("${n.toInt()}${if (f.unit.length > 1) " " else ""}${f.unit}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }; Slider(n.coerceIn(f.min.toFloat(), f.max.toFloat()), { put("${Math.round(it)}") }, Modifier.semantics { contentDescription = f.label }, valueRange = f.min.toFloat()..f.max.toFloat()) } }
         FieldType.NUMBER -> box(kb = if (strict && f.min >= 0) KeyboardType.Number else if (!canVar) KeyboardType.Decimal else KeyboardType.Text); FieldType.LONG_TEXT -> box(lines = 3); FieldType.CODE -> box(lines = 6, mono = true)
         FieldType.VARIABLE -> box(shown = if (value.isBlank()) "" else "%" + cleanName(value))

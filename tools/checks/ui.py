@@ -96,11 +96,12 @@ if __name__=='__main__':
         for k in ks:
             fast=k.endswith('!'); k=k.rstrip('!'); dp=size(k)
             for p in ps:
-                down=p.endswith('~'); p=p.rstrip('~'); TAPS[p]() if p in TAPS else page(p); last=''; seen=set(); name=f'ui-{k}-{p.replace("/","-").replace("+","x-")}'
+                down=p.endswith('~'); p=p.rstrip('~'); TAPS[p]() if p in TAPS else page(p); last=''; stuck=False; seen=set(); name=f'ui-{k}-{p.replace("/","-").replace("+","x-")}'
                 if down: W,H=map(int,re.findall(r'(\d+)x(\d+)',sh('wm size'))[-1])
                 for i in range(12 if down else 1):
                     pic=threading.Thread(target=shot,args=(name+(f'-{i}' if i else ''),)); pic.start(); t=tree() if down or not fast else None; pic.join(); now=words(t) if down else ''
-                    if down and now==last: break
+                    if down and now==last and stuck: break # Once can also be a swipe that a busy device swallowed.
+                    stuck=now==last
                     last=now
                     for l in [] if fast or p=='+widget' else audit(f'{k} {p}',dp,t):
                         if l not in seen: print(l,flush=True); n+=1; seen.add(l)
