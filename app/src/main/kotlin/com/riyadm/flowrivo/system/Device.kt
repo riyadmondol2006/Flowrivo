@@ -160,16 +160,32 @@ object Cells {
     @SuppressLint("MissingPermission")
     fun level(ctx: Context): Int? {
         if (Build.VERSION.SDK_INT >= 28) return ctx.getSystemService(TelephonyManager::class.java).signalStrength?.level
-        if (!ctx.has(Manifest.permission.ACCESS_COARSE_LOCATION)) throw StepFailure("Before Android 9, the signal can only be read with permission to use your location", Need.LOCATION)
-        return ctx.getSystemService(TelephonyManager::class.java).allCellInfo.orEmpty().firstOrNull { it.isRegistered }?.let { i -> when (i) { is CellInfoLte -> i.cellSignalStrength.level; is CellInfoGsm -> i.cellSignalStrength.level; is CellInfoWcdma -> i.cellSignalStrength.level; is CellInfoCdma -> i.cellSignalStrength.level; else -> null } }
+        return Listener.level(ctx)
     }
+    /** Before Android 9 the strength can't be asked for, only listened to. The first question starts listening and waits a moment for the answer. */
+    @Suppress("DEPRECATION") private object Listener {
+        @Volatile private var level: Int? = null
+        private var ear: PhoneStateListener? = null
+        private val heard = java.util.concurrent.CountDownLatch(1)
+        fun level(ctx: Context): Int? {
+            val main = Looper.getMainLooper()
+            // Android 8 makes the listener belong to the thread it's created on, and only the main one will do.
+            if (heard.count > 0) android.os.Handler(main).post { if (ear == null) { ear = object : PhoneStateListener() { override fun onSignalStrengthsChanged(s: SignalStrength?) { level = s?.level; heard.countDown() } }; ctx.applicationContext.getSystemService(TelephonyManager::class.java).listen(ear, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS) } }
+            if (Looper.myLooper() != main) heard.await(1, java.util.concurrent.TimeUnit.SECONDS)
+            return level
+        }
+    }
+    /** Some older phones leave the list of towers empty and only know the one in use. */
+    @Suppress("DEPRECATION") @SuppressLint("MissingPermission")
+    private fun older(ctx: Context): List<String> = if (Build.VERSION.SDK_INT >= 29) emptyList() else when (val l = ctx.getSystemService(TelephonyManager::class.java).cellLocation) { is android.telephony.gsm.GsmCellLocation -> listOfNotNull(l.cid.takeIf { it > 0 }?.let { "GSM:$it" }); is android.telephony.cdma.CdmaCellLocation -> listOfNotNull(l.baseStationId.takeIf { it > 0 }?.let { "CDMA:$it" }); else -> emptyList() }
+
     @SuppressLint("MissingPermission")
     fun current(ctx: Context): List<String> {
         if (!ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) return emptyList()
         return ctx.getSystemService(TelephonyManager::class.java).allCellInfo.orEmpty().filter { it.isRegistered }.mapNotNull { i -> when (i) {
             is CellInfoLte -> "LTE:${i.cellIdentity.ci}"; is CellInfoGsm -> "GSM:${i.cellIdentity.cid}"; is CellInfoWcdma -> "WCDMA:${i.cellIdentity.cid}"; is CellInfoCdma -> "CDMA:${i.cellIdentity.basestationId}"
             else -> if (Build.VERSION.SDK_INT >= 29 && i is CellInfoNr) "NR:${(i.cellIdentity as CellIdentityNr).nci}" else null
-        } }
+        } }.ifEmpty { older(ctx) }
     }
 }
 
