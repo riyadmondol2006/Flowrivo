@@ -79,7 +79,9 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
             Route.NONE -> throw StepFailure("Android only lets a shell do this. Connect Shizuku, ADB over Wi-Fi or root in Health check", Need.SHELL)
         }
     }
-    suspend fun must(command: String): String = run(command).let { if (!it.ok) throw StepFailure(it.err.ifBlank { it.out }.ifBlank { "The shell command failed (${it.code})" }.lines().first()) else it.out }
+    /** The line that says what went wrong. Android's own commands bury it under a blank line and a heading, and follow it with a stack trace. */
+    internal fun reason(r: ShellResult): String { val l = r.err.ifBlank { r.out }.lines().map { it.trim() }.filter { it.isNotEmpty() }; return (l.firstOrNull { Regex("^[\\w.$]+(Exception|Error): .+").matches(it) }?.substringAfter(": ") ?: l.firstOrNull { !it.startsWith("Exception occurred") })?.take(300) ?: "The shell command failed (${r.code})" }
+    suspend fun must(command: String): String = run(command).let { if (!it.ok) throw StepFailure(reason(it)) else it.out }
 
     suspend fun shizuku(command: String, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
         if (!shizukuRunning()) throw StepFailure("Shizuku isn't running", Need.SHELL)
@@ -102,11 +104,11 @@ class Shell(private val ctx: Context, private val prefs: Prefs, private val scop
         val limit = if (timeoutMs <= 0) 0 else timeoutMs.coerceAtMost(3_600_000).toInt()
         try {
             coroutineScope {
-                val d = Dadb.create(host, port, keys(), if (limit == 0) 10_000 else minOf(limit, 10_000), limit)
+                val d = Dadb.create(host, port, keys(), if (limit == 0) 10_000 else minOf(limit, 10_000), if (limit == 0) 0 else limit + 3_000)
                 // Reading from the connection ignores interruption, so being stopped or out of time closes it instead.
                 var late = false
                 val closer = launch(start = CoroutineStart.UNDISPATCHED) { try { if (limit > 0) { delay(limit.toLong()); late = true } else awaitCancellation() } finally { runCatching { d.close() } } }
-                try { runInterruptible { d.shell(command) }.let { ShellResult(it.exitCode, it.output.trimEnd('\n'), it.errorOutput.trimEnd('\n')) } } catch (e: java.io.IOException) { if (late) ShellResult(124, "", "Timed out") else throw e } finally { closer.cancel() }
+                try { runInterruptible { d.shell(command) }.let { if (late) ShellResult(124, "", "Timed out") else ShellResult(it.exitCode, it.output.trimEnd('\n'), it.errorOutput.trimEnd('\n')) } } catch (e: java.io.IOException) { if (late) ShellResult(124, "", "Timed out") else throw e } finally { closer.cancel() }
             }
         } catch (e: java.io.IOException) { throw StepFailure("Couldn't reach ADB at $host:$port. ${e.message.orEmpty()}", Need.SHELL) }
     }
