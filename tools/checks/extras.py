@@ -4,6 +4,15 @@ from lib import *
 emulator_only()
 def bring(**k): return run('bring',[['fl.import',{'from':'text','text':json.dumps({'app':'Flowrivo',**k})}]])['steps'][-1].get('changed')
 def page(p,wait=2.5): sh(f'cmd statusbar collapse; am start -n {P}/{C}.ui.MainActivity --es page {p}'); time.sleep(wait)
+PROMPT='Tap to cancel authentication'
+def pin(code):
+    """Android's question takes a while to come up, and what's typed before its field is ready is lost."""
+    for i in range(8):
+        e=next((a for a in nodes() if 'EditText' in a.get('class','')),None)
+        if e: b=list(map(int,re.findall(r'\d+',e['bounds']))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}; sleep 1; input text {code}; input keyevent 66'); time.sleep(3)
+        elif i>2 and PROMPT not in texts(): return
+        if e and PROMPT not in texts(): return
+        time.sleep(1)
 sh('input keyevent 224; wm dismiss-keyguard; input keyevent 3')
 if on('share') and sdk>=29:
     setv(Sa='-',Sb='-')
@@ -22,8 +31,8 @@ if on('lock'):
         page('tasks'); ok('its tasks too','Secret task' not in texts(),texts()); page('task/tprv'); ok('a link into it is stopped','Private is locked' in texts(),texts()); subprocess.run([HERE+'/../device.sh',S,'shot',f'locked-{S}','30%'])
         page('search'); typein('Secret'); ok('search keeps quiet about it',not any(t in('Secret flow','Secret task') for t in texts()),texts())
         r=run('still',[['flow.run_task',{'task':'Secret task'}]]); ok('its tasks still run',r.get('status')=='DONE',r)
-        page('task/tprv'); tap('Unlock'); time.sleep(3); sh('input text 1111; input keyevent 66'); time.sleep(3); ok('the PIN opens it','Secret task' in texts(),texts())
-    finally: sh('locksettings clear --old 1111; locksettings set-disabled true'); sh('input keyevent 224; wm dismiss-keyguard')
+        page('task/tprv'); tap('Unlock'); pin('1111'); ok('the PIN opens it','Secret task' in texts(),texts())
+    finally: (PROMPT in texts() and sh('input keyevent 4')); sh('locksettings clear --old 1111; locksettings set-disabled true'); sh('input keyevent 224; wm dismiss-keyguard')
 if on('countdown'):
     scr=lambda n,mode: {'id':'scr'+n.lower(),'name':n,'mode':mode,'root':{'id':'r'+n,'type':'column','props':{'padding':'16'},'children':[{'id':'c'+n,'type':'countdown','name':'left','props':{'timer':'Tea','size':'40','text':'Nothing on','align':'center','width':'fill'}}]}}
     bring(screens=[scr('Clock','DIALOG'),scr('ClockW','WIDGET')]); run('no',[['wid.timer',{'name':'Tea','m':'1'}],['wid.timer',{'name':'Tea','do':'cancel'}]]); run('show',[['scr.show',{'screen':'Clock'}]]); time.sleep(1.5); ok('without a timer it shows its own text','Nothing on' in texts(),texts())
@@ -35,9 +44,9 @@ if on('countdown'):
     ok('the widget shows what is left',secs()==a,(a,texts())); run('on',[['wid.timer',{'name':'Tea','do':'resume'}]]); time.sleep(3); a=secs(); time.sleep(6); b=secs(); ok('and counts by itself',a and b and 3<=a-b<=20,(a,b)); subprocess.run([HERE+'/../device.sh',S,'shot',f'countdown-widget-{S}','30%'])
     run('end',[['wid.timer',{'name':'Tea','s':'4','m':'0'}]]); expect('its own text is back at the end',lambda:'Nothing on' in texts(),20)
 if on('text'):
-    task('ttx',[('var.set',{'name':'Mode','to':'home'}),('note.toast',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); sh('input keyevent 3'); v=run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); print('     clipboard:',repr(var('Tclip'))[:300]); off('ftx')
+    task('ttx',[('var.set',{'name':'Mode','to':'home'}),('note.toast',{'text':'Hello'})]); flow('ftx',[leaf('power.plugged')],'ttx',name='Greet me'); page('flow/ftx'); tap('More'); ok('a flow can be copied as text',tap('Copy as text',1),texts()); time.sleep(1); run('clip',[['var.set',{'name':'Tclip','to':'%CLIP'}]]); time.sleep(1); v=var('Tclip') or ''; ok('with its name, its trigger and its steps',all(x in v for x in ('Greet me','Charging','Hello')),repr(v)[:300]); sh('input keyevent 3'); off('ftx')
 if on('newest'):
-    bring(tasks=[{'id':f'tn{i}','name':f'Aged {i}','order':50-i,'steps':[]} for i in range(3)]); page('tasks'); tap('Sort and select'); ok('newest first is offered',tap('Newest first',1),texts()); time.sleep(1); l=[t for t in texts() if t.startswith('Aged')]; ok('and sorts by age',l==['Aged 2','Aged 1','Aged 0'],l); tap('Sort and select'); tap('My own order',1)
+    bring(tasks=[{'id':f'tn{i}','name':f'Aged {i}','order':50-i,'steps':[]} for i in range(3)]); page('tasks'); tap('Sort and select'); ok('newest first is offered',tap('Newest first',1),texts()); time.sleep(1); l=[t for t in texts() if t.startswith('Aged')]; ok('and sorts by age',l==['Aged 2','Aged 1','Aged 0'],l or texts()); tap('Sort and select'); tap('My own order',1)
 if on('asks'):
     j=json.dumps({'app':'Flowrivo','title':'Lamp','tasks':[{'id':'tasks1','name':'Lamp on','params':[{'name':'room','label':'Your room','default':'Hall','ask':True},{'name':'level','label':'How bright','default':'3'}],'steps':[{'id':'as1','type':'var.set','args':{'name':'Trm','to':'%room %level'}}]}]})
     # The page reads the clipboard only while it's on screen, so the text is put there from inside.

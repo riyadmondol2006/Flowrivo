@@ -36,6 +36,7 @@ import com.riyadm.flowrivo.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
@@ -129,7 +130,8 @@ class Access : AccessibilityService() {
     companion object {
         @Volatile var service: Access? = null; private set
         val ready = MutableStateFlow(0)
-        val keyRules = ConcurrentHashMap<String, KeyRule>()
+        /** Filed under whoever watches, so an old watcher can't take away the rule of the one that replaced it. */
+        val keyRules = ConcurrentHashMap<Any, KeyRule>()
         fun enabled(c: Context) = service != null || Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { ComponentName.unflattenFromString(it)?.let { n -> n.packageName == c.packageName && n.className == Access::class.java.name } == true }
         fun need(): Access = service ?: throw StepFailure("Turn on Flowrivo's accessibility service", Need.ACCESSIBILITY)
         fun notesAllowed(c: Context) = c.getSystemService(NotificationManager::class.java).let { if (Build.VERSION.SDK_INT >= 27) it.isNotificationListenerAccessGranted(ComponentName(c, NoteListener::class.java)) else true }
@@ -229,13 +231,22 @@ object Logs {
     data class Line(val tag: String, val text: String, val pid: String, val level: String)
     private val rx = Regex("^\\S+ \\S+\\s+(\\d+)\\s+\\d+ ([VDIWEF]) (.*?)\\s*: (.*)$")
     /** Since Android 13 having the permission isn't enough: until someone says yes on screen, all we get is our own lines. */
-    private fun shut(): Boolean {
+    private suspend fun shut(hub: Hub): Boolean = asking.withLock {
         if (Build.VERSION.SDK_INT < 33) return false
+        // Behind other apps the answer is always no, and Android remembers that no for a minute. Asking there would keep the question from ever showing up.
+        // After somebody said no it waits until Flowrivo is opened again.
+        val visit = hub.signals.visits.value; if (visit == refused || !front()) return true
+        closed().also { if (it) refused = visit }
+    }
+    private fun front() = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    private val asking = kotlinx.coroutines.sync.Mutex()
+    private var refused = -1
+    private fun closed(): Boolean {
         val uid = Process.myUid(); val mine = setOf("$uid", "u${uid / 100_000}_a${uid % 100_000 - 10_000}"); val line = Regex("^\\d\\S* \\S+\\s+(\\S+)\\s+\\d+\\s+\\d+ [VDIWEF] .*")
         return runCatching { ProcessBuilder("logcat", "-d", "-v", "threadtime", "-v", "uid", "-t", "300").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { l -> l.mapNotNull { line.matchEntire(it)?.groupValues?.get(1) }.none { it !in mine } } }.getOrDefault(true)
     }
     fun watch(hub: Hub, tag: String?): Flow<Line> = flow {
-        val root = shut(); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
+        val root = shut(hub); if (root && hub.shell.route() != com.riyadm.flowrivo.shell.Shell.Route.ROOT) throw StepFailure("Android wants you to allow this on screen each time. Open Flowrivo, wait a moment and tap Allow. On a rooted phone it works by itself", Need.LOGCAT)
         emitAll(read(tag, root))
     }.flowOn(Dispatchers.IO)
     private fun read(tag: String?, root: Boolean): Flow<Line> = callbackFlow {
@@ -299,25 +310,47 @@ object MediaKeys {
         byTask = on; settle(hub)
     }
     /** Flows that want the buttons for as long as they're switched on, whatever a task does meanwhile. */
-    private val holders = HashSet<String>()
+    private val holders = HashSet<Any>()
     private var byTask = false
-    fun hold(hub: Hub, id: String) = Handler(Looper.getMainLooper()).post { holders += id; settle(hub) }
-    fun letGo(id: String) = Handler(Looper.getMainLooper()).post { if (holders.remove(id)) Hub.orNull?.let { settle(it) } }
+    fun hold(hub: Hub, id: Any) = Handler(Looper.getMainLooper()).post { holders += id; settle(hub) }
+    fun letGo(id: Any) = Handler(Looper.getMainLooper()).post { if (holders.remove(id)) Hub.orNull?.let { settle(it) } }
     private fun settle(hub: Hub) {
         val want = byTask || holders.isNotEmpty(); if (want == on) return
+        val am = hub.app.getSystemService(AudioManager::class.java); am.unregisterAudioPlaybackCallback(watch)
         session?.release(); session = null
-        if (!want) return
+        if (!want) { hub.scope.launch(Dispatchers.IO) { hush() }; return }
+        players = playing(am.activePlaybackConfigurations); am.registerAudioPlaybackCallback(watch, Handler(Looper.getMainLooper()))
         session = android.media.session.MediaSession(hub.app, "Flowrivo buttons").apply {
             setPlaybackState(android.media.session.PlaybackState.Builder().setActions(0x3FF).setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 0f).build())
             setCallback(object : android.media.session.MediaSession.Callback() { override fun onMediaButtonEvent(i: Intent): Boolean { @Suppress("DEPRECATION") val e = i.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
                 val n = name(e.keyCode) ?: return false
                 hub.signals.mediaButtons.tryEmit(KeyPress(e.keyCode, n, e.action == KeyEvent.ACTION_DOWN, false)); return true } }, Handler(Looper.getMainLooper())); isActive = true
         }
-        // Android hands the buttons to whichever app last made a sound, so make one nobody can hear.
-        hub.scope.launch(Dispatchers.IO) { runCatching {
-            val n = 4410; val t = android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(44_100).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
-            try { t.write(ShortArray(n), 0, n); t.play(); delay(400) } finally { t.release() }
-        } }
+        claim(hub)
     }
+
+    /** Android hands the buttons to whoever plays something, and to the last one who did when it's quiet. So play something nobody can hear, for as long as a player is going. */
+    private fun claim(hub: Hub) { hub.scope.launch(Dispatchers.IO) { runCatching {
+        val t = silence(); val old = one.withLock { voice.also { voice = t } }; t.play(); old?.release()
+        delay(400); if (players.isEmpty() || !on) hush(t)
+    } } }
+    private suspend fun hush(only: android.media.AudioTrack? = null) = one.withLock { if (only == null || voice === only) { voice?.release(); voice = null } }
+    private fun silence(): android.media.AudioTrack {
+        val n = 44_100
+        return android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(OURS).build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(n).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(n * 2).setTransferMode(android.media.AudioTrack.MODE_STATIC).build()
+            .apply { write(ShortArray(n), 0, n); setLoopPoints(0, n, -1) }
+    }
+    private val one = kotlinx.coroutines.sync.Mutex()
+    private var voice: android.media.AudioTrack? = null
+    /** The players going right now, without ourselves. Android doesn't say who they are, so our own silence carries a mark no music has. */
+    @Volatile private var players = emptyList<android.media.AudioPlaybackConfiguration>()
+    private const val OURS = android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
+    private fun playing(l: List<android.media.AudioPlaybackConfiguration>) = l.filter { it.audioAttributes.let { a -> a.contentType != OURS && a.usage in setOf(android.media.AudioAttributes.USAGE_MEDIA, android.media.AudioAttributes.USAGE_GAME, android.media.AudioAttributes.USAGE_UNKNOWN) } }
+    /** Two apps that both want the buttons would otherwise take them from each other without end. */
+    private val calm = LoopGuard(8, 60_000, 60_000)
+    private val watch = object : AudioManager.AudioPlaybackCallback() { override fun onPlaybackConfigChanged(l: MutableList<android.media.AudioPlaybackConfiguration>) {
+        val hub = Hub.orNull ?: return; val was = players; players = playing(l)
+        if (players.isEmpty()) { if (was.isNotEmpty()) hub.scope.launch(Dispatchers.IO) { hush() } } else if (players.any { it !in was } && calm.allows(SystemClock.elapsedRealtime())) claim(hub)
+    } }
 }
