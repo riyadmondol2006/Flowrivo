@@ -181,8 +181,9 @@ class Engine(private val hub: Hub) {
                 currentCoroutineContext().ensureActive()
                 if (SystemClock.elapsedRealtime() - began > 300_000) tries = 0
                 emit(In(leaf, null, e))
-                // Permissions can be granted later, so keep trying at a gentle pace.
-                delay((5_000L * (1 shl tries.coerceAtMost(5))).coerceAtMost(120_000)); tries++
+                // Permissions can be granted later, so keep trying at a gentle pace, and at once when somebody comes back to Flowrivo.
+                val pause = (5_000L * (1 shl tries.coerceAtMost(5))).coerceAtMost(120_000); tries++
+                if ((e as? StepFailure)?.fix == null) delay(pause) else withTimeoutOrNull(pause) { hub.signals.visits.drop(1).first(); tries = 0; delay(1000) }
                 emit(In(leaf, null, Retry()))
             }
         }

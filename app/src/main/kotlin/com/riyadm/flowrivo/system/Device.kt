@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import kotlin.coroutines.resume
 
@@ -117,14 +118,17 @@ object Places {
     }
     @SuppressLint("MissingPermission")
     fun updates(ctx: Context, everyMs: Long, metres: Float = 0f, precise: Boolean = false): Flow<Location> = callbackFlow {
-        need(ctx); var heard = false
-        val l = object : LocationListener { override fun onLocationChanged(x: Location) { val age = (android.os.SystemClock.elapsedRealtimeNanos() - x.elapsedRealtimeNanos) / 1_000_000_000; if (age < 60) heard = true; if (age < 900) trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
+        need(ctx); val old = last(ctx); val began = android.os.SystemClock.elapsedRealtimeNanos(); var heard: Location? = null; var moved = false
+        val l = object : LocationListener { override fun onLocationChanged(x: Location) { val age = (android.os.SystemClock.elapsedRealtimeNanos() - x.elapsedRealtimeNanos) / 1_000_000_000; if (x.elapsedRealtimeNanos > began) { heard = x; if (old == null || x.distanceTo(old) > 1) moved = true }; if (age < 900) trySend(x) }; @Deprecated("") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {} override fun onProviderEnabled(p: String) {} override fun onProviderDisabled(p: String) {} }
         // Yesterday's place says nothing about now.
         last(ctx)?.takeIf { System.currentTimeMillis() - it.time < 900_000 }?.let { trySend(it) }
         val p = provider(ctx, precise); lm(ctx).requestLocationUpdates(p, everyMs, metres, l, Looper.getMainLooper())
         // Android may hand over a position it remembers right away, which says nothing about whether new ones will come.
         // Some phones have network location in name only. When it has said nothing for a while, ask the satellites as well.
-        launch { delay(30_000); if (!heard && p != LocationManager.GPS_PROVIDER && lm(ctx).isProviderEnabled(LocationManager.GPS_PROVIDER) && ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) lm(ctx).requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, metres, l, Looper.getMainLooper()) }
+        // Others repeat an old position as if it were new. One look at the satellites tells that apart from a phone that hasn't moved.
+        launch { delay(30_000); if (moved || p == LocationManager.GPS_PROVIDER || !lm(ctx).isProviderEnabled(LocationManager.GPS_PROVIDER) || !ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) return@launch
+            heard?.let { val real = withTimeoutOrNull(30_000) { fix(ctx, LocationManager.GPS_PROVIDER) } ?: return@launch; val told = heard ?: it; if (real.distanceTo(told) < maxOf(300f, told.accuracy * 2)) return@launch; lm(ctx).removeUpdates(l); trySend(real) }
+            lm(ctx).requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, metres, l, Looper.getMainLooper()) }
         awaitClose { lm(ctx).removeUpdates(l) }
     }
     fun parse(s: String): Pair<Double, Double>? = s.split(',').let { p -> (p.getOrNull(0)?.trim()?.toDoubleOrNull() ?: return null) to (p.getOrNull(1)?.trim()?.toDoubleOrNull() ?: return null) }

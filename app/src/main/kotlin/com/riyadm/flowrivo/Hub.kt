@@ -99,7 +99,7 @@ class FlowrivoApp : Application() {
         getSystemService(android.content.ClipboardManager::class.java)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
-            override fun onActivityStarted(a: android.app.Activity) { AppState.visible = ++started > 0 }
+            override fun onActivityStarted(a: android.app.Activity) { if (started == 0) signals.visits.value++; AppState.visible = ++started > 0 }
             override fun onActivityStopped(a: android.app.Activity) { AppState.visible = --started > 0; if (!AppState.visible) hub.flush() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             override fun onActivityResumed(a: android.app.Activity) { signals.resumed(a) }
