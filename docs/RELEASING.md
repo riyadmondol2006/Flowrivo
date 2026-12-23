@@ -4,6 +4,8 @@ Every push to `main` becomes a release by itself. `.github/workflows/release.yml
 
 A release holds `Flowrivo.apk`, the same file with the version in its name, `SHA256SUMS.txt`, and `update.json`, which is what the app reads. Don't take that one away.
 
+A push that only changes the documents becomes a release as well. Write `[skip ci]` in the commit message when it shouldn't.
+
 ## The version
 
 `1.0.270` is `major.minor` from [version.properties](../version.properties), and the number of commits. The number of commits is also Android's version code, so it only ever goes up. Raise `major` or `minor` by hand when a release deserves it.
