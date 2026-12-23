@@ -21,7 +21,7 @@ first=make(); ok('an app gets a signer',first); sh(f'am start -W -n {P}/{C}.ui.M
 ok('asks for a password',tap('Save a copy',12) and typein(W)); tap('Save',1); window()
 if 'Files in Downloads' not in texts(): tap('Show roots',1); tap('Downloads',1) # Android opens the folder that was used last.
 tap('SAVE',1) or tap('Save',1); time.sleep(2)
-mine=f'{TMP}/mine.p12'; other=f'{TMP}/other.p12'; cmd(*A,'pull',f'{D}/flowrivo-signing-key.p12',mine); ok('the saved copy holds the same key and opens elsewhere',os.path.exists(mine) and signer(mine)==first,('copies:',sh("find /sdcard -name 'flowrivo-signing-key*'"),texts()[-12:]))
+mine=f'{TMP}/mine.p12'; other=f'{TMP}/other.p12'; cmd(*A,'pull',f'{D}/flowrivo-signing-key.p12',mine); ok('the saved copy holds the same key and opens elsewhere',os.path.exists(mine) and signer(mine)==first,('copies:',sh("find /sdcard/ -name 'flowrivo-signing-key*'"),texts()[-12:]))
 cmd('openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',f'{TMP}/o.key','-out',f'{TMP}/o.crt','-days','9000','-subj','/CN=Check'); cmd('openssl','pkcs12','-export','-legacy','-inkey',f'{TMP}/o.key','-in',f'{TMP}/o.crt','-name','k','-out',other,'-passout',f'pass:{W}')
 cmd(*A,'push',other,f'{D}/check-other.p12'); sh(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{D}/check-other.p12')
 ok('opens a key made elsewhere',choose('check-other.p12'),texts()[:20]); ok('warns before replacing',tap('Replace',2),texts()[:20]); second=make(); ok('apps are signed with it',second and second==signer(other) and second!=first,(first,second))
